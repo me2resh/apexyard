@@ -176,7 +176,7 @@ pt_protected_form_nocase() {
     case "$p" in "$base/settings.json"|"$base/session-env"|"$base/session-env/"*|"$base/shell-snapshots"|"$base/shell-snapshots/"*) return 0 ;; esac
     if [ "$ancestors" != 0 ]; then case "$base/" in "$p/"*) return 0 ;; esac; fi
   done
-  case "$p" in "$PT_PIN_DIR"/ops-root-*|"$PT_PIN_DIR"/gate-session-*|"$PT_PIN_DIR"/resolve-cache-*|"$PT_PIN_DIR"/projctx|"$PT_PIN_DIR"/projctx/*) return 0 ;; esac
+  case "$p" in "$PT_PIN_DIR"/ops-root-*|"$PT_PIN_DIR"/gate-session-*|"$PT_PIN_DIR"/resolve-cache-*|"$PT_PIN_DIR"/projctx|"$PT_PIN_DIR"/projctx/*|"$PT_PIN_DIR"/agy-subagents|"$PT_PIN_DIR"/agy-subagents/*) return 0 ;; esac
   if [ "$ancestors" != 0 ]; then case "$PT_PIN_DIR/" in "$p/"*) return 0 ;; esac; fi
   if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
     env_path=$(pt_physical "$CLAUDE_ENV_FILE") || pt_block 'cannot resolve the harness environment file.'

@@ -398,7 +398,7 @@ _ratc_literal_export_dir() {
 _ratc_sanctioned_reviewer() {
   local ops="$1" hook_dir="$2" marker="" hook_root="" cwd_root="" session_root=""
   local ops_phys="" hook_phys="" p="" found=1
-  [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] || return 1
+  [ -n "${CLAUDE_CODE_SESSION_ID:-${APEXYARD_SESSION_ID:-}}" ] || return 1
   [ -n "$ops" ] || return 1
   [ -f "$hook_dir/_lib-review-markers.sh" ] || return 1
   [ -f "$hook_dir/_lib-ops-root.sh" ] || return 1
@@ -456,11 +456,11 @@ _ratc_reviewer_scratchpad_target() {
   # A path that fails the wide temp rule cannot sit under a valid scratchpad.
   # Reject it before jq. A present scratchpad_dir is then a second, narrower
   # check. An unreadable or invalid field fails closed and does not fall back.
-  active_ticket_in_session_scratchpad "$target" "" "$ops" "$ws" "${CLAUDE_CODE_SESSION_ID:-}" || return 1
+  active_ticket_in_session_scratchpad "$target" "" "$ops" "$ws" "${CLAUDE_CODE_SESSION_ID:-${APEXYARD_SESSION_ID:-}}" || return 1
   _ratc_read_scratchpad_dir || return 1
   pad=$REPLY
   if [ -n "$pad" ]; then
-    active_ticket_in_session_scratchpad "$target" "$pad" "$ops" "$ws" "${CLAUDE_CODE_SESSION_ID:-}" || return 1
+    active_ticket_in_session_scratchpad "$target" "$pad" "$ops" "$ws" "${CLAUDE_CODE_SESSION_ID:-${APEXYARD_SESSION_ID:-}}" || return 1
   fi
   _ratc_sanctioned_reviewer "$ops" "$hook_dir"
 }

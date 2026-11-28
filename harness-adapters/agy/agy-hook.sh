@@ -20,9 +20,10 @@
 # never allow, force_ask, or auto_approve. ask requests agy's own permission
 # check. Whether agy then prompts depends on agy's own settings (AgDR-0325).
 #
-# Usage (agy calls the first two forms through .agents/hooks.json):
+# Usage (agy calls the first three forms through .agents/hooks.json):
 #   agy-hook.sh PreToolUse     < agy payload   -> {"decision":"ask"|"deny",...}
 #   agy-hook.sh SessionStart   < agy payload   -> {"injectSteps":[...]}
+#   agy-hook.sh PostToolUse    < agy payload   -> {}
 #   agy-hook.sh --budget PreToolUse <ClaudeTool>  -> seconds (generator use)
 #   agy-hook.sh --budget SessionStart             -> seconds (generator use)
 #
@@ -37,8 +38,10 @@
 #     script, wrapper error                 -> deny
 #   - workspace that resolves to no fork or to another fork -> deny
 # Tool policy (hooks.json routes every agy tool here): the gated tools run
-# the gates, a short read-only allowlist gets ask at once, keystroke tools
-# and every other tool get deny. See apply_tool_policy below.
+# the gates, a short read-only allowlist gets ask at once, the subagent
+# tools get their own checks, and keystroke tools and every other tool get
+# deny. See apply_tool_policy below. PostToolUse runs only for
+# invoke_subagent, binds the child conversation, and always prints {}.
 # It always exits 0, because agy's behaviour on a non-zero exit is not
 # documented.
 #
@@ -185,7 +188,8 @@ handlers_for() {
 # Build the Claude-Code-shaped gate payload. jq error() text becomes the
 # deny reason. Accept args as an object or as a JSON-encoded object string.
 build_pretooluse_payload() {
-  jq -c --arg sid "$SESSION_ID" --arg ws "$WORKSPACE" --arg cwd_differs "$CWD_DIFFERS" '
+  jq -c --arg sid "${EFFECTIVE_SESSION_ID:-$SESSION_ID}" --arg ws "$WORKSPACE" --arg cwd_differs "$CWD_DIFFERS" \
+    --arg aid "${CALLER_AGENT_ID:-}" --arg atype "${CALLER_AGENT_TYPE:-}" '
     def nonempty_string: type == "string" and length > 0;
     # agy runs in its top-level cwd. When that differs from the workspace,
     # the bundled contract does not say which folder a relative path uses.
@@ -305,6 +309,8 @@ build_pretooluse_payload() {
        end)
     | { session_id: $sid, cwd: .cwd, hook_event_name: "PreToolUse",
         tool_name: .tool_name, tool_input: .tool_input }
+      + (if $aid != "" then {agent_id: $aid} else {} end)
+      + (if $atype != "" then {agent_type: $atype} else {} end)
       + (if .cwd_source then {apexyard_cwd_source: .cwd_source} else {} end)
   ' "$WORK/input"
 }
@@ -320,7 +326,7 @@ run_handler() {
   set -m
   (
     unset CLAUDE_CODE_SESSION_ID
-    export APEXYARD_SESSION_ID="$SESSION_ID"
+    export APEXYARD_SESSION_ID="${EFFECTIVE_SESSION_ID:-$SESSION_ID}"
     # The protected-state library protects the pinned ops root and
     # CLAUDE_PROJECT_DIR. No pin exists under agy, because the pin needs
     # CLAUDE_CODE_SESSION_ID. So CLAUDE_PROJECT_DIR is the fork root, not the
@@ -406,6 +412,16 @@ compute_cwd_differs() {
 
 run_pretooluse() {
   local payload tool cmd secs onfail pred type script rc reason
+  EFFECTIVE_SESSION_ID="$SESSION_ID"
+  if [ -n "${CALLER_AGENT_ID:-}" ]; then
+    if [ "${CALLER_IS_REVIEWER:-0}" = 1 ] && ! parent_has_active_reviewer_marker "${CALLER_PARENT_SESSION_ID:-}"; then
+      EFFECTIVE_SESSION_ID="$SESSION_ID"
+      arm_transient_reviewer_lock
+    else
+      EFFECTIVE_SESSION_ID="${CALLER_PARENT_SESSION_ID:-$SESSION_ID}"
+      check_session_snapshot "$EFFECTIVE_SESSION_ID"
+    fi
+  fi
   compute_cwd_differs
   if ! payload=$(build_pretooluse_payload 2>"$WORK/map-err"); then
     reason=$(sed -e 's/^jq: error ([^)]*): //' -e 's/^jq: error: //' "$WORK/map-err" | head -n 3)
@@ -457,10 +473,18 @@ run_pretooluse() {
   # The permissions.deny rules apply before any gate runs.
   check_gated_denies "$tool"
 
-  if [ -n "$AGY_LOG" ]; then
-    note_meta claude_tool "$tool"
-    note_meta command "$(jq -r '.tool_input.command // empty' "$WORK/payload" 2>/dev/null | head -c 200)"
-    note_meta target "$(jq -r '.tool_input.file_path // empty' "$WORK/payload" 2>/dev/null)"
+  # A review-class subagent cannot run this adapter directly, for example to
+  # replay a PostToolUse event. Read-only commands that only name the file,
+  # such as git diff or shellcheck, stay allowed (#2168). This is a
+  # best-effort text match, with no shell parser (AgDR-0267). It does not
+  # see a copy of the script under another name, a path built at run time,
+  # or a run through another interpreter. The binding store does not depend
+  # on it: PostToolUse binds only from a PreToolUse pending record, and a
+  # bound record is create-only.
+  if [ "${CALLER_IS_REVIEWER:-0}" = 1 ] && [ "$tool" = "Bash" ]; then
+    if jq -e '(.tool_input.command // "") | test("agy-hook\\.sh[\\s\\S]*\\b(PostToolUse|PreToolUse|SessionStart)\\b|(^|[;&|(\\n])[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*([^[:space:];&|]*/)?(agy-hook\\.sh|(ba|z|da)?sh[[:space:]]+([^;&|]*[[:space:]])?([^[:space:];&|]*/)?agy-hook\\.sh|(\\.|source|exec|eval)[[:space:]]+([^;&|]*[[:space:]])?([^[:space:];&|]*/)?agy-hook\\.sh)")' "$WORK/payload" >/dev/null 2>&1; then
+      deny "ApexYard agy adapter: a review-class subagent cannot execute agy-hook.sh directly."
+    fi
   fi
 
   handlers_for PreToolUse "$tool" > "$WORK/handlers" 2>"$WORK/handlers-err" \
@@ -501,6 +525,11 @@ run_pretooluse() {
 
 run_sessionstart() {
   local cmd secs onfail pred type script errors=""
+  # Keep each conversation on its own SESSION_ID during SessionStart, so a
+  # child subagent's clear-active-reviewer-marker.sh never sweeps its parent's
+  # active-reviewer markers (#2168).
+  EFFECTIVE_SESSION_ID="$SESSION_ID"
+  prune_subagent_store
   jq -cn --arg sid "$SESSION_ID" --arg ws "$WORKSPACE" \
     '{session_id:$sid, cwd:$ws, hook_event_name:"SessionStart", source:"startup"}' > "$WORK/payload" \
     || fail "ApexYard agy adapter: cannot build the SessionStart payload."
@@ -531,8 +560,10 @@ run_sessionstart() {
 
 # Tool policy for agy tool names (AgDR-0325). hooks.json routes every agy
 # tool to this wrapper with a catch-all matcher. The wrapper then sorts the
-# tool into one of four classes:
+# tool into one of these classes:
 #   - GATED_TOOLS run the settings.json gates (see build_pretooluse_payload).
+#   - SUBAGENT_TOOLS get argument checks and the reviewer-isolation rules
+#     after the fork, session, and identity checks (see run_subagent_tool).
 #   - READ_ONLY_TOOLS get ask at once, before settings.json is read. Each
 #     one reads state or asks the user. None runs a command or writes a file.
 #   - KEYSTROKE_TOOLS are always denied. They type keystrokes into a running
@@ -541,8 +572,8 @@ run_sessionstart() {
 #     manage agy's background tasks and get ask. send_input types into a
 #     running shell and gets the keystroke deny. Any other Action, or none,
 #     gets deny.
-#   - Every other tool is denied: subagent, schedule, browser, image, message
-#     and mcp_* tools, and any tool that agy adds later.
+#   - Every other tool is denied: schedule, browser, image, and mcp_* tools,
+#     and any tool that agy adds later.
 # To extend: add a read-only tool to READ_ONLY_TOOLS only after you confirm
 # that it cannot run a command or write a file. Add a tool that writes or
 # runs commands only with a mapping in build_pretooluse_payload, the same
@@ -551,6 +582,10 @@ run_sessionstart() {
 # names. The agy CLI 1.5.14 used write_file and read_file instead. Both
 # sets stay listed.
 GATED_TOOLS="run_command write_to_file write_file replace_file_content multi_replace_file_content edit_file"
+# Subagent tools (#2168). A live check on agy CLI 1.5.14 showed that a
+# subagent's tool calls run the hooks in .agents/hooks.json. They are judged
+# after the fork, session, snapshot, and identity checks.
+SUBAGENT_TOOLS="define_subagent invoke_subagent send_message manage_subagents"
 KEYSTROKE_TOOLS="send_command_input"
 # agy CLI 1.5.14: "Valid actions: list, kill, status, send_input".
 MANAGE_TASK_SAFE_ACTIONS="list kill status"
@@ -598,7 +633,11 @@ JQ_ARG_KEYS='{
   "manage_task": ["Action", "TaskId", "toolSummary"],
   "write_to_file": ["TargetFile", "Overwrite", "CodeContent", "Description", "toolSummary"],
   "replace_file_content": ["TargetFile", "Instruction", "Description", "AllowMultiple", "TargetContent", "ReplacementContent", "StartLine", "EndLine", "toolSummary"],
-  "multi_replace_file_content": ["TargetFile", "ReplacementChunks", "toolSummary"]
+  "multi_replace_file_content": ["TargetFile", "ReplacementChunks", "toolSummary"],
+  "define_subagent": ["Name", "Description", "SystemPrompt", "EnableWriteTools", "EnableMCPTools", "EnableSubagentTools", "toolSummary"],
+  "invoke_subagent": ["TypeName", "Role", "Prompt", "Model", "Workspace", "toolSummary"],
+  "send_message": ["Recipient", "Message", "toolSummary"],
+  "manage_subagents": ["Action", "ConversationIds", "toolSummary"]
 }'
 
 # Allowed keys in one multi_replace_file_content ReplacementChunks item.
@@ -904,6 +943,7 @@ apply_tool_policy() {
     '!invalid') deny "ApexYard agy adapter: toolCall.name holds characters outside [A-Za-z0-9_.:-], so it fails closed." ;;
   esac
   in_list "$tool" "$GATED_TOOLS" && return 0
+  in_list "$tool" "$SUBAGENT_TOOLS" && return 0
   if in_list "$tool" "$READ_ONLY_TOOLS"; then
     check_read_denies
     ask
@@ -948,14 +988,622 @@ walk_root() {
   (cd "$r" 2>/dev/null && pwd -P)
 }
 
-# check_session_snapshot: the SessionStart snapshot fixes the protected
-# project root for the whole conversation (_lib-protected-state.sh). A
-# snapshot written with another project root, for example a subfolder,
-# would leave <fork>/.claude/ unprotected for that conversation. So a
-# snapshot whose project_dir is not the fork root gets a deny, and the user
-# starts a new agy conversation.
+# Subagent identity store and reviewer-isolation helpers (#2168, AgDR-0325).
+# agy gives each subagent its own conversationId without sending agent_type or
+# parentConversationId. Pending spawns are recorded on PreToolUse of
+# invoke_subagent, bound on PostToolUse (or lazily via the child's
+# .system_generated/messages/ parent message), and stored under the protected
+# pin dir ($APEXYARD_OPS_PIN_DIR/agy-subagents). A verified review-class
+# define_subagent is recorded under defined/, and a review-class
+# invoke_subagent needs that record from the same conversation.
+TRANSIENT_REVIEW_LOCK=""
+TRANSIENT_REVIEW_LOCK_DIR=""
+CALLER_AGENT_ID=""
+CALLER_AGENT_TYPE=""
+CALLER_PARENT_SESSION_ID=""
+CALLER_IS_REVIEWER=0
+EFFECTIVE_SESSION_ID=""
+
+# Resolve the pin directory to its physical path, matching
+# _lib-protected-state.sh (pt_physical). A symlinked pin dir pointing to a
+# real directory stays usable; a dangling symlink or non-directory fails closed.
+# Symlink checks inside agy-subagents/ remain enforced on the physical path.
+subagent_pin_dir() {
+  local raw="${APEXYARD_OPS_PIN_DIR:-$HOME/.claude/apexyard}" phys parent base
+  if [ -d "$raw" ]; then
+    phys=$(CDPATH='' cd -- "$raw" 2>/dev/null && pwd -P) || return 1
+    [ -n "$phys" ] || return 1
+    printf '%s' "$phys"
+    return 0
+  fi
+  [ ! -L "$raw" ] && [ ! -e "$raw" ] || return 1
+  parent="${raw%/*}"
+  base="${raw##*/}"
+  if [ -n "$parent" ] && [ "$parent" != "$raw" ] && [ -d "$parent" ]; then
+    phys=$(CDPATH='' cd -- "$parent" 2>/dev/null && pwd -P) || return 1
+    printf '%s/%s' "${phys%/}" "$base"
+    return 0
+  fi
+  printf '%s' "$raw"
+  return 0
+}
+
+subagent_store_dir() {
+  local pin
+  pin=$(subagent_pin_dir) || return 1
+  printf '%s/agy-subagents' "$pin"
+}
+
+subagent_no_symlink() { # <path>...
+  local p
+  for p in "$@"; do
+    [ -n "$p" ] && [ -L "$p" ] && return 1
+  done
+  return 0
+}
+
+is_review_agent_type() { # <slug>
+  local t="${1:-}" cfg extra
+  case "$t" in
+    code-reviewer|security-reviewer|solution-architect) return 0 ;;
+    '') return 1 ;;
+  esac
+  for cfg in "$OPS_ROOT/.claude/project-config.json" "$OPS_ROOT/.claude/project-config.defaults.json"; do
+    [ -f "$cfg" ] && [ ! -L "$cfg" ] || continue
+    while IFS= read -r extra; do
+      case "$extra" in
+        ''|[!A-Za-z0-9]*|*[!A-Za-z0-9._:-]*) continue ;;
+      esac
+      [ "$t" = "$extra" ] && return 0
+    done < <(jq -r '.review_markers.extra_review_agents | select(type == "array") | .[] | select(type == "string") | select(contains("\n") | not)' "$cfg" 2>/dev/null)
+  done
+  return 1
+}
+
+# Verify that a review-class define_subagent SystemPrompt matches the
+# protected agent file .claude/agents/<slug>.md. Accepted forms after
+# CRLF/CR -> LF and edge-whitespace trimming:
+#   1. The full protected file (including its authentic YAML frontmatter), or
+#   2. The protected file body with its leading YAML frontmatter removed.
+# Caller-supplied YAML frontmatter is never stripped, so an attacker cannot
+# smuggle instructions inside a forged frontmatter block.
+verify_reviewer_system_prompt() { # <slug>
+  local slug="$1" agent_file norm_text norm_body
+  case "$slug" in
+    ''|*/*|*..*|*[!A-Za-z0-9._:-]*)
+      deny "ApexYard agy adapter: invalid review-class agent name '$slug', so define_subagent fails closed."
+      ;;
+  esac
+  agent_file="$OPS_ROOT/.claude/agents/$slug.md"
+  subagent_no_symlink "$OPS_ROOT/.claude" "$OPS_ROOT/.claude/agents" "$agent_file" \
+    || deny "ApexYard agy adapter: reviewer agent file .claude/agents/$slug.md contains a symlink, so define_subagent fails closed."
+  [ -f "$agent_file" ] \
+    || deny "ApexYard agy adapter: reviewer agent file .claude/agents/$slug.md is missing, so define_subagent fails closed."
+  jq -j '(.toolCall.args // {}) | (if type == "string" then fromjson else . end) | .SystemPrompt' "$WORK/input" > "$WORK/prompt-raw" 2>/dev/null \
+    || deny "ApexYard agy adapter: cannot read define_subagent SystemPrompt, so it fails closed."
+  # shellcheck disable=SC2016  # jq regex patterns, not shell variables.
+  norm_text='gsub("\r\n"; "\n") | gsub("\r"; "\n") | gsub("\\A[ \\t\\n]+|[ \\t\\n]+\\z"; "")'
+  # shellcheck disable=SC2016  # jq regex patterns, not shell variables.
+  norm_body='gsub("\r\n"; "\n") | gsub("\r"; "\n") | if startswith("---\n") then sub("\\A---\\n([\\s\\S]*?\\n)?---(\\n|\\z)"; "") else . end | gsub("\\A[ \\t\\n]+|[ \\t\\n]+\\z"; "")'
+  jq -R -s -j "$norm_text" "$WORK/prompt-raw" > "$WORK/prompt-norm" 2>/dev/null \
+    || deny "ApexYard agy adapter: cannot normalize define_subagent SystemPrompt, so it fails closed."
+  jq -R -s -j "$norm_text" "$agent_file" > "$WORK/agent-full" 2>/dev/null \
+    || deny "ApexYard agy adapter: cannot normalize .claude/agents/$slug.md, so it fails closed."
+  jq -R -s -j "$norm_body" "$agent_file" > "$WORK/agent-body" 2>/dev/null \
+    || deny "ApexYard agy adapter: cannot normalize .claude/agents/$slug.md, so it fails closed."
+  [ -s "$WORK/agent-body" ] \
+    || deny "ApexYard agy adapter: reviewer agent file .claude/agents/$slug.md is empty, so define_subagent fails closed."
+  if cmp -s "$WORK/prompt-norm" "$WORK/agent-full" || cmp -s "$WORK/prompt-norm" "$WORK/agent-body"; then
+    return 0
+  fi
+  deny "ApexYard agy adapter: define_subagent SystemPrompt for review-class agent '$slug' must match .claude/agents/$slug.md (full file or frontmatter-stripped body after CRLF and edge-whitespace normalization)."
+}
+
+parent_has_active_reviewer_marker() { # <parent_id>
+  local pid="${1:-}" d f legacy
+  [ -n "$pid" ] || return 1
+  subagent_no_symlink "$OPS_ROOT/.claude" "$OPS_ROOT/.claude/session" \
+    "$OPS_ROOT/.claude/session/active-reviewers" "$OPS_ROOT/.claude/session/active-reviewers/$pid" || return 1
+  d="$OPS_ROOT/.claude/session/active-reviewers/$pid"
+  if [ -d "$d" ]; then
+    for f in "$d"/*; do
+      [ -f "$f" ] && [ ! -L "$f" ] && return 0
+    done
+  fi
+  legacy="$OPS_ROOT/.claude/session/active-reviewer.$pid"
+  [ -f "$legacy" ] && [ ! -L "$legacy" ] && return 0
+  return 1
+}
+
+arm_transient_reviewer_lock() {
+  local base="$OPS_ROOT/.claude/session/active-reviewers" d f
+  d="$base/$SESSION_ID"
+  f="$d/agy-lock-$$"
+  subagent_no_symlink "$OPS_ROOT/.claude" "$OPS_ROOT/.claude/session" "$base" "$d" "$f" \
+    || deny "ApexYard agy adapter: active-reviewers path contains a symlink, so it fails closed."
+  mkdir -p "$d" 2>/dev/null \
+    || deny "ApexYard agy adapter: cannot create the transient reviewer lock directory, so it fails closed."
+  subagent_no_symlink "$base" "$d" \
+    || deny "ApexYard agy adapter: active-reviewers path contains a symlink, so it fails closed."
+  # Content does not match <owner/repo>#<pr>:(rex|security|architecture), so it
+  # arms block-reviewer-repo-mutation.sh without suppressing marker warnings or
+  # granting scratch-clone ticket exemptions.
+  printf '%s\n' 'agy-subagent#0:lock' > "$f" 2>/dev/null \
+    || deny "ApexYard agy adapter: cannot write the transient reviewer lock, so it fails closed."
+  TRANSIENT_REVIEW_LOCK="$f"
+  TRANSIENT_REVIEW_LOCK_DIR="$d"
+  return 0
+}
+
+prune_subagent_store() {
+  local store
+  store=$(subagent_store_dir) || return 0
+  subagent_no_symlink "$store" || return 0
+  # Pending records live 1 day. Bound records refresh their mtime on every
+  # active resolve and prune after 7 days without use. Definition records
+  # prune 7 days after the last verified define_subagent (#2168).
+  if [ -d "$store/pending" ] && [ ! -L "$store/pending" ]; then
+    find "$store/pending" -maxdepth 1 -type f -mtime +0 -exec rm -f {} + 2>/dev/null || true
+  fi
+  if [ -d "$store/bound" ] && [ ! -L "$store/bound" ]; then
+    find "$store/bound" -maxdepth 1 -type f -mtime +6 -exec rm -f {} + 2>/dev/null || true
+  fi
+  if [ -d "$store/defined" ] && [ ! -L "$store/defined" ]; then
+    find "$store/defined" -maxdepth 1 -type f -mtime +6 -exec rm -f {} + 2>/dev/null || true
+  fi
+  return 0
+}
+
+# record_reviewer_definition <slug>: after verify_reviewer_system_prompt
+# passes, record that this conversation defined <slug> with the protected
+# prompt. A later define replaces the record.
+record_reviewer_definition() { # <slug>
+  local slug="$1" store ddir target tmp
+  store=$(subagent_store_dir) \
+    || deny "ApexYard agy adapter: APEXYARD_OPS_PIN_DIR cannot be resolved to a directory, so it fails closed."
+  ddir="$store/defined"
+  target="$ddir/${SESSION_ID}__${slug}.json"
+  subagent_no_symlink "$store" "$ddir" "$target" \
+    || deny "ApexYard agy adapter: subagent definition store contains a symlink, so it fails closed."
+  mkdir -p "$ddir" 2>/dev/null \
+    || deny "ApexYard agy adapter: cannot create the subagent definition store, so it fails closed."
+  subagent_no_symlink "$store" "$ddir" "$target" \
+    || deny "ApexYard agy adapter: subagent definition store contains a symlink, so it fails closed."
+  tmp="$ddir/.${SESSION_ID}__${slug}.tmp.$$"
+  jq -cn --arg pid "$SESSION_ID" --arg slug "$slug" --arg ops "$OPS_ROOT" --argjson ts "$(date +%s)" \
+    '{parent_id:$pid, agent_type:$slug, ops_root:$ops, ts:$ts}' > "$tmp" 2>/dev/null \
+    && mv -f "$tmp" "$target" 2>/dev/null \
+    || { rm -f "$tmp" 2>/dev/null || true; deny "ApexYard agy adapter: cannot store the verified subagent definition, so it fails closed."; }
+  return 0
+}
+
+# check_reviewer_definition <slug>: a review-class invoke_subagent needs a
+# verified define_subagent of <slug> from this conversation. agy can also
+# start a subagent type from a saved or file-based agent definition. The
+# adapter cannot see that definition, so it cannot check the prompt, and the
+# call fails closed.
+check_reviewer_definition() { # <slug>
+  local slug="$1" store ddir target ops
+  store=$(subagent_store_dir) \
+    || deny "ApexYard agy adapter: APEXYARD_OPS_PIN_DIR cannot be resolved to a directory, so it fails closed."
+  ddir="$store/defined"
+  target="$ddir/${SESSION_ID}__${slug}.json"
+  subagent_no_symlink "$store" "$ddir" "$target" \
+    || deny "ApexYard agy adapter: subagent definition store contains a symlink, so it fails closed."
+  if [ -f "$target" ]; then
+    ops=$(jq -r '.ops_root // ""' "$target" 2>/dev/null) || ops=""
+    [ "$ops" = "$OPS_ROOT" ] && return 0
+  fi
+  deny "ApexYard agy adapter: invoke_subagent with review-class TypeName '$slug' needs an earlier define_subagent in this conversation whose SystemPrompt matches .claude/agents/$slug.md. A saved or file-based agy agent definition cannot be checked, so it fails closed. See GEMINI.md."
+}
+
+extract_child_id_from_transcript() { # <transcript_path> <step_idx> <parent_id>
+  local tp="$1" step="$2" parent_id="$3" cid=""
+  [ -n "$tp" ] && [ -f "$tp" ] && [ ! -L "$tp" ] || return 1
+  case "$step" in ''|*[!0-9]*) return 1 ;; esac
+  cid=$(jq -r --argjson step "$step" '
+    select(type == "object" and .step_index == $step)
+    | (.content // "") | select(type == "string")
+    | [ match("Created the following subagent:[\\s\\S]*?\"conversationId\"[[:space:]]*:[[:space:]]*\"([A-Za-z0-9_-]+)\""; "g") | .captures[0].string ]
+    | last // empty
+  ' "$tp" 2>/dev/null | tail -n 1) || cid=""
+  case "$cid" in
+    ''|*[!A-Za-z0-9_-]*) return 1 ;;
+  esac
+  [ "$cid" != "$parent_id" ] || return 1
+  printf '%s' "$cid"
+  return 0
+}
+
+find_step_for_child_in_transcript() { # <transcript_path> <child_id>
+  local tp="$1" cid="$2" step=""
+  [ -n "$tp" ] && [ -f "$tp" ] && [ ! -L "$tp" ] || return 1
+  step=$(jq -r --arg cid "$cid" '
+    select(type == "object" and (.content | type == "string")
+           and (.content | test("Created the following subagent:[\\s\\S]*?\"conversationId\"[[:space:]]*:[[:space:]]*\"" + $cid + "\"")))
+    | .step_index | select(type == "number") | floor | tostring
+  ' "$tp" 2>/dev/null | tail -n 1) || step=""
+  case "$step" in
+    ''|*[!0-9]*) return 1 ;;
+  esac
+  printf '%s' "$step"
+  return 0
+}
+
+# Create-only immutable binding write: ln fails with EEXIST if target already
+# exists, so no replay or later spawn can overwrite an existing binding.
+write_bound_subagent() { # <child_id> <parent_id> <agent_type> <role>
+  local cid="$1" pid="$2" atype="$3" role="$4" store bdir target tmp rc=0
+  store=$(subagent_store_dir) || return 1
+  bdir="$store/bound"
+  target="$bdir/$cid.json"
+  subagent_no_symlink "$store" "$bdir" "$target" || return 1
+  [ ! -e "$target" ] && [ ! -L "$target" ] || return 1
+  mkdir -p "$bdir" 2>/dev/null || return 1
+  subagent_no_symlink "$store" "$bdir" "$target" || return 1
+  tmp="$bdir/.$cid.tmp.$$"
+  if jq -cn --arg cid "$cid" --arg pid "$pid" --arg atype "$atype" --arg role "$role" \
+    --arg ops "$OPS_ROOT" --argjson ts "$(date +%s)" \
+    '{child_id:$cid, parent_id:$pid, agent_type:$atype, role:$role, ops_root:$ops, ts:$ts}' > "$tmp" 2>/dev/null; then
+    ln "$tmp" "$target" 2>/dev/null || rc=1
+  else
+    rc=1
+  fi
+  rm -f "$tmp" 2>/dev/null || true
+  return "$rc"
+}
+
+# Check whether any pending review-class spawn exists in this fork from another
+# conversation. Used to fail closed when an unbound conversation cannot prove
+# its parent via messages/ (missing artifactDirectoryPath, missing messages/,
+# or no "Message from Parent Agent" file).
+check_foreign_pending_review_spawn() { # <store>
+  local store="$1" pdir pf fields p_ops p_pid p_type
+  pdir="$store/pending"
+  subagent_no_symlink "$pdir" \
+    || fail "ApexYard agy adapter: subagent pending store contains a symlink, so it fails closed."
+  [ -d "$pdir" ] || return 0
+  for pf in "$pdir"/*.json; do
+    [ -L "$pf" ] && fail "ApexYard agy adapter: subagent pending store contains a symlink, so it fails closed."
+    [ -f "$pf" ] || continue
+    fields=$(jq -r '
+      if type == "object" then
+        [(.ops_root // ""), (.parent_id // ""), (.agent_type // "")] | join("\n")
+      else "" end
+    ' "$pf" 2>/dev/null) || fields=""
+    if [ -z "$fields" ]; then
+      CALLER_AGENT_ID="$SESSION_ID"
+      CALLER_AGENT_TYPE=""
+      CALLER_PARENT_SESSION_ID=""
+      CALLER_IS_REVIEWER=1
+      return 0
+    fi
+    p_ops=$(printf '%s\n' "$fields" | sed -n 1p)
+    p_pid=$(printf '%s\n' "$fields" | sed -n 2p)
+    p_type=$(printf '%s\n' "$fields" | sed -n 3p)
+    [ "$p_ops" = "$OPS_ROOT" ] || continue
+    [ "$p_pid" != "$SESSION_ID" ] || continue
+    if [ -z "$p_type" ] || is_review_agent_type "$p_type"; then
+      CALLER_AGENT_ID="$SESSION_ID"
+      CALLER_AGENT_TYPE=""
+      CALLER_PARENT_SESSION_ID=""
+      CALLER_IS_REVIEWER=1
+      return 0
+    fi
+  done
+  return 0
+}
+
+resolve_subagent_identity() {
+  local store bdir bfile fields ops pid atype art_dir mdir mf
+  local pdir pf p_ops p_tp p_type p_role matched_step sole_type="" multi_type=0 any_reviewer=0 matched_any_pending=0
+  CALLER_AGENT_ID=""
+  CALLER_AGENT_TYPE=""
+  CALLER_PARENT_SESSION_ID=""
+  CALLER_IS_REVIEWER=0
+
+  store=$(subagent_store_dir) \
+    || fail "ApexYard agy adapter: APEXYARD_OPS_PIN_DIR cannot be resolved to a directory, so it fails closed."
+  bdir="$store/bound"
+  bfile="$bdir/$SESSION_ID.json"
+  subagent_no_symlink "$store" "$bdir" "$bfile" \
+    || fail "ApexYard agy adapter: subagent binding store contains a symlink, so it fails closed."
+
+  if [ -f "$bfile" ]; then
+    fields=$(jq -r '
+      select(type == "object"
+             and (.ops_root | type == "string")
+             and (.parent_id | type == "string" and test("\\A[A-Za-z0-9_-]+\\z"))
+             and (.agent_type | type == "string" and test("\\A[A-Za-z0-9._:-]+\\z")))
+      | [.ops_root, .parent_id, .agent_type] | join("\n")
+    ' "$bfile" 2>/dev/null) || fields=""
+    [ -n "$fields" ] || fail "ApexYard agy adapter: subagent binding record is malformed, so it fails closed."
+    ops=$(printf '%s\n' "$fields" | sed -n 1p)
+    pid=$(printf '%s\n' "$fields" | sed -n 2p)
+    atype=$(printf '%s\n' "$fields" | sed -n 3p)
+    if [ "$ops" != "$OPS_ROOT" ]; then
+      fail "ApexYard agy adapter: subagent binding record belongs to a different fork ($ops), not $OPS_ROOT, so it fails closed."
+    fi
+    touch "$bfile" 2>/dev/null || true
+    CALLER_AGENT_ID="$SESSION_ID"
+    CALLER_PARENT_SESSION_ID="$pid"
+    CALLER_AGENT_TYPE="$atype"
+    if is_review_agent_type "$CALLER_AGENT_TYPE"; then
+      CALLER_IS_REVIEWER=1
+    fi
+    return 0
+  fi
+
+  # Race-free fallback: if PostToolUse has not bound this child yet, check
+  # whether agy wrote a "Message from Parent Agent" into its messages folder.
+  art_dir=$(jq -r '.artifactDirectoryPath | if type == "string" and startswith("/") and (test("[\u0000-\u001f\u007f]") | not) then . else "" end' "$WORK/input" 2>/dev/null) || art_dir=""
+  case "/$art_dir/" in */../*) art_dir="" ;; esac
+  pid=""
+  if [ -n "$art_dir" ]; then
+    mdir="$art_dir/.system_generated/messages"
+    if subagent_no_symlink "$art_dir" "$art_dir/.system_generated" "$mdir" && [ -d "$mdir" ]; then
+      for mf in "$mdir"/*.json; do
+        [ -f "$mf" ] && [ ! -L "$mf" ] || continue
+        pid=$(jq -r '
+          select(type == "object" and (.renderDetails? | type == "object")
+                 and .renderDetails.messageTitle == "Message from Parent Agent")
+          | .sender | select(type == "string" and test("\\A[A-Za-z0-9_-]+\\z"))
+        ' "$mf" 2>/dev/null) || pid=""
+        [ -n "$pid" ] && break
+      done
+    fi
+  fi
+
+  # If we could not confirm a parent message (missing artifactDirectoryPath,
+  # missing messages/, or no parent-message title), fail closed whenever any
+  # other conversation in this fork has an unbound pending review spawn.
+  if [ -z "$pid" ] || [ "$pid" = "$SESSION_ID" ]; then
+    check_foreign_pending_review_spawn "$store"
+    return 0
+  fi
+
+  CALLER_AGENT_ID="$SESSION_ID"
+  CALLER_PARENT_SESSION_ID="$pid"
+
+  pdir="$store/pending"
+  subagent_no_symlink "$pdir" \
+    || fail "ApexYard agy adapter: subagent pending store contains a symlink, so it fails closed."
+  if [ -d "$pdir" ]; then
+    for pf in "$pdir/${pid}__"*.json; do
+      [ -L "$pf" ] && fail "ApexYard agy adapter: subagent pending store contains a symlink, so it fails closed."
+      [ -f "$pf" ] || continue
+      p_ops=$(jq -r '.ops_root // ""' "$pf" 2>/dev/null) || { any_reviewer=1; matched_any_pending=1; continue; }
+      [ "$p_ops" = "$OPS_ROOT" ] || continue
+      matched_any_pending=1
+      p_tp=$(jq -r '.transcript_path // ""' "$pf" 2>/dev/null) || p_tp=""
+      if [ -n "$p_tp" ] && matched_step=$(find_step_for_child_in_transcript "$p_tp" "$SESSION_ID"); then
+        local exact="$pdir/${pid}__${matched_step}.json"
+        if [ -f "$exact" ] && [ ! -L "$exact" ]; then
+          p_type=$(jq -r '.agent_type | select(type == "string" and test("\\A[A-Za-z0-9._:-]+\\z"))' "$exact" 2>/dev/null) || p_type=""
+          p_role=$(jq -r '.role // ""' "$exact" 2>/dev/null) || p_role=""
+          if [ -n "$p_type" ]; then
+            write_bound_subagent "$SESSION_ID" "$pid" "$p_type" "$p_role" || true
+            rm -f "$exact" 2>/dev/null || true
+            CALLER_AGENT_TYPE="$p_type"
+            if is_review_agent_type "$CALLER_AGENT_TYPE"; then CALLER_IS_REVIEWER=1; fi
+            return 0
+          fi
+        fi
+      fi
+      p_type=$(jq -r '.agent_type | select(type == "string" and test("\\A[A-Za-z0-9._:-]+\\z"))' "$pf" 2>/dev/null) || p_type=""
+      if [ -z "$p_type" ]; then
+        any_reviewer=1
+        continue
+      fi
+      if is_review_agent_type "$p_type"; then any_reviewer=1; fi
+      if [ -z "$sole_type" ]; then
+        sole_type="$p_type"
+      elif [ "$sole_type" != "$p_type" ]; then
+        multi_type=1
+      fi
+    done
+  fi
+  if [ "$matched_any_pending" = 0 ]; then
+    # Confirmed subagent with no bound record and no matching pending spawn
+    # (for example, binding missing or pruned): fail closed to reviewer lock.
+    CALLER_IS_REVIEWER=1
+  elif [ "$multi_type" = 0 ] && [ -n "$sole_type" ]; then
+    CALLER_AGENT_TYPE="$sole_type"
+    if is_review_agent_type "$CALLER_AGENT_TYPE"; then CALLER_IS_REVIEWER=1; fi
+  elif [ "$any_reviewer" = 1 ]; then
+    CALLER_IS_REVIEWER=1
+  fi
+  return 0
+}
+
+record_pending_spawn() {
+  local store pdir step_key atype role tp target tmp ts n=0
+  store=$(subagent_store_dir) \
+    || deny "ApexYard agy adapter: APEXYARD_OPS_PIN_DIR cannot be resolved to a directory, so it fails closed."
+  pdir="$store/pending"
+  subagent_no_symlink "$store" "$pdir" \
+    || deny "ApexYard agy adapter: subagent pending store contains a symlink, so it fails closed."
+  mkdir -p "$pdir" 2>/dev/null \
+    || deny "ApexYard agy adapter: cannot create subagent pending store, so it fails closed."
+  subagent_no_symlink "$store" "$pdir" \
+    || deny "ApexYard agy adapter: subagent pending store contains a symlink, so it fails closed."
+  step_key=$(jq -r 'if (.stepIdx | type) == "number" and .stepIdx >= 0 then (.stepIdx | floor | tostring) else "nostep" end' "$WORK/input" 2>/dev/null) || step_key="nostep"
+  case "$step_key" in
+    nostep|[0-9]*) ;;
+    *) step_key="nostep" ;;
+  esac
+  atype=$(jq -r '(.toolCall.args // {}) | (if type == "string" then fromjson else . end) | .TypeName' "$WORK/input" 2>/dev/null) || deny "ApexYard agy adapter: cannot read invoke_subagent TypeName, so it fails closed."
+  role=$(jq -r '(.toolCall.args // {}) | (if type == "string" then fromjson else . end) | .Role // ""' "$WORK/input" 2>/dev/null) || role=""
+  tp=$(jq -r '.transcriptPath | if type == "string" and startswith("/") and (test("[\u0000-\u001f\u007f]") | not) then . else "" end' "$WORK/input" 2>/dev/null) || tp=""
+  ts=$(date +%s)
+  tmp="$pdir/.${SESSION_ID}__${step_key}.tmp.$$"
+  jq -cn --arg pid "$SESSION_ID" --arg step "$step_key" --arg atype "$atype" --arg role "$role" \
+    --arg tp "$tp" --arg ops "$OPS_ROOT" --argjson ts "$ts" \
+    '{parent_id:$pid, step_idx:$step, agent_type:$atype, role:$role, transcript_path:$tp, ops_root:$ops, ts:$ts}' > "$tmp" 2>/dev/null \
+    || { rm -f "$tmp" 2>/dev/null || true; deny "ApexYard agy adapter: cannot store pending subagent spawn, so it fails closed."; }
+  # Allocate a create-only filename so two nostep spawns (or repeated stepIdx
+  # values) never overwrite an earlier pending record.
+  if [ "$step_key" != "nostep" ]; then
+    target="$pdir/${SESSION_ID}__${step_key}.json"
+    subagent_no_symlink "$target" \
+      || { rm -f "$tmp" 2>/dev/null || true; deny "ApexYard agy adapter: subagent pending record is a symlink, so it fails closed."; }
+    if ln "$tmp" "$target" 2>/dev/null; then
+      rm -f "$tmp" 2>/dev/null || true
+      return 0
+    fi
+  fi
+  while [ "$n" -lt 100 ]; do
+    target="$pdir/${SESSION_ID}__${step_key}-${ts}-$$-${n}.json"
+    subagent_no_symlink "$target" \
+      || { rm -f "$tmp" 2>/dev/null || true; deny "ApexYard agy adapter: subagent pending record is a symlink, so it fails closed."; }
+    if ln "$tmp" "$target" 2>/dev/null; then
+      rm -f "$tmp" 2>/dev/null || true
+      return 0
+    fi
+    n=$((n + 1))
+  done
+  rm -f "$tmp" 2>/dev/null || true
+  deny "ApexYard agy adapter: cannot store pending subagent spawn, so it fails closed."
+}
+
+run_subagent_tool() { # <tool>
+  local tool="$1" err name recipient
+  if [ "${CALLER_IS_REVIEWER:-0}" = 1 ] && [ "$tool" != "send_message" ]; then
+    deny "ApexYard agy adapter: a review-class subagent cannot call $tool. Report findings to the parent with send_message."
+  fi
+  err=$(jq -r --arg tool "$tool" '
+    def nonempty_str: type == "string" and length > 0;
+    def no_ctrl: test("[\u0000-\u001f\u007f]") | not;
+    def opt_bool($a; $k):
+      if ($a | has($k)) | not then ""
+      elif ($a[$k] | type) == "boolean" then ""
+      else "argument \($k) is not a boolean" end;
+    (.toolCall.args // {}) as $raw
+    | (if ($raw | type) == "string" then ($raw | fromjson) else $raw end) as $a
+    | if ($a | type) != "object" then "toolCall.args is not an object"
+      elif $tool == "define_subagent" then
+        if ($a.Name | nonempty_str) | not or (($a.Name | test("\\A[A-Za-z0-9._:-]+\\z")) | not) then
+          "define_subagent requires a valid string Name"
+        elif ($a.Description | nonempty_str) | not then
+          "define_subagent requires a non-empty string Description"
+        elif ($a.SystemPrompt | nonempty_str) | not then
+          "define_subagent requires a non-empty string SystemPrompt"
+        elif opt_bool($a; "EnableWriteTools") != "" then opt_bool($a; "EnableWriteTools")
+        elif opt_bool($a; "EnableMCPTools") != "" then opt_bool($a; "EnableMCPTools")
+        elif opt_bool($a; "EnableSubagentTools") != "" then opt_bool($a; "EnableSubagentTools")
+        elif ($a | has("EnableMCPTools")) and $a.EnableMCPTools == true then
+          "define_subagent with EnableMCPTools true is denied because MCP tools are not routed by ApexYard"
+        else "" end
+      elif $tool == "invoke_subagent" then
+        if ($a.TypeName | nonempty_str) | not or (($a.TypeName | test("\\A[A-Za-z0-9._:-]+\\z")) | not) then
+          "invoke_subagent requires a valid string TypeName"
+        elif $a.TypeName == "image-generator" then
+          "invoke_subagent with TypeName image-generator is denied while image tools are unrouted"
+        elif ($a.Role | nonempty_str) | not or (($a.Role | no_ctrl) | not) then
+          "invoke_subagent requires a non-empty string Role with no control characters"
+        elif ($a.Prompt | nonempty_str) | not then
+          "invoke_subagent requires a non-empty string Prompt"
+        elif ($a | has("Model")) and $a.Model != null and ((($a.Model | type) != "string") or (($a.Model | no_ctrl) | not)) then
+          "invoke_subagent Model must be a string with no control characters"
+        elif ($a | has("Workspace")) and $a.Workspace != null and $a.Workspace != "" and $a.Workspace != "inherit" then
+          "invoke_subagent allows only Workspace inherit; branch and share omit .agents/hooks.json and bypass gates"
+        else "" end
+      elif $tool == "send_message" then
+        if ($a.Recipient | nonempty_str) | not or (($a.Recipient | test("\\A[A-Za-z0-9_-]+\\z")) | not) then
+          "send_message requires a valid Recipient conversationId"
+        elif ($a.Message | nonempty_str) | not then
+          "send_message requires a non-empty string Message"
+        else "" end
+      elif $tool == "manage_subagents" then
+        if ($a.Action | type) != "string" or (($a.Action | IN("list","kill","kill_all")) | not) then
+          "manage_subagents needs a string Action of list, kill, or kill_all"
+        elif $a.Action == "kill" and ((($a.ConversationIds | type) != "array") or (($a.ConversationIds | length) == 0)
+             or (($a.ConversationIds | all(type == "string" and test("\\A[A-Za-z0-9_-]+\\z"))) | not)) then
+          "manage_subagents Action kill requires a non-empty ConversationIds array of valid IDs"
+        elif ($a | has("ConversationIds")) and $a.ConversationIds != null
+             and ((($a.ConversationIds | type) != "array")
+                  or (($a.ConversationIds | all(type == "string" and test("\\A[A-Za-z0-9_-]+\\z"))) | not)) then
+          "manage_subagents ConversationIds must be an array of valid IDs"
+        else "" end
+      else "unhandled subagent tool" end
+  ' "$WORK/input" 2>/dev/null) || err="cannot validate $tool arguments"
+  [ -z "$err" ] || deny "ApexYard agy adapter: $err."
+
+  if [ "$tool" = "define_subagent" ]; then
+    name=$(jq -r '(.toolCall.args // {}) | (if type == "string" then fromjson else . end) | .Name' "$WORK/input" 2>/dev/null) || name=""
+    if is_review_agent_type "$name"; then
+      if jq -e '(.toolCall.args // {}) | (if type == "string" then fromjson else . end) | .EnableSubagentTools == true' "$WORK/input" >/dev/null 2>&1; then
+        deny "ApexYard agy adapter: define_subagent for review-class agent '$name' cannot set EnableSubagentTools true."
+      fi
+      verify_reviewer_system_prompt "$name"
+      record_reviewer_definition "$name"
+    fi
+  elif [ "$tool" = "invoke_subagent" ]; then
+    name=$(jq -r '(.toolCall.args // {}) | (if type == "string" then fromjson else . end) | .TypeName' "$WORK/input" 2>/dev/null) || name=""
+    if is_review_agent_type "$name"; then
+      check_reviewer_definition "$name"
+    fi
+    record_pending_spawn
+  elif [ "$tool" = "send_message" ] && [ "${CALLER_IS_REVIEWER:-0}" = 1 ]; then
+    recipient=$(jq -r '(.toolCall.args // {}) | (if type == "string" then fromjson else . end) | .Recipient // ""' "$WORK/input" 2>/dev/null) || recipient=""
+    if [ -z "${CALLER_PARENT_SESSION_ID:-}" ] || [ "$recipient" != "$CALLER_PARENT_SESSION_ID" ]; then
+      deny "ApexYard agy adapter: a review-class subagent can call send_message only to its parent conversation."
+    fi
+  fi
+  ask
+}
+
+# PostToolUse trusts only a matching PreToolUse pending record for this fork
+# (never stdin TypeName/Role/transcriptPath) and writes bound records create-only.
+run_posttooluse() {
+  local tool err step_key store pfile p_ops p_type p_role p_tp cid
+  tool=$(jq -r '.toolCall.name? // ""' "$WORK/input" 2>/dev/null) || tool=""
+  if [ "$tool" != "invoke_subagent" ] || [ -z "$OPS_ROOT" ]; then
+    printf '{}\n'
+    exit 0
+  fi
+  SESSION_ID=$(jq -r '.conversationId | if type == "string" and test("\\A[A-Za-z0-9_-]+\\z") then . else "" end' "$WORK/input" 2>/dev/null) || SESSION_ID=""
+  [ -n "$SESSION_ID" ] || { printf '{}\n'; exit 0; }
+  step_key=$(jq -r 'if (.stepIdx | type) == "number" and .stepIdx >= 0 then (.stepIdx | floor | tostring) else "" end' "$WORK/input" 2>/dev/null) || step_key=""
+  [ -n "$step_key" ] || { printf '{}\n'; exit 0; }
+  store=$(subagent_store_dir) || { printf '{}\n'; exit 0; }
+  subagent_no_symlink "$store" "$store/pending" "$store/bound" || { printf '{}\n'; exit 0; }
+  pfile="$store/pending/${SESSION_ID}__${step_key}.json"
+  [ -f "$pfile" ] && [ ! -L "$pfile" ] || { printf '{}\n'; exit 0; }
+  p_ops=$(jq -r '.ops_root // ""' "$pfile" 2>/dev/null) || p_ops=""
+  [ "$p_ops" = "$OPS_ROOT" ] || { printf '{}\n'; exit 0; }
+  err=$(jq -r '.error // ""' "$WORK/input" 2>/dev/null) || err=""
+  if [ -n "$err" ]; then
+    rm -f "$pfile" 2>/dev/null || true
+    printf '{}\n'
+    exit 0
+  fi
+  p_type=$(jq -r '.agent_type | select(type == "string" and test("\\A[A-Za-z0-9._:-]+\\z"))' "$pfile" 2>/dev/null) || p_type=""
+  p_role=$(jq -r '.role | if type == "string" then . else "" end' "$pfile" 2>/dev/null) || p_role=""
+  p_tp=$(jq -r '.transcript_path | if type == "string" and startswith("/") and (test("[\u0000-\u001f\u007f]") | not) then . else "" end' "$pfile" 2>/dev/null) || p_tp=""
+  if [ -n "$p_type" ] && [ -n "$p_tp" ]; then
+    if cid=$(extract_child_id_from_transcript "$p_tp" "$step_key" "$SESSION_ID"); then
+      write_bound_subagent "$cid" "$SESSION_ID" "$p_type" "$p_role" || true
+      if [ -f "$store/bound/$cid.json" ] && [ ! -L "$store/bound/$cid.json" ]; then
+        rm -f "$pfile" 2>/dev/null || true
+      fi
+    fi
+  fi
+  printf '{}\n'
+  exit 0
+}
+
+# check_session_snapshot [session_id]: the SessionStart snapshot fixes the
+# protected project root for the whole conversation (_lib-protected-state.sh).
+# A snapshot written with another project root, for example a subfolder, would
+# leave <fork>/.claude/ unprotected for that conversation. So a snapshot whose
+# project_dir is not the fork root gets a deny, and the user starts a new agy
+# conversation.
 check_session_snapshot() {
-  local snap="${APEXYARD_OPS_PIN_DIR:-$HOME/.claude/apexyard}/gate-session-$SESSION_ID/snapshot.json" proj real
+  local sid="${1:-$SESSION_ID}" pin snap proj real
+  pin=$(subagent_pin_dir) \
+    || fail "ApexYard agy adapter: APEXYARD_OPS_PIN_DIR cannot be resolved to a directory, so it fails closed."
+  snap="$pin/gate-session-$sid/snapshot.json"
   [ -e "$snap" ] || return 0
   proj=$(jq -r '.project_dir | if type == "string" and (test("[\u0000-\u001f\u007f]") | not) then . else "" end' "$snap" 2>/dev/null) || proj=""
   real=""
@@ -1003,20 +1651,37 @@ check_nested_agents() {
   return 0
 }
 
+cleanup_work() {
+  if [ -n "${TRANSIENT_REVIEW_LOCK:-}" ]; then
+    rm -f "$TRANSIENT_REVIEW_LOCK" 2>/dev/null || true
+  fi
+  if [ -n "${TRANSIENT_REVIEW_LOCK_DIR:-}" ]; then
+    rmdir "$TRANSIENT_REVIEW_LOCK_DIR" 2>/dev/null || true
+  fi
+  if [ -n "${WORK:-}" ]; then
+    rm -rf "$WORK" 2>/dev/null || true
+  fi
+}
+
 main() {
+  local agy_tool=""
   case "$EVENT" in
-    PreToolUse|SessionStart) ;;
+    PreToolUse|SessionStart|PostToolUse) ;;
     *) deny "ApexYard agy adapter: unknown event argument '$EVENT'. Regenerate .agents/hooks.json with bin/sync-agy-adapter.sh." ;;
   esac
 
   WORK=$(mktemp -d "${TMPDIR:-/tmp}/apexyard-agy.XXXXXX" 2>/dev/null) \
     || fail "ApexYard agy adapter: cannot create a temporary directory."
-  trap 'rm -rf "$WORK"' EXIT
+  trap 'cleanup_work' EXIT
 
   printf '%s' "$INPUT" > "$WORK/input" \
     || fail "ApexYard agy adapter: cannot store the hook payload."
   jq -e 'type == "object"' "$WORK/input" >/dev/null 2>&1 \
     || fail "ApexYard agy adapter: the hook payload on stdin is not a JSON object."
+
+  if [ "$EVENT" = "PostToolUse" ]; then
+    run_posttooluse
+  fi
 
   # Before the tool policy, so a read-only tool and SessionStart are covered.
   check_nested_agents
@@ -1028,8 +1693,9 @@ main() {
     check_arg_shape
     # jq checks the name. A shell substitution would drop a trailing
     # newline, so "view_file\n" must not become view_file.
-    apply_tool_policy "$(jq -r '.toolCall.name? // "" | tostring
-      | if . == "" or test("\\A[A-Za-z0-9_.:-]+\\z") then . else "!invalid" end' "$WORK/input" 2>/dev/null)"
+    agy_tool=$(jq -r '.toolCall.name? // "" | tostring
+      | if . == "" or test("\\A[A-Za-z0-9_.:-]+\\z") then . else "!invalid" end' "$WORK/input" 2>/dev/null)
+    apply_tool_policy "$agy_tool"
   fi
 
   [ -n "$OPS_ROOT" ] && [ -d "$OPS_ROOT/.claude/hooks" ] && [ -f "$SETTINGS" ] \
@@ -1077,6 +1743,10 @@ main() {
   check_session_snapshot
 
   if [ "$EVENT" = "PreToolUse" ]; then
+    resolve_subagent_identity
+    if in_list "$agy_tool" "$SUBAGENT_TOOLS"; then
+      run_subagent_tool "$agy_tool"
+    fi
     run_pretooluse
   else
     run_sessionstart
@@ -1097,7 +1767,9 @@ META="$GUARD.meta"
 ( main ) > "$GUARD"
 main_rc=$?
 FINAL=""
-if [ "$EVENT" = "SessionStart" ]; then
+if [ "$EVENT" = "PostToolUse" ]; then
+  FINAL='{}'
+elif [ "$EVENT" = "SessionStart" ]; then
   # Each step must have agy's nested shape. Anything else becomes an error step.
   if jq -se 'length == 1 and (.[0].injectSteps | type) == "array"
       and (.[0].injectSteps | all(
@@ -1163,7 +1835,7 @@ write_log() {
         agy_tool: (if ($in | type) == "object" then ($in.toolCall.name? // null) else null end),
         claude_tool: ($claude_tool | nz),
         conversation_id: (if ($in | type) == "object" then ($in.conversationId // null) else null end),
-        decision: (if $event == "SessionStart" then "inject" else $out.decision end),
+        decision: (if $event == "SessionStart" then "inject" elif $event == "PostToolUse" then "post" else $out.decision end),
         gate: (if $out.decision == "deny" then ($gate | nz) else null end),
         reason: (if $out.decision == "deny" then ($out.reason | .[0:300]) else null end),
         command: ($command | nz),

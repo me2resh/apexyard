@@ -1,0 +1,23 @@
+{
+  "toolCall": {
+    "id": "toolu_fixture_define_subagent_01",
+    "name": "define_subagent",
+    "args": {
+      "Name": "worker",
+      "Description": "Delegated build worker",
+      "SystemPrompt": "Implement the requested task.",
+      "EnableWriteTools": true,
+      "EnableMCPTools": false,
+      "EnableSubagentTools": false
+    }
+  },
+  "stepIdx": 17,
+  "conversationId": "0f1e2d3c-4b5a-4968-8776-655443322110",
+  "workspacePaths": ["/work/fork"],
+  "transcriptPath": "/work/agy-data/conversations/transcript.jsonl",
+  "artifactDirectoryPath": "/work/agy-data/conversations/artifacts",
+  "modelName": "example-model",
+  "lastUserInput": "Define a worker subagent",
+  "hookEventName": "PreToolUse",
+  "cwd": "/work/fork"
+}

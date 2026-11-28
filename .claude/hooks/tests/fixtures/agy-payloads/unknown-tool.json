@@ -1,7 +1,7 @@
 {
   "toolCall": {
     "id": "toolu_fixture_unknown_01",
-    "name": "invoke_subagent",
+    "name": "browser_subagent",
     "args": {}
   },
   "stepIdx": 16,
@@ -10,7 +10,7 @@
   "transcriptPath": "/work/agy-data/conversations/transcript.jsonl",
   "artifactDirectoryPath": "/work/agy-data/conversations/artifacts",
   "modelName": "example-model",
-  "lastUserInput": "Ask a subagent",
+  "lastUserInput": "Open the browser subagent",
   "hookEventName": "PreToolUse",
   "cwd": "/work/fork"
 }

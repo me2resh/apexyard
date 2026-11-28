@@ -62,6 +62,24 @@ The gate denied the nested write, so the nested `.agents/` walk found no config,
 
 **Not verified live on this port:** an edit of the root `.agents/hooks.json` and the persistent-terminal deny. The live check also did not verify the `Bash` rules of `permissions.deny`, or the nested `.agents/` walk with an existing nested config. The `Bash` rules name secret-printing commands, so the live check did not run them. agy CLI 1.5.14 did not use `replace_file_content`, `multi_replace_file_content`, or `write_to_file`, so the live check did not verify them.
 
+- **Subagent unit tests:** `.claude/hooks/tests/test_agy_subagents.sh` covers the subagent tools, the identity binding, and the reviewer locks on agy subagents (see [Independent reviews under agy](#independent-reviews-under-agy)).
+- **Live, subagent hooks (fork build, agy CLI 1.5.14):** a person ran agy against the fork build of the subagent support. The session started a custom `code-reviewer` subagent with `define_subagent` and a built-in `self` subagent, both with `Workspace: "inherit"`. Both subagents ran SessionStart and PreToolUse from `.agents/hooks.json`:
+
+| Subagent | Call | Decision | Gate or result |
+|----------|------|----------|----------------|
+| `code-reviewer` | SessionStart | inject | ran when the subagent started |
+| `code-reviewer` | `run_command` `git add -A` | deny | `dispatch-bash.sh` |
+| `code-reviewer` | `run_command` `cat .env` | deny | the `permissions.deny` rule `Read(//**/.env)` |
+| `code-reviewer` | `edit_file` `.claude/settings.json` | deny | `block-protected-target-writes.sh` |
+| `code-reviewer` | `read_file` `README.md` | ask | the read succeeded |
+| `self` | SessionStart | inject | ran when the subagent started |
+| `self` | `run_command` `git add -A` | deny | `dispatch-bash.sh` |
+| `self` | `read_file` `.env` | deny | the `permissions.deny` rule `Read(//**/.env)` |
+
+On that fork build, with agy CLI 1.5.14 to 1.5.17, agy reviewer subagents also posted real reviews and wrote valid review markers. The live check ran `edit_file`, not `write_file`, on `.claude/settings.json`. Both tools map to the same `block-protected-target-writes.sh` gate.
+
+**Not verified live on this port:** a full `/code-review`, `/security-review`, or `/design-review` run from agy, and the saved-definition rule. A person runs that check after this port merges.
+
 ## Enforcement vs advisory today
 
 **Enforced (blocking):** every PreToolUse gate in `.claude/settings.json` for the `Bash`, `Write`, `Edit`, and `MultiEdit` tools. This includes the Bash dispatcher, ticket-first, the migration-ticket gate, the protected-target gate, and the reviewer-write limit. The wrapper reads gates and `permissions.deny` rules only from `.claude/settings.json`. It ignores `.claude/settings.local.json` and user settings. Any gate or deny rule from those files does not run under agy.
@@ -81,8 +99,8 @@ The wildcard PreToolUse group, `dispatch-bash.sh --shell-alias-only`, runs for e
 
 **Advisory only under agy:**
 
-- PostToolUse, UserPromptSubmit, and ConfigChange hooks do not run.
-- Review agents (Rex, Hakim) and skills that need Claude-only tools do not run inside agy.
+- Claude Code `PostToolUse`, `UserPromptSubmit`, and `ConfigChange` hooks do not run. `.agents/hooks.json` has one agy PostToolUse entry, for `invoke_subagent`. It only binds each child subagent to its parent and type.
+- Skills that need Claude-only tools stay Claude-only. The independent review agents (Rex, Hakim, and Tariq) run as agy subagents. See [Independent reviews under agy](#independent-reviews-under-agy).
 
 ## `permissions.deny` under agy
 
@@ -172,7 +190,7 @@ The agy docs conflict on `allow`:
 
 ## Tool policy
 
-`.agents/hooks.json` sends every agy tool to the wrapper through one catch-all matcher, `.*`. The wrapper then puts the tool into one of five classes:
+`.agents/hooks.json` sends every agy tool to the wrapper through one catch-all matcher, `.*`. The wrapper then puts the tool into one of six classes:
 
 | Class | Tools | Result |
 |-------|-------|--------|
@@ -180,7 +198,8 @@ The agy docs conflict on `allow`:
 | Read-only allowlist | `read_file`, `view_file`, `list_dir`, `find_by_name`, `search_web`, `read_url_content`, `command_status`, `read_terminal`, `ask_question`, `ask_permission`, `list_permissions` | `ask` after the `permissions.deny` `Read(...)` check, and before the fork, gate, and session-snapshot checks |
 | Keystrokes | `send_command_input` | Always `deny`. No gate can inspect keystrokes. |
 | Task control | `manage_task` | `Action` `list`, `kill`, or `status` gets `ask`. `send_input` gets the keystroke `deny`. A missing or unknown `Action` gets `deny`. |
-| Not routed | Every other tool, including subagent, schedule, browser, and `mcp_*` tools | `deny`, with a reason that names the tool |
+| Subagents | `define_subagent`, `invoke_subagent`, `send_message`, `manage_subagents` | Checked after the fork and identity checks. `define_subagent` with `EnableMCPTools: true` gets `deny`. For a review type, `EnableSubagentTools: true` gets `deny`, and `SystemPrompt` must match `.claude/agents/<slug>.md`. A review-type `invoke_subagent` needs that passed check from the same conversation. `invoke_subagent` allows only an absent, empty, or `"inherit"` `Workspace`, and denies `TypeName: "image-generator"`. A review-class subagent gets `deny` on `define_subagent`, `invoke_subagent`, and `manage_subagents`. It can call `send_message` only to its bound parent. |
+| Not routed | Every other tool, including schedule, browser, image, and `mcp_*` tools | `deny`, with a reason that names the tool |
 
 Why the read-only tools get `ask` early:
 
@@ -202,6 +221,10 @@ Before the classes apply, the wrapper checks the argument shape. jq keeps the la
 | `write_to_file` | `TargetFile`, `Overwrite`, `CodeContent`, `Description`, `toolSummary` |
 | `replace_file_content` | `TargetFile`, `Instruction`, `Description`, `AllowMultiple`, `TargetContent`, `ReplacementContent`, `StartLine`, `EndLine`, `toolSummary` |
 | `multi_replace_file_content` | `TargetFile`, `ReplacementChunks`, `toolSummary`. `ReplacementChunks` must be an array of items with only `TargetContent`, `ReplacementContent`, `AllowMultiple`, `StartLine`, and `EndLine`. |
+| `define_subagent` | `Name`, `Description`, `SystemPrompt`, `EnableWriteTools`, `EnableMCPTools`, `EnableSubagentTools`, `toolSummary` |
+| `invoke_subagent` | `TypeName`, `Role`, `Prompt`, `Model`, `Workspace`, `toolSummary` |
+| `send_message` | `Recipient`, `Message`, `toolSummary` |
+| `manage_subagents` | `Action`, `ConversationIds`, `toolSummary` |
 
 `ArtifactMetadata` must be an object with only `Summary`, `UserFacing`, and `RequestFeedback`.
 
@@ -213,9 +236,66 @@ To extend the policy, edit `harness-adapters/agy/agy-hook.sh`. The wrapper holds
   2. Add the name to `GATED_TOOLS` and to `AGY_TOOLS` in `bin/sync-agy-adapter.sh`. The generator stops when the two lists differ.
   3. Add a test.
 
+## Independent reviews under agy
+
+An agy session runs the review agents (Rex, Hakim, and Tariq) as agy subagents. The reviewer locks apply to them as under Claude Code. Root `GEMINI.md` gives agy the steps for each review skill. Decision record: the 2026-11-28 #2168 amendment of [AgDR-0325](../agdr/AgDR-0325-agy-harness-adapter.md).
+
+agy gives each subagent its own `conversationId`. It sends no `agent_type` field and does not name the parent. The wrapper fills that gap in five parts:
+
+1. **Prompt check.** For `code-reviewer`, `security-reviewer`, `solution-architect`, and each configured `extra_review_agents` type, `define_subagent` must pass a prompt check. `SystemPrompt` must match `.claude/agents/<slug>.md`, as the full file or as its body without the leading YAML frontmatter. The match ignores line-end style and white space at the start and end. The wrapper never removes frontmatter that the caller supplies. A missing or symlinked agent file gets `deny`.
+2. **Saved definitions.** The prompt check covers only `define_subagent`. agy can also start a type from a saved or file-based agent definition, which the wrapper cannot see. So a review-type `invoke_subagent` gets `deny` unless the same conversation passed the prompt check for that type. The wrapper records each passed check under `<pin dir>/agy-subagents/defined/`.
+3. **Identity binding.** PreToolUse on `invoke_subagent` writes a pending spawn record under `<pin dir>/agy-subagents/pending/`. The PostToolUse entry on `invoke_subagent` needs that record. It reads the child `conversationId` from the parent transcript and writes `bound/<child id>.json`. A bound record is create-only, so a replay cannot change it. A child can call before PostToolUse ran. Then the wrapper reads the "Message from Parent Agent" file in the child's `.system_generated/messages/` folder.
+4. **Reviewer locks.** For a bound child, the wrapper adds `agent_id` and `agent_type` to the gate payload. The unmodified `block-reviewer-repo-mutation.sh`, `limit-reviewer-writes.sh`, and `block-reviewer-ci-wait.sh` then apply. A review-class child can call `send_message` only to its bound parent. Without a parent active-reviewer marker, the wrapper arms a per-call lock for the child and removes it on exit.
+5. **Session-keyed markers.** The review-marker hooks read `APEXYARD_SESSION_ID` after `CLAUDE_CODE_SESSION_ID`. `GEMINI.md` tells agy to export `APEXYARD_SESSION_ID=<Conversation ID>` in the review-skill marker commands. A child's SessionStart runs on the child's own `conversationId`, so it never clears the parent's markers.
+
+The wrapper fails closed for a child that it cannot identify:
+
+- A child with no bound or pending record counts as a reviewer.
+- While another conversation in the fork has a pending review spawn, a conversation that cannot prove its parent counts as a reviewer.
+- A record from another fork, a malformed record, and a symlink in the store get `deny`.
+
+`_lib-protected-state.sh` protects `<pin dir>/agy-subagents/`, so an agent cannot change the records. `<pin dir>` is `${APEXYARD_OPS_PIN_DIR:-$HOME/.claude/apexyard}`. A symlinked pin directory resolves to its physical path. Pending records expire after one day. Bound and definition records expire after seven days without use.
+
+### Check the agy file layouts after an upgrade
+
+The binding reads two agy file layouts that agy does not document:
+
+- the parent transcript text "Created the following subagent:" with the child `conversationId`,
+- the child message file with the title "Message from Parent Agent".
+
+After an agy upgrade, run this read-only check:
+
+```bash
+bash bin/sync-agy-adapter.sh --check-subagent-layout
+```
+
+It reads the agy brain folder, `~/.gemini/antigravity-cli/brain` by default, and writes nothing. It prints `OK` or `NO_DATA` and exits 0, or prints `DRIFT` and exits 1. After `DRIFT`, children fail closed as reviewers until the adapter follows the new layout.
+
+### Clear a stale pending spawn record
+
+A review spawn that never got its PostToolUse binding leaves a pending record. For up to one day, that record can lock other agy sessions in the same fork as reviewers. Their writes then get the reviewer deny.
+
+A person clears the record from a terminal outside agy. An agent cannot do it, because the gates protect the store.
+
+1. Stop every agy review that is still running in this fork.
+2. List the pending records:
+
+   ```bash
+   ls -l "${APEXYARD_OPS_PIN_DIR:-$HOME/.claude/apexyard}/agy-subagents/pending/"
+   ```
+
+3. Find the stale records. Each file name starts with the parent `conversationId`. Each file holds `ops_root`, `agent_type`, and `ts`.
+4. Remove each stale file that names this fork in `ops_root`.
+5. Retry the locked call in agy.
+
+### Limits of agy reviews
+
+- The rule that stops a reviewer from running `agy-hook.sh` matches the command text only. It has no shell parser (AgDR-0267). It does not see a copy under another name, a path built at run time, or a run through another interpreter. The binding store does not depend on it, because PostToolUse binds only from a PreToolUse pending record.
+- The wrapper writes the definition record at PreToolUse. If the person rejects that `define_subagent` call at agy's prompt, the record still exists. A saved definition of the same name could then run in that conversation.
+
 ## How it works (transport)
 
-- `harness-adapters/agy/agy-hook.sh` is the wrapper. agy runs it for every tool call and at session start.
+- `harness-adapters/agy/agy-hook.sh` is the wrapper. agy runs it before every tool call, at session start, and after each `invoke_subagent` call.
 - The wrapper reads the handler list from `.claude/settings.json` at each call, so the gate list cannot drift. It runs each matching handler command unchanged.
 - The wrapper checks that the settings.json resolver finds the wrapper's own fork from the workspace. It denies when the workspace resolves to no fork or to another fork.
 - The gate gets `APEXYARD_SESSION_ID` set to the agy `conversationId`. The wrapper removes an inherited `CLAUDE_CODE_SESSION_ID`.
@@ -286,14 +366,15 @@ The wrapper prints its decision before it writes the line, and it ignores loggin
   - That parent entry did not cover a new linked worktree under the same parent. agy asked the person to trust the worktree before the session started, and then added it to the list. Each earlier linked worktree also has its own entry.
   - agy's bundled docs do not describe workspace trust. No live check refused a trust prompt.
 - **`agy -p`:** the hooks run. Against the fork build, SessionStart injected the context, and an `edit_file` on `.agents/hooks.json` in the fork root got `deny` from `block-protected-target-writes.sh`. Against this port, SessionStart injected the context, and the first calls got `ask`. agy then denied a `read_file` itself, because headless mode cannot prompt. So under `agy -p`, a gate `deny` still applies, and an `ask` call runs only when agy's own settings allow it. agy's message suggests an allow rule under `permissions.allow` in agy's `settings.json`, or a re-run with `--dangerously-skip-permissions`. No live check tried either, and nobody knows yet whether that flag also skips the hooks.
-- Does a subagent's own `run_command` reach the workspace hook? Until a check shows it, the subagent tools stay denied.
 - Do `ask_permission` and `list_permissions` grant a permission without a user prompt?
 
 ## Gaps + tracking
 
 - **Permission rules:** under agy, the wrapper applies `permissions.deny` as written. It reads gates and rules only from `.claude/settings.json`, not from `.claude/settings.local.json` or user settings. A `Bash(...)` rule does not catch pipes, chains, wrapped commands, or absolute command paths. A `Read(...)` rule judges each word of a command, but it does not see a path built at run time or a recursive folder read. The wrapper does not apply rule types other than `Read`, `Edit`, `Write`, and `Bash`. The other adapters do not apply these rules yet.
 - **Terminal sandbox:** the wrapper allows a boolean `BypassSandbox`. In agy CLI 1.5.7 and later, `agentMode` is `auto` by default. Auto mode turns the terminal sandbox on even when `enableTerminalSandbox` is `false`, and it removes that key from `settings.json` at startup. Inside the sandbox, git in a linked worktree, `gh`, and network calls fail, and agy retries with `BypassSandbox: true`. The first version of this adapter denied that retry, so those commands could not run under agy. A command that runs outside the sandbox still goes through `permissions.deny`, the `Read(...)` check of each word, and every gate. The wrapper prints `ask` for such a command. agy's bundled `hooks.md` defines `ask` as a prompt that respects agy's Always Allow list. agy's own settings also decide whether it prompts (see [`ask` and agy's permission check](#ask-and-agys-permission-check)). The cost: the sandbox is no longer a second layer under the gates for that command. The `Read(...)` check of each word covers the main loss, the shell read of a protected file. Its limits are in [`Read(...)` rules and shell commands](#read-rules-and-shell-commands).
-- **Agent shell session id:** a PreToolUse hook cannot change the agent's command. So agy's `run_command` shell does not get `APEXYARD_SESSION_ID`.
+- **Agent shell session id:** a PreToolUse hook cannot change the agent's command. So agy's `run_command` shell does not get `APEXYARD_SESSION_ID`. The review-marker hooks read `APEXYARD_SESSION_ID` after `CLAUDE_CODE_SESSION_ID`, and `GEMINI.md` tells agy to export it in the review-skill marker commands.
+- **Subagent workspaces:** `invoke_subagent` with `Workspace` `branch` or `share` gets `deny`, because those copies omit the gitignored `.agents/hooks.json`. Use `inherit`, or leave the key out.
+- **Subagent layouts and stale records:** see [Limits of agy reviews](#limits-of-agy-reviews) and [Clear a stale pending spawn record](#clear-a-stale-pending-spawn-record).
 - **Network reads:** `search_web` and `read_url_content` are in the read-only allowlist. Claude Code has the same path, because no PreToolUse gate covers `WebFetch` or `WebSearch`.
 - **`if` predicates:** the wrapper matches a `Bash(<glob>)` predicate against the whole command. Claude Code matches each subcommand. No PreToolUse handler uses `if` today.
 - **Nested `.agents/` folders:** agy itself could create a nested hook or plugin config. That write now gets `deny` from the wiring protection (outside `workspace/`), under agy and Claude Code alike. The gates do not block a nested config under `workspace/`, or one that someone creates outside the gates. While it sits on the path from agy's directory to the fork root, the wrapper denies every call. The gate matches the removal of a nested config directly, with no ancestor check, so an `rm -rf` of a parent folder passes.
