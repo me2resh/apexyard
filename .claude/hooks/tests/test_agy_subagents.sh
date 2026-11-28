@@ -455,6 +455,18 @@ run_wrapper "$C" SessionStart "$(jq -cn --arg ws "$C" --arg id "$PARENT_ID" '{co
   && ok "S5i2 active bound record refreshes mtime on resolve and survives SessionStart prune" \
   || bad "S5i2 bound record pruned" "missing $CHILD_REX.json"
 
+# S5j: known limit (AgDR-0325, "Undocumented layouts"). A child with no parent
+# message (for example after an agy layout change) and no pending review spawn
+# in this fork cannot be told apart from a main session, so it runs as main.
+# This pins the documented double-failure behaviour; it is not a desired state.
+CHILD_NO_MSG_NO_PENDING="eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1"
+pending_left=$(find "$APEXYARD_OPS_PIN_DIR/agy-subagents/pending" -type f 2>/dev/null | wc -l | tr -d ' ')
+[ "$pending_left" = 0 ] \
+  && ok "S5j0 no pending review spawn remains before the known-limit case" \
+  || bad "S5j0 pending records remain" "$pending_left file(s)"
+run_wrapper "$C" PreToolUse "$(p_sub "$CHILD_NO_MSG_NO_PENDING" write_file "$(jq -cn --arg p "$C/src/known-limit.ts" '{Path:$p,Content:"x"}')")"
+expect_decision "S5j known limit: child with no parent message and no pending review spawn runs as main" ask
+
 # S6: Symlink in bound store fails closed, while a symlinked pin dir itself stays usable (#2168).
 mkdir -p "$APEXYARD_OPS_PIN_DIR/agy-subagents/bound"
 ln -s "$TMPROOT/fake.json" "$APEXYARD_OPS_PIN_DIR/agy-subagents/bound/$CHILD_SYM.json"
