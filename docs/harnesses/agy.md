@@ -269,7 +269,7 @@ After an agy upgrade, run this read-only check:
 bash bin/sync-agy-adapter.sh --check-subagent-layout
 ```
 
-It reads the agy brain folder, `~/.gemini/antigravity-cli/brain` by default, and writes nothing. It prints `OK` or `NO_DATA` and exits 0, or prints `DRIFT` and exits 1. After `DRIFT`, a child that the wrapper cannot identify is locked as a reviewer only while a pending review spawn exists in this fork. A pending record goes away after one day, or when a person removes it. Without one, such a child runs as a main session without the reviewer locks. So run this check after every agy upgrade, and do not run agy reviews after `DRIFT` until the adapter follows the new layout.
+It reads the agy brain folder, `~/.gemini/antigravity-cli/brain` by default, and writes nothing. It prints `OK` or `NO_DATA` and exits 0, or prints `DRIFT` and exits 1. After `DRIFT`, the wrapper locks a child that it cannot identify as a reviewer only while a pending review spawn exists in this fork. A pending record goes away after one day, or when a person removes it. Without one, such a child runs as a main session without the reviewer locks. So run this check after every agy upgrade, and do not run agy reviews after `DRIFT` until the adapter follows the new layout.
 
 ### Clear a stale pending spawn record
 
@@ -277,7 +277,7 @@ A review spawn that never got its PostToolUse binding leaves a pending record. F
 
 A person clears the record from a terminal outside agy. An agent cannot do it, because the gates protect the store.
 
-1. Stop every agy review that is still running in this fork. A review can outlive its pending record. If agy did not write its parent message, that review then runs as a main session (see the layout check above).
+1. Stop every agy review that is still running in this fork. A review can outlive its pending record. Without a parent message from agy, that review then runs as a main session. See the layout check above.
 2. List the pending records:
 
    ```bash
