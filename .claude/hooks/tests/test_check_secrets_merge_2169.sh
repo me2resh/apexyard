@@ -1,0 +1,220 @@
+#!/bin/bash
+# Tests for me2resh/apexyard#2169: check-secrets.sh judges a merge commit by
+# the lines it adds against HEAD and against every MERGE_HEAD parent, so a
+# secret-shaped line that the merge only brings in from another parent does
+# not block the commit. Any doubt about MERGE_HEAD keeps the HEAD-only check
+# (fail closed). A failed staged scan blocks the commit.
+#
+# The hook reports only the file and line of a match (#2009). Each blocked
+# case also asserts the expected location and that the value is not printed.
+
+set -u
+# Isolate from live Claude Code session pin/cache (me2resh/apexyard#1549).
+# shellcheck disable=SC1091
+. "$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)/_test-session-isolation.sh"
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
+HOOK="${CHECK_SECRETS_TEST_HOOK:-$ROOT/.claude/hooks/check-secrets.sh}"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+pass=0
+fail=0
+ok() { pass=$((pass + 1)); printf '  ok   %s\n' "$1"; }
+bad() { fail=$((fail + 1)); printf '  FAIL %s: %s\n' "$1" "$2"; }
+
+# The secret shape is split so this file itself never matches the hook regex.
+key=pass
+key="${key}word"
+line() { printf '%s = "%s"\n' "$key" "$1"; }
+
+run_hook() { # <repo> -> exit code of the hook for "git -C <repo> commit -m x"
+  jq -cn --arg r "$1" '{tool_input:{command:("git -C " + $r + " commit -m x")}, cwd:$r}' \
+    | bash "$HOOK" >/dev/null 2>"$tmp/stderr"
+}
+
+# expect <id> <want-exit> <repo> [<location-or-text-in-stderr>...]
+# Every value written with line() in this suite contains "-value-"; a blocked
+# case must never print it.
+expect() {
+  local id="$1" want="$2" repo="$3" got needle
+  shift 3
+  run_hook "$repo"
+  got=$?
+  if [ "$got" != "$want" ]; then
+    bad "$id" "want exit $want, got $got: $(head -2 "$tmp/stderr")"
+    return
+  fi
+  for needle in "$@"; do
+    if ! grep -qF -- "$needle" "$tmp/stderr"; then
+      bad "$id" "stderr lacks: $needle"
+      return
+    fi
+  done
+  if grep -qF -- '-value-' "$tmp/stderr"; then
+    bad "$id" "stderr prints a secret value"
+    return
+  fi
+  ok "$id"
+}
+
+new_repo() { # <dir>: main has one commit; feature branches off it
+  git init -q -b main "$1"
+  git -C "$1" config user.name Test
+  git -C "$1" config user.email test@example.invalid
+  printf 'base\n' > "$1/readme"
+  git -C "$1" add readme
+  git -C "$1" commit -q -m base
+  git -C "$1" branch feature
+}
+
+# A main gains a fixture secret line; merging main into feature brings it in.
+setup_merge() { # <dir> [local]
+  new_repo "$1"
+  line fixture-value-only > "$1/fixture"
+  git -C "$1" add fixture
+  git -C "$1" commit -q -m "add fixture"
+  # main is already on the remote, as after a fetch. Pass "local" to skip.
+  [ "${2:-}" = local ] || git -C "$1" update-ref refs/remotes/origin/main main
+  git -C "$1" checkout -q feature
+  printf 'feature work\n' > "$1/feature.txt"
+  git -C "$1" add feature.txt
+  git -C "$1" commit -q -m "feature work"
+  git -C "$1" merge -q --no-ff --no-commit main >/dev/null 2>&1
+}
+
+LOC_FIXTURE='fixture:1: hardcoded-secret-assignment'
+LOC_NEW='new-secret:1: hardcoded-secret-assignment'
+
+# M1: a merge that only brings in the other parent's line is allowed.
+setup_merge "$tmp/m1"
+[ -f "$tmp/m1/.git/MERGE_HEAD" ] || bad "M1 setup" "no MERGE_HEAD"
+expect "M1 merge that only brings in a secret-shaped line from the other parent is allowed" 0 "$tmp/m1"
+
+# M2: a secret-shaped line typed during the merge is still blocked, and only
+# that line is reported.
+setup_merge "$tmp/m2"
+line typed-during-merge-value-x > "$tmp/m2/new-secret"
+git -C "$tmp/m2" add new-secret
+expect "M2 secret-shaped line added while resolving the merge is blocked" 2 "$tmp/m2" "$LOC_NEW"
+if grep -qF "$LOC_FIXTURE" "$tmp/stderr"; then
+  bad "M2 report" "names the line brought in from the other parent"
+else
+  ok "M2 report names only the line added during the merge"
+fi
+
+# M3: a line changed during the merge in a file from the other parent is blocked.
+setup_merge "$tmp/m3"
+line edited-during-merge-value-x > "$tmp/m3/fixture"
+git -C "$tmp/m3" add fixture
+expect "M3 secret-shaped line edited during the merge is blocked" 2 "$tmp/m3" "$LOC_FIXTURE"
+
+# M4: a MERGE_HEAD with malformed content fails closed to the HEAD-only check.
+setup_merge "$tmp/m4"
+printf 'not-a-sha\n' > "$tmp/m4/.git/MERGE_HEAD"
+expect "M4 MERGE_HEAD with malformed content fails closed" 2 "$tmp/m4" "$LOC_FIXTURE"
+
+# M5: an empty MERGE_HEAD fails closed.
+setup_merge "$tmp/m5"
+: > "$tmp/m5/.git/MERGE_HEAD"
+expect "M5 empty MERGE_HEAD fails closed" 2 "$tmp/m5" "$LOC_FIXTURE"
+
+# M6: a symlinked MERGE_HEAD fails closed.
+setup_merge "$tmp/m6"
+mv "$tmp/m6/.git/MERGE_HEAD" "$tmp/m6/real-merge-head"
+ln -s "$tmp/m6/real-merge-head" "$tmp/m6/.git/MERGE_HEAD"
+expect "M6 symlinked MERGE_HEAD fails closed" 2 "$tmp/m6" "$LOC_FIXTURE"
+
+# M7: a MERGE_HEAD that names a missing commit fails closed.
+setup_merge "$tmp/m7"
+printf '%s\n' 0123456789abcdef0123456789abcdef01234567 > "$tmp/m7/.git/MERGE_HEAD"
+expect "M7 MERGE_HEAD naming a missing commit fails closed" 2 "$tmp/m7" "$LOC_FIXTURE"
+
+# M8: a merge of a parent that no remote-tracking ref contains keeps the strict check.
+setup_merge "$tmp/m8" local
+expect "M8 merge of a parent that is not on any remote keeps the HEAD-only check" 2 "$tmp/m8" "$LOC_FIXTURE"
+
+# M9: a hand-made commit that holds a new staged secret, named in MERGE_HEAD, is blocked.
+setup_merge "$tmp/m9"
+line hidden-by-hand-made-parent-value-x > "$tmp/m9/new-secret"
+git -C "$tmp/m9" add new-secret
+m9_tree=$(git -C "$tmp/m9" write-tree)
+m9_commit=$(git -C "$tmp/m9" commit-tree "$m9_tree" -p HEAD -m forged)
+printf '%s\n' "$m9_commit" > "$tmp/m9/.git/MERGE_HEAD"
+expect "M9 hand-made parent commit named in MERGE_HEAD does not hide a new secret" 2 "$tmp/m9" "$LOC_NEW"
+
+# M10: a MERGE_HEAD that names a tree, not a commit, fails closed.
+setup_merge "$tmp/m10"
+git -C "$tmp/m10" write-tree > "$tmp/m10/.git/MERGE_HEAD"
+expect "M10 MERGE_HEAD naming a tree fails closed" 2 "$tmp/m10" "$LOC_FIXTURE"
+
+# M11: an octopus merge of two remote parents brings in a line from each; allowed.
+new_repo "$tmp/m11"
+git -C "$tmp/m11" branch other
+line main-fixture-value-x > "$tmp/m11/fixture-main"
+git -C "$tmp/m11" add fixture-main
+git -C "$tmp/m11" commit -q -m "main fixture"
+git -C "$tmp/m11" update-ref refs/remotes/origin/main main
+git -C "$tmp/m11" checkout -q other
+line other-fixture-value-x > "$tmp/m11/fixture-other"
+git -C "$tmp/m11" add fixture-other
+git -C "$tmp/m11" commit -q -m "other fixture"
+git -C "$tmp/m11" update-ref refs/remotes/origin/other other
+git -C "$tmp/m11" checkout -q feature
+git -C "$tmp/m11" merge -q --no-ff --no-commit main other >/dev/null 2>&1
+[ "$(wc -l < "$tmp/m11/.git/MERGE_HEAD" | tr -d ' ')" = 2 ] || bad "M11 setup" "MERGE_HEAD does not hold two parents"
+expect "M11 octopus merge that only brings in each remote parent's line is allowed" 0 "$tmp/m11"
+
+# M12: the other parent's exact line, copied into a new file during the merge,
+# is blocked at the new file. The comparison is by location, not by content.
+setup_merge "$tmp/m12"
+cp "$tmp/m12/fixture" "$tmp/m12/copied"
+git -C "$tmp/m12" add copied
+expect "M12 the other parent's line copied into a new file during the merge is blocked" 2 "$tmp/m12" \
+  'copied:1: hardcoded-secret-assignment'
+if grep -qF "$LOC_FIXTURE" "$tmp/stderr"; then
+  bad "M12 report" "names the line brought in from the other parent"
+else
+  ok "M12 report names only the copied line"
+fi
+
+# S1: when the staged scan itself fails, the hook blocks instead of passing.
+new_repo "$tmp/s1"
+line scan-failure-value-x > "$tmp/s1/conf"
+git -C "$tmp/s1" add conf
+printf 'not an index' > "$tmp/s1/.git/index"
+expect "S1 a failed staged scan blocks the commit" 2 "$tmp/s1" \
+  "could not scan the staged changes" "run git init in a separate call first"
+
+# S2: a target that is not yet a repository fails the scan and blocks too.
+mkdir "$tmp/s2"
+expect "S2 a commit in a directory that is not a repository blocks" 2 "$tmp/s2" \
+  "run git init in a separate call first"
+
+# O1/O2: ordinary commits (no MERGE_HEAD) behave as before.
+new_repo "$tmp/o1"
+line ordinary-commit-value-x > "$tmp/o1/conf"
+git -C "$tmp/o1" add conf
+expect "O1 ordinary commit with a new secret-shaped line is blocked" 2 "$tmp/o1" \
+  'conf:1: hardcoded-secret-assignment'
+new_repo "$tmp/o2"
+printf 'plain text\n' > "$tmp/o2/notes"
+git -C "$tmp/o2" add notes
+expect "O2 ordinary commit with no secret-shaped line is allowed" 0 "$tmp/o2"
+
+# W1: the merge case works in a linked worktree (MERGE_HEAD is per worktree).
+new_repo "$tmp/w1"
+line fixture-value-only > "$tmp/w1/fixture"
+git -C "$tmp/w1" add fixture
+git -C "$tmp/w1" commit -q -m "add fixture"
+git -C "$tmp/w1" update-ref refs/remotes/origin/main main
+git -C "$tmp/w1" worktree add -q "$tmp/w1-wt" feature
+printf 'feature work\n' > "$tmp/w1-wt/feature.txt"
+git -C "$tmp/w1-wt" add feature.txt
+git -C "$tmp/w1-wt" commit -q -m "feature work"
+git -C "$tmp/w1-wt" merge -q --no-ff --no-commit main >/dev/null 2>&1
+[ -f "$tmp/w1/.git/worktrees/w1-wt/MERGE_HEAD" ] || bad "W1 setup" "no per-worktree MERGE_HEAD"
+expect "W1 merge in a linked worktree that only brings in the other parent's line is allowed" 0 "$tmp/w1-wt"
+
+echo
+echo "check-secrets merge (#2169): $pass passed, $fail failed"
+[ "$fail" = 0 ]
