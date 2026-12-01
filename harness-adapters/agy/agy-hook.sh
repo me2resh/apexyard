@@ -1483,7 +1483,10 @@ run_subagent_tool() { # <tool>
         deny "ApexYard agy adapter: a subagent cannot call $tool. Nested spawns are denied for every child conversation, because the reviewer locks cannot follow a grandchild."
         ;;
       manage_subagents)
-        action=$(jq -r '(.toolCall.args // {}) | (if type == "string" then fromjson else . end) | .Action | if type == "string" then . else "" end' "$WORK/input" 2>/dev/null) || action=""
+        # jq compares the exact Action string. A shell substitution would drop
+        # a trailing newline, so "list\n" must not become "list".
+        action=$(jq -r '(.toolCall.args // {}) | (if type == "string" then fromjson else . end)
+          | if type == "object" and .Action == "list" then "list" else "other" end' "$WORK/input" 2>/dev/null) || action="other"
         [ "$action" = "list" ] \
           || deny "ApexYard agy adapter: a subagent can call manage_subagents only with Action list. Nested spawns are denied for every child conversation, so a child has no subagents to kill."
         ;;

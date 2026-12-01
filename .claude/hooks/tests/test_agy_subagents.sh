@@ -388,6 +388,8 @@ run_wrapper "$C" PreToolUse "$(p_sub "$CHILD_BUILD" manage_subagents "$kill_peer
 expect_decision "S4j5 bound non-review child manage_subagents kill of a sibling gets deny" deny "only with Action list"
 run_wrapper "$C" PreToolUse "$(p_sub "$CHILD_BUILD" manage_subagents '{"Action":"list"}')"
 expect_decision "S4j6 bound non-review child manage_subagents list stays ask" ask
+run_wrapper "$C" PreToolUse "$(p_sub "$CHILD_BUILD" manage_subagents '{"Action":"list\n"}')"
+expect_decision "S4j6b bound non-review child manage_subagents Action list with a trailing newline gets the nested-spawn deny" deny "only with Action list"
 msg_build=$(jq -cn --arg r "$PARENT_ID" '{Recipient:$r, Message:"done"}')
 run_wrapper "$C" PreToolUse "$(p_sub "$CHILD_BUILD" send_message "$msg_build")"
 expect_decision "S4j7 bound non-review child send_message to its parent stays ask" ask
@@ -507,6 +509,14 @@ pending_left=$(find "$APEXYARD_OPS_PIN_DIR/agy-subagents/pending" -type f 2>/dev
   || bad "S5j0 pending records remain" "$pending_left file(s)"
 run_wrapper "$C" PreToolUse "$(p_sub "$CHILD_NO_MSG_NO_PENDING" write_file "$(jq -cn --arg p "$C/src/known-limit.ts" '{Path:$p,Content:"x"}')")"
 expect_decision "S5j known limit: child with no parent message and no pending review spawn runs as main" ask
+# The same documented limit covers nested spawns: the wrapper cannot tell this
+# child from a main session, so the nested-spawn deny does not reach it. These
+# pins record the limit. A fix that closes it must flip them on purpose.
+run_wrapper "$C" PreToolUse "$(p_sub "$CHILD_NO_MSG_NO_PENDING" invoke_subagent '{"TypeName":"self","Role":"Nested","Prompt":"Spawn","Workspace":"inherit"}' 501)"
+expect_decision "S5j2 known limit: unrecognised child invoke_subagent gets ask, not deny" ask
+run_wrapper "$C" PreToolUse "$(p_sub "$CHILD_NO_MSG_NO_PENDING" define_subagent '{"Name":"helper","Description":"d","SystemPrompt":"s","EnableSubagentTools":false}')"
+expect_decision "S5j3 known limit: unrecognised child define_subagent gets ask, not deny" ask
+rm -f "$APEXYARD_OPS_PIN_DIR/agy-subagents/pending/${CHILD_NO_MSG_NO_PENDING}__"*.json
 
 # S6: Symlink in bound store fails closed, while a symlinked pin dir itself stays usable (#2168).
 mkdir -p "$APEXYARD_OPS_PIN_DIR/agy-subagents/bound"
