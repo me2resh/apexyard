@@ -8,11 +8,19 @@ labels: bug
 <!-- Mirrors the framework-feedback skill /report-apexyard-bug (files upstream
      to me2resh/apexyard). Distinct from /bug, which files into your own project. -->
 
-## Given / When / Then
+## Scenarios
 
-**Given** <the starting state / context>
-**When** <the action you took>
-**Then** <what happened vs what you expected>
+<!-- Format: docs/skills/shared/scenarios.md. The Then line states the
+     expected behaviour. The Actual line states what happened. -->
+
+```gherkin
+Scenario: <short name>
+  Given <the starting state>
+  When <the action you took>
+  Then <what you expected>
+```
+
+Actual: <what happened>
 
 ## Repro
 

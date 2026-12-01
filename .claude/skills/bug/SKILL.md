@@ -5,7 +5,7 @@ argument-hint: "<short description of the bug>"
 allowed-tools: Bash, Read, Write
 ---
 
-# /bug — Create a Bug Report Ticket
+# /bug: Create a Bug Report Ticket
 
 Writing: read docs/skills/shared/writing-rule.md before you write a durable artifact.
 
@@ -13,7 +13,7 @@ Creates a structured GitHub Issue for a bug with Given/When/Then scenario, repro
 
 ## Path resolution
 
-Read the registry path via `portfolio_registry`, the per-project docs dir via `portfolio_projects_dir`, and the ideas backlog via `portfolio_ideas_backlog` — all from `.claude/hooks/_lib-portfolio-paths.sh`. Source the helper at the top of any bash block that touches those paths:
+Read the registry path via `portfolio_registry`, the per-project docs dir via `portfolio_projects_dir`, and the ideas backlog via `portfolio_ideas_backlog`: all from `.claude/hooks/_lib-portfolio-paths.sh`. Source the helper at the top of any bash block that touches those paths:
 
 ```bash
 source "$(git rev-parse --show-toplevel)/.claude/hooks/_lib-read-config.sh"
@@ -21,7 +21,7 @@ source "$(git rev-parse --show-toplevel)/.claude/hooks/_lib-portfolio-paths.sh"
 registry=$(portfolio_registry)
 ```
 
-Defaults match today's single-fork layout (`./apexyard.projects.yaml`, `./projects`, `./projects/ideas-backlog.md`). Adopters in split-portfolio mode override the `portfolio.{registry, projects_dir, ideas_backlog}` keys in `.claude/project-config.json`. Don't hardcode literal `apexyard.projects.yaml` or `projects/` paths in bash blocks — the helper resolves whichever mode the adopter is in. See `docs/multi-project.md`.
+Defaults match today's single-fork layout (`./apexyard.projects.yaml`, `./projects`, `./projects/ideas-backlog.md`). Adopters in split-portfolio mode override the `portfolio.{registry, projects_dir, ideas_backlog}` keys in `.claude/project-config.json`. Don't hardcode literal `apexyard.projects.yaml` or `projects/` paths in bash blocks. The helper resolves whichever mode the adopter is in. See `docs/multi-project.md`.
 
 ## Usage
 
@@ -33,7 +33,7 @@ Defaults match today's single-fork layout (`./apexyard.projects.yaml`, `./projec
 
 ## Process
 
-### 0. Write the active-issue-skill marker (REQUIRED — me2resh/apexyard#268)
+### 0. Write the active-issue-skill marker (REQUIRED: me2resh/apexyard#268)
 
 Before any `gh issue create` (or other tracker CLI), write this skill's name to the active-issue-skill marker so `require-skill-for-issue-create.sh` lets the command through. At skill entry:
 
@@ -78,19 +78,22 @@ What's the bug? Give me a short description.
 
 ### 3. Gather details (one question at a time)
 
-Ask conversationally — do NOT batch all questions. Wait for each answer before asking the next.
+Ask conversationally. Do NOT batch all questions. Wait for each answer before asking the next.
 
-**a) Bug Scenario**
+**a) Scenarios**
 
 ```
 Describe the bug scenario:
 - Given: what's the starting state?
 - When: what action triggers the bug?
-- Then: what happens (the broken behavior)?
-- Expected: what should happen instead?
+- Then: what should happen (the correct behavior)?
+- Actual: what happens today (the broken behavior)?
 ```
 
-If the user gives a casual description, restructure it into Given/When/Then/Expected format and confirm.
+Follow the format in `docs/skills/shared/scenarios.md`.
+The `Then` line states the correct behaviour that the fix must deliver.
+The `Actual` line under the block states the broken behaviour today.
+If the user gives a casual description, restructure it into this format and confirm.
 
 **b) Repro Steps**
 
@@ -102,9 +105,9 @@ What are the exact steps to reproduce?
 
 ```
 How severe is this?
-1. P0 — blocks a core feature, must fix immediately
-2. P1 — important, fix soon
-3. P2 — minor, fix when convenient
+1. P0: blocks a core feature, must fix immediately
+2. P1: important, fix soon
+3. P2: minor, fix when convenient
 ```
 
 **d) Environment details**
@@ -131,7 +134,7 @@ template=$(portfolio_resolve_template tickets/bug.md)   # → custom-templates/t
 
 Single-fork adopters (no `portfolio` block) and adopters with no override fall straight through to `templates/tickets/bug.md`. Adopters who want a customised bug-body shape drop their version at `<private_repo>/custom-templates/tickets/bug.md`. See `templates/README.md` for the path-mirroring convention.
 
-**Backward-compat fallback**: if `portfolio_resolve_template` returns empty (template file missing — partial adopter setup), fall back to the inline heredoc body below and print a one-line WARN on stderr (`WARN: tickets/bug.md template missing — using inline fallback`). This preserves the pre-refactor behaviour for adopters whose installations don't yet have the new template files.
+**Backward-compat fallback**: if `portfolio_resolve_template` returns empty (template file missing: partial adopter setup), fall back to the inline heredoc body below and print a one-line WARN on stderr (`WARN: tickets/bug.md template missing: using inline fallback`). This preserves the pre-refactor behaviour for adopters whose installations don't yet have the new template files.
 
 Read `.claude/rules/writing-standard.md` before drafting. Treat the resolved template as the source of truth. Keep required sections, write `TBD` for unknown required values, remove empty conditional sections, and delete the guidance comment before filing.
 
@@ -139,17 +142,21 @@ Read `.claude/rules/writing-standard.md` before drafting. Treat the resolved tem
 
 Substitute the gathered inputs into the resolved template (or the inline heredoc fallback), then display the full ticket using the resolved shape (the default `templates/tickets/bug.md` shape is reproduced below):
 
-```
+````
 Here's the ticket I'll create:
 
 ---
 **[{P0|P1|P2}] {title}**
 
-## Bug Scenario
-**Given** {precondition}
-**When** {action}
-**Then** {unexpected result}
-**Expected** {correct behavior}
+## Scenarios
+```gherkin
+Scenario: {short name}
+  Given {precondition}
+  When {action}
+  Then {correct behavior}
+```
+
+Actual: {unexpected result}
 
 ## Repro Steps
 1. {step 1}
@@ -178,7 +185,7 @@ Labels: bug, {P0|P1|P2}
 Repo: {owner/repo}
 
 Create this ticket? (yes / edit / cancel)
-```
+````
 
 ### 6. Handle response
 
@@ -214,14 +221,14 @@ rc=$?
 rm -f "$body_file"
 if [ "$rc" -eq 3 ]; then
   # tracker.kind=none (shape-only): no tracker to create in. tracker_create
-  # printed the rendered ticket body to stdout — surface it for manual /
+  # printed the rendered ticket body to stdout: surface it for manual /
   # external filing instead of a non-existent CLI/auth failure.
-  echo "Tracker is 'none' (shape-only) — nothing was created in a tracker." >&2
+  echo "Tracker is 'none' (shape-only): nothing was created in a tracker." >&2
   echo "File this in your external system (e.g. Jira/Linear via MCP):" >&2
   printf '%s\n' "$result"
   exit 0
 elif [ "$rc" -ne 0 ] || [ -z "$result" ]; then
-  echo "Issue creation failed — check the tracker CLI / auth. Nothing was created." >&2
+  echo "Issue creation failed: check the tracker CLI / auth. Nothing was created." >&2
   exit 1
 fi
 ```
@@ -231,7 +238,7 @@ fi
 ```bash
 ref="$(printf '%s' "$result" | jq -r '.ref')"
 url="$(printf '%s' "$result" | jq -r '.url')"
-echo "Created: {owner/repo}#${ref} — {title}"
+echo "Created: {owner/repo}#${ref}, {title}"
 echo "${url}"
 ```
 
@@ -239,11 +246,11 @@ echo "${url}"
 
 1. **One question at a time.** Never batch questions. Wait for each answer.
 2. **Always confirm before creating.** Show the full ticket and get explicit "yes".
-3. **Given/When/Then is required.** Restructure casual descriptions into the format.
+3. **Given/When/Then is required.** Write it under the `## Scenarios` heading in the format of `docs/skills/shared/scenarios.md`. Restructure casual descriptions into the format.
 4. **At least one repro step.** Don't create bugs without repro.
 5. **Labels auto-applied.** `bug` always, plus the severity label. Severity label scheme reads from `.claude/project-config.*.json` → `.ticket.label_priority_scheme` (default `P0,P1,P2,P3`).
 6. **Title prefix.** The accepted prefix list reads from `.claude/project-config.*.json` → `.ticket.prefix_whitelist`; `[Bug]` must be in that list. Some teams prefer `[Bug]` prefix with the severity as a label (the default); others embed severity in the title (`[P0]`, `[P1]`). Skill respects whichever is configured. See apexyard#109.
 
 ---
 
-*Part of [ApexYard](https://github.com/me2resh/apexyard) — multi-project SDLC framework for Claude Code · MIT.*
+*Part of [ApexYard](https://github.com/me2resh/apexyard): multi-project SDLC framework for Claude Code · MIT.*

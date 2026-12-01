@@ -72,8 +72,8 @@ array in `.claude/project-config.defaults.json`.
 `design_paths`, `design_paths_exclude`, and `architecture_paths` have no
 entry in `.claude/project-config.defaults.json` at all: their hook holds
 the built-in default in code, not JSON. A drop against one of those produces
-no warning today. See AgDR-0167 for why, and #1401 for the follow-up that
-tracks closing this gap for those seven keys.
+no advisory drop warning from the shared reader. The scoped gate guards below
+reject loosening values independently. See AgDR-0167 and #1401 for the reader gap.
 
 ### Path keys in a PR that changes the config (AgDR-0310)
 
@@ -87,12 +87,45 @@ path lists. A `ui_paths` or `design_paths` list in the PR can only add
 patterns.
 
 If the base copy is absent or unreadable, the gate uses the built-in default
-paths with no exclusions. It prints one `NOTE:` line to stderr. Merge the
-config change by itself first to make the new exclusion take effect.
+paths with no exclusions. It prints one `NOTE:` line to stderr.
+The sibling overlay restrictions below apply after the gate resolves the base copy.
 
 GitLab: the gates do not read the base copy for a GitLab merge request. A
 merge request that changes the config uses the built-in default paths with no
 exclusions.
+
+### Sibling overlay gate settings can only tighten (#2127)
+
+Project configuration keeps its existing replacement and exclusion behavior.
+The optional sibling overlay file is `<overlay root>/.claude/project-config.json`.
+The overlay root is the private portfolio repo that holds `custom-templates/`,
+resolved as the parent of `portfolio_registry`. An in-fork registry is not an overlay.
+Single-fork adopters have no overlay layer.
+
+First resolve defaults and project configuration as before. Then compare each
+scoped overlay value with that resolved project value. Apply tightening values.
+Ignore a loosening value in full and print one stderr line that names the
+setting and overlay file. Missing overlay values preserve the project value.
+All other configuration keys ignore the overlay in this change.
+
+| Setting | Safe direction in the overlay layer only |
+| --- | --- |
+| `design_paths` | Keep every resolved project entry and add covered patterns. |
+| `design_paths_exclude` | Remove entries from the resolved project exclusion list. |
+| `ui_paths` | Keep every resolved project entry and add covered patterns. |
+| `ui_paths_exclude` | Remove entries from the resolved project exclusion list. |
+| `gates.<name>.mode` | Raise or retain the resolved project mode: `off` < `observe` < `enforce`. |
+
+Comparisons use literal array entries. Equivalent regex patterns do not replace
+an existing entry. A rejected overlay value leaves the resolved project value intact.
+The architecture hook reads `design_paths`; it does not read `architecture_paths`.
+Production gates remain outside the mode allowlist until code registers them.
+
+When a PR changes project configuration, the gate still reads the base copy as
+described above. Head path lists can still add coverage. The overlay file is
+outside the PR repo, so the gate always reads it from disk. The overlay comparison uses
+that resolved base value, including any added head coverage.
+See [AgDR-0315](agdr/AgDR-0315-overlay-tighten-only.md).
 
 ## Schema (v1)
 
@@ -107,6 +140,7 @@ exclusions.
 
   "branch": {
     "type_whitelist": ["feature", "fix", "refactor", "chore", "docs", "test", "spike", "ci", "build", "perf"],
+    "extra_patterns": [],
     "suggested_template": ""
   },
 
@@ -131,6 +165,7 @@ exclusions.
 | `ticket.prefix_whitelist` | `/feature`, `/task`, `/bug`, (future) validate-issue-structure.sh | Bracketed title prefixes accepted for tickets (`[Feature]`, `[Chore]`, …). |
 | `ticket.label_priority_scheme` | `/feature`, `/bug`, `/task`, (future) batch skill | Comma-separated priority label scheme. Teams using `P0/P1/P2/P3` vs. `priority-p0/priority-p1/…` configure here. |
 | `branch.type_whitelist` | `validate-branch-name.sh` | Acceptable branch-name prefixes (`feature/`, `fix/`, …). |
+| `branch.extra_patterns` | `validate-branch-name.sh` | Extra whole-name shapes accepted on top of `{type}/{TICKET-ID}-{description}`: extended regexes, empty by default. For tracker-native names such as Jira's "Create branch" output. See [Tracker-native branch names](#tracker-native-branch-names-branchextra_patterns). |
 | `branch.suggested_template` | `/start-ticket` (`_lib-branch-suggest.sh`) | Template for the branch name `/start-ticket` suggests. Empty by default (today's `<type>/<TICKET-ID>-<slug>` shape). Tokens: `{type}`, `{id}`, `{title_slug}`. See [Suggested branch template](#suggested-branch-template-branchsuggested_template). |
 | `commit.type_whitelist` | `validate-commit-format.sh` | Conventional-commit types for commit subjects. |
 | `pr.title_type_whitelist` | `validate-pr-create.sh`, `pr-title-check.yml` (CI) | Conventional-commit types for PR titles. |
@@ -142,6 +177,51 @@ exclusions.
 | `merge.approval_quiz` | `/approve-merge` | When `true`, runs the opt-in comprehension check before the CEO marker write. Default: `false`. Pass `--quiz` for one run. See [Approval quiz](#approval-quiz-mergeapproval_quiz). |
 | `leak_protection.public_framework_repos` | `check-private-refs-*.sh`, `block-private-refs-in-public-repos.sh` | Known-public `owner/repo` slugs. Origin identity is exempt when origin matches an entry. |
 | `leak_protection.origin_verified_public` | `check-private-refs-staged.sh`, `check-private-refs-runtime.sh` | Exact origin `owner/repo` slug recorded by `/setup` or `/update` after `gh` confirms visibility is PUBLIC. Hooks stay offline and fail closed when this key is missing or does not match origin. See AgDR-0190. |
+
+### Tracker-native branch names (`branch.extra_patterns`)
+
+Some trackers name branches themselves. Jira's **Create branch** action
+produces `<KEY>-<number>-<summary-slug>` with no `type/` prefix. Jira uses
+that exact name to link the branch (and its PR) back to the ticket. Renaming
+it to `{type}/{TICKET-ID}-{description}` breaks the link, so the adopter either
+loses the integration or works around the hook.
+
+`branch.extra_patterns` holds extra shapes the gate accepts:
+
+```json
+{
+  "branch": {
+    "extra_patterns": ["^(ABC|JIRA)-[0-9]+-[a-z0-9]+(-[a-z0-9]+)*$"]
+  }
+}
+```
+
+- Each entry is an extended regex (ERE) matched against the **whole** branch
+  name, not a substring.
+- A match passes the gate. No match falls through to the normal
+  `type/` rule, unchanged.
+- The list is empty by default, so an adopter who does not set it keeps
+  today's behaviour exactly.
+- The hook checks every entry before it matches any. A bad entry fails
+  **closed**: the hook blocks and names it. An entry is bad when it is an
+  invalid regex, is not a string, or holds a newline. A value that is not an
+  array is bad too. A malformed list never widens the gate by accident.
+- Write portable POSIX ERE, such as `[0-9]`. Do not use `\d` or backreferences.
+  The hook uses the grep on the machine, and BSD grep (macOS) and GNU grep
+  (Linux) differ on those. A backreference pattern can also run for a long
+  time on BSD grep. The hook ignores an empty-string entry.
+- A broad pattern such as `.*` turns off the branch-name check for every branch
+  that reaches this key. That choice belongs to the adopter. Protected-branch
+  rules, trunk names and `orbit/` records checks still apply first.
+- The gate reads this key only from the ops fork's `.claude/project-config.json`.
+  It applies to every managed project that session pushes to. A pattern for one
+  project's tracker also accepts that shape in the others.
+- The array replaces the default array (standard merge rule), so copy any
+  entries you want to keep.
+
+This key relaxes the branch-**name** check only. Every other gate still
+applies: ticket first, secrets, commit format, PR title, review and merge
+approval. See me2resh/apexyard#2083.
 
 ### Suggested branch template (`branch.suggested_template`)
 
