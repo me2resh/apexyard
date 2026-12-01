@@ -18,6 +18,18 @@ labels: enhancement
 <!-- What should the framework do? Name it concretely — a new skill / hook /
      rule / agent / workflow change. -->
 
+## Scenarios
+
+<!-- Optional. Give one scenario for each expected behaviour.
+     Format: docs/skills/shared/scenarios.md. -->
+
+```gherkin
+Scenario: <short name>
+  Given <the starting state>
+  When <the action>
+  Then <the expected result>
+```
+
 ## Why it helps adopters
 
 <!-- Who benefits and how; what they do instead today. -->

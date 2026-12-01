@@ -161,11 +161,14 @@ fi
 # --- 4. bodies against the base commit --------------------------------------------------
 fences() { awk '/^```/{ if (on) { on=0; print "----" } else on=1; next } on' | grep -vE 'spike-close|prototype-close|spike --close|prototype --close|tickets-batch|task --batch'; }
 steps() { grep -E '^#{2,4} ' | grep -v '^### Prefill flags'; }
+# me2resh/apexyard#2177 (AgDR-0327) added a Scenarios section to the batch
+# body templates on purpose. Compare the batch mode only up to that part.
+upto() { if [ "$1" = tickets-batch ]; then awk '/^## Body templates/{exit} 1'; else cat; fi; }
 if git -C "$ROOT" cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
   for p in spike-close:spike-close prototype-close:prototype-close tickets-batch:task-batch; do
     old=${p%%:*}; new="$SK/_lib-modes/${p##*:}.md"
-    if diff <(git -C "$ROOT" show "$BASE_SHA:.claude/skills/$old/SKILL.md" | fences) <(fences < "$new") >/dev/null; then ok "$old: every fenced block kept in ${p##*:}.md"; else bad "$old: fenced blocks differ from $BASE_SHA"; fi
-    if diff <(git -C "$ROOT" show "$BASE_SHA:.claude/skills/$old/SKILL.md" | steps) <(steps < "$new") >/dev/null; then ok "$old: every step heading kept"; else bad "$old: step headings differ from $BASE_SHA"; fi
+    if diff <(git -C "$ROOT" show "$BASE_SHA:.claude/skills/$old/SKILL.md" | upto "$old" | fences) <(upto "$old" < "$new" | fences) >/dev/null; then ok "$old: every fenced block kept in ${p##*:}.md"; else bad "$old: fenced blocks differ from $BASE_SHA"; fi
+    if diff <(git -C "$ROOT" show "$BASE_SHA:.claude/skills/$old/SKILL.md" | upto "$old" | steps) <(upto "$old" < "$new" | steps) >/dev/null; then ok "$old: every step heading kept"; else bad "$old: step headings differ from $BASE_SHA"; fi
   done
 else
   echo "SKIP: base commit $BASE_SHA not in history; body comparison not run"

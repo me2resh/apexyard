@@ -195,7 +195,12 @@ Loop until non-empty. From the type + purpose, infer a draft body that **conform
 | Testing | Driver, Scope, Acceptance Criteria | Same as Chore. |
 | CI | Driver, Scope, Acceptance Criteria | Same as Chore. |
 | Docs | Driver, Acceptance Criteria | Driver = the purpose. Acceptance Criteria = one checkbox + `- [ ] TBD`. |
-| Bug | Given / When / Then, Repro | Given/When/Then inferred from the purpose: Given = current state, When = trigger, Then = broken behaviour. If can't infer, set placeholder lines. Repro = `- [ ] TBD: add repro steps`. |
+| Bug | Given / When / Then, Repro | Given/When/Then inferred from the purpose: Given = current state, When = trigger, Then = correct behaviour, Actual = broken behaviour. If can't infer, set placeholder lines. Repro = `- [ ] TBD: add repro steps`. |
+
+Every Feature, Chore, Refactor, Testing, CI, and Docs body also gets a `## Scenarios` section. Follow `docs/skills/shared/scenarios.md`.
+Write one scenario for each acceptance criterion. Use a `TBD` scenario for the `TBD` criterion.
+A ticket with no behaviour change writes `none (no behaviour change)` and the reason. A Docs ticket usually has no behaviour change.
+A Bug body keeps the `## Given / When / Then` heading, because `.ticket.required_sections` requires that heading. Put the scenario in the same gherkin format under it.
 
 Every section must be **non-empty** — empty sections fail `validate-issue-structure.sh`. Always emit a placeholder (`TBD: <hint>`) rather than an empty header.
 
@@ -337,7 +342,7 @@ These are the **exact** shapes the inferred bodies must take. Each section heade
 
 ### Feature
 
-```markdown
+````markdown
 ## User Story
 As a {persona}, I want {goal} so that {benefit}.
 
@@ -345,12 +350,25 @@ As a {persona}, I want {goal} so that {benefit}.
 - [ ] {criterion derived from the purpose}
 - [ ] TBD — refine before starting work
 
-{Refs <epic> if set}
+## Scenarios
+```gherkin
+Scenario: {scenario for the criterion}
+  Given {starting state}
+  When {action}
+  Then {expected result}
+
+Scenario: TBD
+  Given TBD
+  When TBD
+  Then TBD
 ```
+
+{Refs <epic> if set}
+````
 
 ### Chore / Refactor / Testing / CI
 
-```markdown
+````markdown
 ## Driver
 {why this is needed — derived from the purpose}
 
@@ -361,12 +379,26 @@ As a {persona}, I want {goal} so that {benefit}.
 - [ ] {criterion derived from the purpose}
 - [ ] TBD — refine before starting work
 
-{Refs <epic> if set}
+## Scenarios
+```gherkin
+Scenario: {scenario for the criterion}
+  Given {starting state}
+  When {action}
+  Then {expected result}
+
+Scenario: TBD
+  Given TBD
+  When TBD
+  Then TBD
 ```
+{or, with no behaviour change: none (no behaviour change). Reason: {reason}}
+
+{Refs <epic> if set}
+````
 
 ### Docs
 
-```markdown
+````markdown
 ## Driver
 {why these docs are needed — derived from the purpose}
 
@@ -374,22 +406,30 @@ As a {persona}, I want {goal} so that {benefit}.
 - [ ] {criterion derived from the purpose}
 - [ ] TBD — refine before starting work
 
+## Scenarios
+none (no behaviour change). Reason: {the ticket changes documentation only}
+
 {Refs <epic> if set}
-```
+````
 
 ### Bug
 
-```markdown
+````markdown
 ## Given / When / Then
-**Given** {precondition derived from purpose, or "TBD"}
-**When** {trigger derived from purpose, or "TBD"}
-**Then** {broken behaviour derived from purpose, or "TBD"}
+```gherkin
+Scenario: {short name}
+  Given {precondition derived from purpose, or "TBD"}
+  When {trigger derived from purpose, or "TBD"}
+  Then {correct behaviour derived from purpose, or "TBD"}
+```
+
+Actual: {broken behaviour derived from purpose, or "TBD"}
 
 ## Repro
 - [ ] TBD: add concrete repro steps
 
 {Refs <epic> if set}
-```
+````
 
 ## Rules
 
