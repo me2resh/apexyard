@@ -96,7 +96,20 @@ What are the acceptance criteria? List the specific things that must be true whe
 (You can write them as bullet points. I'll format them as checkboxes.)
 ```
 
-**c) Design Notes**
+**c) Scenarios**
+
+```
+For each acceptance criterion, describe at least one scenario:
+- Given: what is the starting state?
+- When: what action happens?
+- Then: what is the expected result?
+```
+
+Follow the format in `docs/skills/shared/scenarios.md`.
+Write at least one scenario for each acceptance criterion.
+If the user gives a casual description, write it as Given/When/Then lines and confirm.
+
+**d) Design Notes**
 
 ```
 Any design notes? (screenshots, mockups, Figma links, or "no UI changes")
@@ -104,7 +117,7 @@ Any design notes? (screenshots, mockups, Figma links, or "no UI changes")
 
 If the user says something like "no" or "none", use "No UI changes" as the value.
 
-**d) Priority**
+**e) Priority**
 
 ```
 Priority?
@@ -113,7 +126,7 @@ Priority?
 3. P2: future / v2+
 ```
 
-**e) Out of Scope (optional)**
+**f) Out of Scope (optional)**
 
 ```
 Anything explicitly out of scope? (or press Enter to skip)
@@ -139,7 +152,7 @@ Read `.claude/rules/writing-standard.md` before drafting. Treat the resolved tem
 
 Substitute the gathered inputs into the resolved template (or the inline heredoc fallback), then display the full ticket using the resolved shape (the default `templates/tickets/feature.md` shape is reproduced below):
 
-```
+````
 Here's the ticket I'll create:
 
 ---
@@ -152,6 +165,19 @@ As a {persona}, I want {goal} so that {benefit}.
 - [ ] {criterion 1}
 - [ ] {criterion 2}
 - [ ] ...
+
+## Scenarios
+```gherkin
+Scenario: {scenario for criterion 1}
+  Given {starting state}
+  When {action}
+  Then {expected result}
+
+Scenario: {scenario for criterion 2}
+  Given {starting state}
+  When {action}
+  Then {expected result}
+```
 
 ## Design Notes
 {notes}
@@ -172,7 +198,7 @@ Labels: enhancement, {P0|P1|P2}
 Repo: {owner/repo}
 
 Create this ticket? (yes / edit / cancel)
-```
+````
 
 ### 6. Handle response
 
@@ -240,8 +266,9 @@ echo "${url}"
 2. **Always confirm before creating.** Show the full ticket and get explicit "yes".
 3. **User story format is required.** Restructure casual answers into As a / I want / So that.
 4. **At least one acceptance criterion.** Don't create tickets with empty ACs.
-5. **Labels auto-applied.** `enhancement` always, plus the priority label. The priority label scheme is read from `.claude/project-config.*.json` → `.ticket.label_priority_scheme` (default `P0,P1,P2,P3`); forks that use a different scheme (e.g. `priority-p0`) configure it there.
-6. **Title prefix.** `[Feature]` by default. The accepted prefix list is read from `.claude/project-config.*.json` → `.ticket.prefix_whitelist`; if a fork has added alternate feature-class prefixes (e.g. `[Enhancement]`), this skill will accept them. See apexyard#109 for the schema.
+5. **Scenarios are required.** Write a `## Scenarios` section with at least one scenario for each acceptance criterion. Each scenario has one Given, one When, and one Then line. And lines are allowed. See `docs/skills/shared/scenarios.md`.
+6. **Labels auto-applied.** `enhancement` always, plus the priority label. The priority label scheme is read from `.claude/project-config.*.json` → `.ticket.label_priority_scheme` (default `P0,P1,P2,P3`); forks that use a different scheme (e.g. `priority-p0`) configure it there.
+7. **Title prefix.** `[Feature]` by default. The accepted prefix list is read from `.claude/project-config.*.json` → `.ticket.prefix_whitelist`; if a fork has added alternate feature-class prefixes (e.g. `[Enhancement]`), this skill will accept them. See apexyard#109 for the schema.
 
 ---
 
