@@ -81,7 +81,8 @@ The build made these points exact. Each one keeps the decision above.
 3. **Branch.** Under `/handover`, the map PR uses the exempt branch `docs/agents-md`. A standalone run uses a ticket branch in the target repo. No branch-name check changes.
 4. **Advisory line.** `--changed` prints one line for each stale area that the change touches, not one line for each path. This matches the ticket scenario.
 5. **Gate wiring.** `bin/harness-map-check --changed` exists, but no hook calls it yet. Wiring it into the shared Bash gate changes a gate file, so it needs its own ticket and a security review.
-6. **Archived state.** `scan` reads the archived state from the forge CLI. A registry `status:` field does not mark a repo as archived.
+6. **CI.** Managed projects call the reusable workflow `.github/workflows/harness-map-check.yml`. It has `contents: read` only and runs on `ubuntu-latest`. A stale map warns unless the caller sets `fail-on-stale: true`.
+7. **Archived state.** `scan` reads the archived state from the forge CLI. A registry `status:` field does not mark a repo as archived.
 
 ## Consequences
 
@@ -95,4 +96,4 @@ The build made these points exact. Each one keeps the decision above.
 - Ticket: #2176
 - Supersedes in part: AgDR-0073 (delivery of `AGENTS.md`)
 - Reuses: AgDR-0273 (front matter), `bin/_lib-kb.sh`
-- Files: `.claude/skills/harness-map/`, `bin/harness-map-check`, `docs/harness-map.md`
+- Files: `.claude/skills/harness-map/`, `bin/harness-map-check`, `.github/workflows/harness-map-check.yml`, `docs/harness-map.md`

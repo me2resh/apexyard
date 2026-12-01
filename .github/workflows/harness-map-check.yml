@@ -1,0 +1,69 @@
+# Reusable workflow: check the harness map of the calling repo
+# (me2resh/apexyard#2176, AgDR-0326, docs/harness-map.md).
+#
+# A managed project calls it with one line:
+#   uses: me2resh/apexyard/.github/workflows/harness-map-check.yml@<release tag>
+#
+# The job checks out the calling repo and the framework's bin/ folder, then
+# runs bin/harness-map-check. A missing or stale map is a warning by default.
+# Set fail-on-stale to true to fail the job instead. With a base ref, the job
+# also prints the advisory line for each stale area that the change touches.
+
+name: harness-map check
+
+on:
+  workflow_call:
+    inputs:
+      base-ref:
+        description: Base branch for the advisory --changed check. Empty uses the PR base branch, else skips that check.
+        type: string
+        required: false
+        default: ''
+      fail-on-stale:
+        description: Fail the job when the map is missing or stale.
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  harness-map:
+    name: harness map
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the calling repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out the framework check script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: me2resh/apexyard
+          # The commit of this reusable workflow, so the script matches the pinned ref.
+          ref: ${{ github.job_workflow_sha }}
+          path: .apexyard-framework
+          sparse-checkout: bin
+          persist-credentials: false
+
+      - name: Run bin/harness-map-check
+        env:
+          BASE_REF: ${{ inputs.base-ref || github.base_ref }}
+          FAIL_ON_STALE: ${{ inputs.fail-on-stale }}
+        run: |
+          check=.apexyard-framework/bin/harness-map-check
+          rc=0
+          bash "$check" --root . || rc=$?
+          if [ -n "$BASE_REF" ]; then
+            bash "$check" --root . --changed "origin/$BASE_REF"
+          fi
+          if [ "$rc" -ne 0 ]; then
+            if [ "$FAIL_ON_STALE" = true ]; then
+              exit "$rc"
+            fi
+            echo "::warning title=harness map::The harness map is missing or stale. Run /harness-map map or /harness-map refresh."
+          fi

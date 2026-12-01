@@ -80,22 +80,20 @@ bin/harness-map-check --root workspace/<project> --changed origin/main
 
 ### Run the check in CI
 
-The check script is in the ops fork, not in the target repo. Add a job to the target repo that checks out the framework and runs the script against the repo. Pin the framework to a release tag.
+The framework ships the reusable workflow `.github/workflows/harness-map-check.yml`. Call it from the target repo with one `uses:` line. Pin it to a release tag.
 
 ```yaml
-harness-map:
-  runs-on: ubuntu-latest
-  steps:
-    - uses: actions/checkout@v4
-    - uses: actions/checkout@v4
-      with:
-        repository: me2resh/apexyard
-        ref: <release tag>
-        path: .apexyard
-    - run: bash .apexyard/bin/harness-map-check --root .
+jobs:
+  harness-map:
+    uses: me2resh/apexyard/.github/workflows/harness-map-check.yml@<release tag>
 ```
 
-The job fails when the map is missing or stale. Make it a required check only when the team wants that rule.
+The workflow has these properties:
+
+- It runs on `ubuntu-latest` with `permissions: contents: read` only.
+- It checks out the calling repo and the framework `bin/` folder at the same commit as the workflow.
+- A missing or stale map is a warning. Set `fail-on-stale: true` under `with:` to fail the job instead.
+- `base-ref` sets the base branch for the advisory `--changed` check. The default is the PR base branch.
 
 ## Keep the map current
 

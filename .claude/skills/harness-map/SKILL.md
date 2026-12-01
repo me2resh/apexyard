@@ -181,7 +181,7 @@ HM="$ops_root/.claude/skills/harness-map/scripts"
 - `bin/harness-map-check --root <repo>` exits 1 and names each missing or stale map file. It exits 0 when the map is current.
 - `bin/harness-map-check --root <repo> --changed <base>` prints one advisory line for each stale area that the change touches. It always exits 0.
 
-`/launch-check` runs the check for its readiness row. `docs/harness-map.md` shows a CI step.
+`/launch-check` runs the check for its readiness row. Managed projects call the reusable workflow `.github/workflows/harness-map-check.yml` in CI.
 No gate blocks on the check. The `--changed` warning is advisory only.
 
 ## Rules
