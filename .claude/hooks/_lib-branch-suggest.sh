@@ -113,6 +113,20 @@ _branch_suggest_default() {
   fi
 }
 
+# _branch_suggest_replace <text> <token> <value> — replace every <token> in
+# <text> with <value>. Prefix and suffix removal treats '&' and quotes in the
+# value as data in every bash version.
+_branch_suggest_replace() {
+  local s="$1" tok="$2" val="$3" r=""
+  while :; do
+    case "$s" in
+      *"$tok"*) r="$r${s%%"$tok"*}$val"; s="${s#*"$tok"}" ;;
+      *) break ;;
+    esac
+  done
+  printf '%s' "$r$s"
+}
+
 # _branch_suggest_valid_ref <name> — succeed only for a name safe to suggest.
 # Rejects an empty name, one over 200 characters, a leading '-' or '/', a
 # trailing '/' or '.', '..', '//', and characters outside [A-Za-z0-9._/-].
@@ -163,10 +177,11 @@ branch_suggest() {
   fi
 
   local out="$template"
-  # Quote the replacements so bash 5.2 patsub_replacement treats '&' literally.
-  out="${out//\{type\}/"$type"}"
-  out="${out//\{id\}/"$id"}"
-  out="${out//\{title_slug\}/"$full_slug"}"
+  # Replace tokens without ${var//pat/rep}: bash 3.2 keeps quotes in a quoted
+  # replacement, and bash 5.2 treats an unquoted '&' as the match.
+  out=$(_branch_suggest_replace "$out" '{type}' "$type")
+  out=$(_branch_suggest_replace "$out" '{id}' "$id")
+  out=$(_branch_suggest_replace "$out" '{title_slug}' "$full_slug")
 
   # Any brace pair left over is a token this helper does not know.
   case "$out" in

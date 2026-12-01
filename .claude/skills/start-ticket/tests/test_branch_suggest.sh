@@ -122,7 +122,8 @@ run_case() {
 }
 
 JIRA_TEMPLATE='{"branch":{"suggested_template":"{id}-{title_slug}"}}'
-TYPED_TEMPLATE='{"branch":{"suggested_template":"{type}/{id}-{title_slug}"}}'
+# Differs from the default shape, so a template that silently falls back fails.
+TYPED_TEMPLATE='{"branch":{"suggested_template":"{type}-{id}-{title_slug}"}}'
 UNKNOWN_TEMPLATE='{"branch":{"suggested_template":"{id}-{nope}"}}'
 EMPTY_TEMPLATE='{"branch":{"suggested_template":""}}'
 
@@ -174,7 +175,7 @@ run_case "Jira-style template drops the type/ prefix" \
   "ABC-123" "[Feature] Add login" "ABC-123-add-login" "$JIRA_TEMPLATE"
 
 run_case "template keeps the type when it asks for it" \
-  "ABC-123" "[Bug] Add login" "fix/ABC-123-add-login" "$TYPED_TEMPLATE"
+  "ABC-123" "[Bug] Add login" "fix-ABC-123-add-login" "$TYPED_TEMPLATE"
 
 run_case "template {title_slug} is not capped at 40 characters" \
   "ABC-123" "[Feature] Configurable branch-name shapes in validate-branch-name.sh for tracker native names" \
@@ -216,7 +217,9 @@ run_case "dot-dot in the template falls back" \
 
 # -- Hostile titles are data: never evaluated, always cleaned --------------
 
-HOSTILE_DIR=$(mktemp -d)
+# A short fixed-length path keeps the slug under the 40-character cap on every
+# platform (macOS TMPDIR is long).
+HOSTILE_DIR=$(mktemp -d /tmp/bsXXXXXX)
 run_case "command substitution in a title is not run" \
   "GH-9" "[Fix] Crash \$(touch $HOSTILE_DIR/pwned) now" "fix/GH-9-crash-touch-$(printf '%s' "$HOSTILE_DIR" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//')-pwned-now"
 if [ -e "$HOSTILE_DIR/pwned" ]; then
