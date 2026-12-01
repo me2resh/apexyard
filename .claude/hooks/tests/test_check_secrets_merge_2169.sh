@@ -177,6 +177,41 @@ else
   ok "M12 report names only the copied line"
 fi
 
+# M13-M15: the remote parent holds the path "cfg" as a symlink, a binary file
+# or a submodule, and a secret-shaped line is typed into "cfg" during the
+# merge. The line is added against that parent too, so the commit is blocked.
+# A parent diff that hides a type change or a binary file must not drop it.
+add_parent_path() { # <dir> <symlink|binary|submodule>: main gets "cfg" of that kind
+  case "$2" in
+    symlink) ln -s readme "$1/cfg"; git -C "$1" add cfg ;;
+    binary) printf 'bin\000ary\n' > "$1/cfg"; git -C "$1" add cfg ;;
+    submodule)
+      git -C "$1" update-index --add --cacheinfo "160000,$(git -C "$1" rev-parse HEAD),cfg" ;;
+  esac
+  git -C "$1" commit -q -m "add cfg as $2"
+}
+merge_typed_over_parent_path() { # <dir> <kind>
+  new_repo "$1"
+  add_parent_path "$1" "$2"
+  git -C "$1" update-ref refs/remotes/origin/main main
+  git -C "$1" checkout -q feature
+  printf 'feature work\n' > "$1/feature.txt"
+  git -C "$1" add feature.txt
+  git -C "$1" commit -q -m "feature work"
+  git -C "$1" merge -q --no-ff --no-commit main >/dev/null 2>&1
+  git -C "$1" rm -q --cached cfg
+  rm -rf "${1:?}/cfg"
+  line "typed-over-$2-value-x" > "$1/cfg"
+  git -C "$1" add cfg
+}
+LOC_CFG='cfg:1: hardcoded-secret-assignment'
+merge_typed_over_parent_path "$tmp/m13" symlink
+expect "M13 secret-shaped line typed over the remote parent's symlink is blocked" 2 "$tmp/m13" "$LOC_CFG"
+merge_typed_over_parent_path "$tmp/m14" binary
+expect "M14 secret-shaped line typed over the remote parent's binary file is blocked" 2 "$tmp/m14" "$LOC_CFG"
+merge_typed_over_parent_path "$tmp/m15" submodule
+expect "M15 secret-shaped line typed over the remote parent's submodule is blocked" 2 "$tmp/m15" "$LOC_CFG"
+
 # S1: when the staged scan itself fails, the hook blocks instead of passing.
 new_repo "$tmp/s1"
 line scan-failure-value-x > "$tmp/s1/conf"
@@ -200,6 +235,32 @@ new_repo "$tmp/o2"
 printf 'plain text\n' > "$tmp/o2/notes"
 git -C "$tmp/o2" add notes
 expect "O2 ordinary commit with no secret-shaped line is allowed" 0 "$tmp/o2"
+
+# O3/O4: HEAD holds the path as a symlink or a binary file, and an ordinary
+# commit replaces it with a secret-shaped line. The staged scan must show it.
+ordinary_typed_over_path() { # <dir> <symlink|binary>
+  new_repo "$1"
+  add_parent_path "$1" "$2"
+  rm -f "$1/cfg"
+  line "typed-over-head-$2-value-x" > "$1/cfg"
+  git -C "$1" add cfg
+}
+ordinary_typed_over_path "$tmp/o3" symlink
+expect "O3 ordinary commit that types a secret-shaped line over a symlink is blocked" 2 "$tmp/o3" "$LOC_CFG"
+ordinary_typed_over_path "$tmp/o4" binary
+expect "O4 ordinary commit that types a secret-shaped line over a binary file is blocked" 2 "$tmp/o4" "$LOC_CFG"
+
+# O5: a new binary file with no secret-shaped line is allowed, and the hook
+# prints nothing (no shell warning about NUL bytes in the scanned diff).
+new_repo "$tmp/o5"
+printf 'bin\000ary\000data\n' > "$tmp/o5/image.bin"
+git -C "$tmp/o5" add image.bin
+expect "O5 ordinary commit of a binary file with no secret-shaped line is allowed" 0 "$tmp/o5"
+if [ -s "$tmp/stderr" ]; then
+  bad "O5 stderr" "the hook printed output: $(head -1 "$tmp/stderr")"
+else
+  ok "O5 the hook prints nothing for a binary file"
+fi
 
 # W1: the merge case works in a linked worktree (MERGE_HEAD is per worktree).
 new_repo "$tmp/w1"

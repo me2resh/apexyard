@@ -85,8 +85,21 @@ _secrets_locations() {
   ' 2>/dev/null
 }
 
+# Print the staged diff against a commit ($1, or HEAD when empty) for the scan.
+# --text and the T (type change) filter show every staged text line, also
+# where the other side holds the path as a binary file, a symlink or a
+# submodule. Without them git prints "Binary files differ" or drops the path,
+# and a typed secret is not seen (#2169). The brace group silences the
+# shell's warning about NUL bytes from a binary file; git's own exit code
+# still reaches the caller.
+_secrets_diff() {
+  local _out
+  { _out=$(_secrets_git diff --cached --text --diff-filter=ACMRT -U0 ${1:+"$1"} -- 2>/dev/null); } 2>/dev/null || return 1
+  printf '%s\n' "$_out"
+}
+
 # A failed scan must not let the commit through unscanned (#2169).
-if ! STAGED_DIFF=$(_secrets_git diff --cached --diff-filter=ACMR -U0 2>/dev/null); then
+if ! STAGED_DIFF=$(_secrets_diff ""); then
   cat >&2 <<'MSG'
 BLOCKED: secrets hook could not scan the staged changes (git diff --cached
 failed), so the commit cannot be checked for secrets. Fix the repository
@@ -112,6 +125,7 @@ fi
 # already contains: its lines are already on the remote, so this merge cannot
 # newly leak them. A commit made or named by hand is not trusted. Any doubt
 # about MERGE_HEAD keeps the HEAD-only result, so the check fails closed.
+# Decision record: docs/agdr/AgDR-0329-merge-parent-trust-in-secrets-gate.md.
 if [ -n "$SECRETS_FOUND" ]; then
   _secrets_gd=$(_secrets_git rev-parse --absolute-git-dir 2>/dev/null) || _secrets_gd=""
   _secrets_mh="$_secrets_gd/MERGE_HEAD"
@@ -140,7 +154,7 @@ if [ -n "$SECRETS_FOUND" ]; then
         _secrets_ok=0
         break
       fi
-      _secrets_pdiff=$(_secrets_git diff --cached --diff-filter=ACMR -U0 "$_secrets_p" -- 2>/dev/null) || { _secrets_ok=0; break; }
+      _secrets_pdiff=$(_secrets_diff "$_secrets_p") || { _secrets_ok=0; break; }
       _secrets_prows=$(_secrets_rows "$_secrets_pdiff")
       if [ -z "$_secrets_prows" ]; then
         _secrets_kept=""
