@@ -248,6 +248,9 @@ Tokens:
 | `{title_slug}` | Kebab-case slug of the **full** title, stopwords trimmed from the edges, no length cap. |
 
 - The key is empty by default, so the built-in shape stays the same.
+- Both routes use the same builder. `bin/apexyard-start-ticket` builds the
+  suggestion on the headless route. `active_ticket_write_from_file` builds it
+  on the Write fallback when the fields file leaves `suggested_branch` out.
 - `{title_slug}` has no length cap. The 40-character cap belongs to the built-in
   default only, because the point of a tracker-native name is to match the
   tracker's own slug.

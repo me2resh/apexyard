@@ -159,6 +159,47 @@ for title in 'Fix a > b redirect in the report' 'Pipe the log | tee out.txt' 'St
   if [ "$RC" = 2 ]; then ok "[$title] control: the title on the command line is blocked"; else bad "[$title] control: the title on the command line is blocked" "rc=$RC"; fi
 done
 
+# The Write fallback leaves suggested_branch out. The writer builds it with the
+# shared helper, so the agent never renders a name by hand.
+OPS=$(make_sb nobranch)
+TREE="$OPS/workspace/p1"
+PENDING=$(pending_for "$OPS" nobranch)
+printf 'repo=org/p1\nnumber=41\ntitle=[Bug] Fix the login redirect\nurl=https://example.test/41\n' > "$PENDING"
+out=$(cd "$OPS" && bash -c "$(step5_cmd "$OPS" "$TREE" "$PENDING")" 2>&1)
+rc=$?
+if [ "$rc" = 0 ] && grep -qx 'suggested_branch=fix/GH-41-fix-the-login-redirect' "$TREE/.git/apexyard-ticket" 2>/dev/null; then
+  ok "the writer builds a missing branch suggestion"
+else
+  bad "the writer builds a missing branch suggestion" "rc=$rc out=$out marker=$(cat "$TREE/.git/apexyard-ticket" 2>&1)"
+fi
+
+# The configured template applies on this route too.
+OPS=$(make_sb nobranchtpl)
+TREE="$OPS/workspace/p1"
+jq -n '{branch:{suggested_template:"{id}-{title_slug}"}}' > "$OPS/.claude/project-config.json"
+PENDING=$(pending_for "$OPS" nobranchtpl)
+printf 'repo=org/p1\nnumber=42\ntitle=[Feature] Add login\nurl=https://example.test/42\n' > "$PENDING"
+out=$(cd "$OPS" && bash -c "$(step5_cmd "$OPS" "$TREE" "$PENDING")" 2>&1)
+rc=$?
+if [ "$rc" = 0 ] && grep -qx 'suggested_branch=GH-42-add-login' "$TREE/.git/apexyard-ticket" 2>/dev/null; then
+  ok "the configured template applies on the Write fallback"
+else
+  bad "the configured template applies on the Write fallback" "rc=$rc out=$out marker=$(cat "$TREE/.git/apexyard-ticket" 2>&1)"
+fi
+
+# A fields file that names its own branch keeps it.
+OPS=$(make_sb ownbranch)
+TREE="$OPS/workspace/p1"
+PENDING=$(pending_for "$OPS" ownbranch)
+printf 'repo=org/p1\nnumber=43\ntitle=[Bug] Fix the login redirect\nurl=https://example.test/43\nsuggested_branch=feature/GH-43-mine\n' > "$PENDING"
+out=$(cd "$OPS" && bash -c "$(step5_cmd "$OPS" "$TREE" "$PENDING")" 2>&1)
+rc=$?
+if [ "$rc" = 0 ] && grep -qx 'suggested_branch=feature/GH-43-mine' "$TREE/.git/apexyard-ticket" 2>/dev/null; then
+  ok "a supplied branch suggestion is kept"
+else
+  bad "a supplied branch suggestion is kept" "rc=$rc out=$out marker=$(cat "$TREE/.git/apexyard-ticket" 2>&1)"
+fi
+
 # A symlinked fields file is refused, removed, and writes no marker.
 OPS=$(make_sb sym)
 TREE="$OPS/workspace/p1"

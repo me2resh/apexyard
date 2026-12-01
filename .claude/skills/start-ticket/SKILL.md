@@ -89,7 +89,7 @@ missing. A missing or unreadable issue body also produces the warning.
 
 ### 3. Derive a Branch Suggestion
 
-`bin/apexyard-start-ticket` (step 5) builds the suggestion with `branch_suggest` in `.claude/hooks/_lib-branch-suggest.sh` and writes it to the marker as `suggested_branch`. Run no command that holds the issue title. On the Write fallback, copy the type map row and the `.branch.suggested_template` value from `docs/project-config.md` exactly, then render the tokens. `<TICKET-ID>` is `GH-<number>`, or the project's `ticket_prefix` when set.
+`bin/apexyard-start-ticket` (step 5) builds the suggestion with `branch_suggest` in `.claude/hooks/_lib-branch-suggest.sh` and writes it to the marker as `suggested_branch`. Run no command that holds the issue title. On the Write fallback, leave `suggested_branch` out of the fields file: `active_ticket_write_from_file` builds it with the same helper. `<TICKET-ID>` is `GH-<number>`, or the project's `ticket_prefix` when set.
 
 ### 4. Resolve the target marker
 
@@ -219,10 +219,9 @@ Write the markers in three steps. The issue title never goes on a command line. 
    number=<number>
    title=<title>
    url=<url>
-   suggested_branch=<branch>
    ```
 
-   Put the title on one line. Replace any newline in it with a space.
+   Put the title on one line. Replace any newline in it with a space. The writer builds `suggested_branch`, so do not add that line.
 
 3. Run this fixed command. Replace `$ops_root` and `$tree` with the paths from step 4, and `$pending` with the path from step 1. The command takes only paths:
 

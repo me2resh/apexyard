@@ -43,18 +43,11 @@ case "$state" in CLOSED|Closed|Done|Resolved|Cancelled|Canceled|closed|done|reso
 title=${title//$'\n'/ }; title=${title//$'\r'/ }
 case "$url" in *$'\n'*|*$'\r'*) fail 'invalid issue URL' ;; esac
 prefix=GH
-# The validated tree identifies the registry project. Honor its ticket prefix.
-if [ -n "${AT_PROJECT:-}" ] && [ -r "${_AT_REG:-}" ]; then
-  configured=$(awk -v project="$AT_PROJECT" '
-    /^[[:space:]]*- name:/ { name=$3; gsub(/["\047]/, "", name) }
-    /^[[:space:]]*ticket_prefix:/ && name == project {
-      value=$2; gsub(/["\047]/, "", value); print value; exit
-    }' "$_AT_REG")
-  if [ -n "$configured" ]; then
-    [[ "$configured" =~ ^[A-Za-z0-9_-]+$ ]] || fail 'invalid configured ticket prefix'
-    prefix=$configured
-  fi
-fi
+prefix=GH
+# The validated tree identifies the registry project. Honor its ticket prefix
+# through the same resolver the Write fallback uses.
+active_ticket_id_prefix || fail 'invalid configured ticket prefix'
+prefix=$REPLY
 # One shared builder, so the template in .branch.suggested_template applies here.
 branch=$(branch_suggest "$prefix-$num" "$title") || fail 'cannot build branch suggestion'
 # Inspect every component before mkdir; never follow a session link.

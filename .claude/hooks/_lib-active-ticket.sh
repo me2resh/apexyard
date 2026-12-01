@@ -1606,6 +1606,29 @@ active_ticket_write_legacy() {
   return 0
 }
 
+# active_ticket_id_prefix: sets REPLY to the ticket ID prefix for the active
+# tree. The prefix is GH unless the tree's project entry in the registry sets
+# ticket_prefix. Call it after active_ticket_init, which fills AT_PROJECT and
+# _AT_REG. Returns 1 when the configured prefix holds a character outside
+# [A-Za-z0-9_-], so the caller decides whether to fail or fall back.
+active_ticket_id_prefix() {
+  local reg="${_AT_REG:-}" configured=""
+  REPLY=GH
+  [ -n "${AT_PROJECT:-}" ] || return 0
+  [ -n "$reg" ] && [ -r "$reg" ] || return 0
+  configured=$(awk -v project="$AT_PROJECT" '
+    /^[[:space:]]*- name:/ { name=$3; gsub(/["\047]/, "", name) }
+    /^[[:space:]]*ticket_prefix:/ && name == project {
+      value=$2; gsub(/["\047]/, "", value); print value; exit
+    }' "$reg")
+  [ -n "$configured" ] || return 0
+  case "$configured" in
+    *[!A-Za-z0-9_-]*) return 1 ;;
+  esac
+  REPLY="$configured"
+  return 0
+}
+
 # active_ticket_pending_path <ops_root>: prints the path of the ticket fields
 # file for this session, <ops>/.claude/session/start-ticket-<id>.pending, and
 # sets REPLY to it. The id is CLAUDE_CODE_SESSION_ID with every character
@@ -1624,11 +1647,13 @@ active_ticket_pending_path() {
 
 # active_ticket_write_from_file <tree> <file> [require-tree=0]: /start-ticket writes the ticket
 # fields to <file> with the Write tool, one key=value line each (repo, number,
-# title, url, suggested_branch), and then runs this with paths only. The issue
-# title never reaches a command line, so a title with shell syntax in it
-# cannot look like a write to the Bash write detector. Writes the marker into
-# the tree's git dir when the tree validates, and always the old-layout
-# marker. Returns 0 when at least one marker was written.
+# title, url, and an optional suggested_branch), and then runs this with paths
+# only. The issue title never reaches a command line, so a title with shell
+# syntax in it cannot look like a write to the Bash write detector. When the
+# fields file holds no suggested_branch, this builds it with branch_suggest, so
+# no caller renders a name by hand. Writes the marker into the tree's git dir
+# when the tree validates, and always the old-layout marker. Returns 0 when at
+# least one marker was written.
 #
 # <file> must be a start-ticket-<id>.pending file in a .claude/session
 # directory, as active_ticket_pending_path names it. Any other path is
@@ -1637,7 +1662,7 @@ active_ticket_pending_path() {
 # symlink.
 active_ticket_write_from_file() {
   local dir="$1" f="$2" l repo="" num="" title="" url="" branch="" wrote=1 id=""
-  local require_tree="${3:-0}" tree_wrote=1
+  local require_tree="${3:-0}" tree_wrote=1 pfx=GH
   local takeover=0 takeover_marker="" old_repo="" old_num="" old_sid="" new_sid=""
   local s_old_repo="" s_old_num="" s_old_sid="" s_repo="" s_num="" s_new_sid=""
   case "$f" in
@@ -1695,6 +1720,22 @@ active_ticket_write_from_file() {
   fi
   rm -f "$f"
   active_ticket_init "$dir" || true
+  # The Write fallback may leave suggested_branch out. Build it here with the
+  # same helper the primary route uses, so no caller renders a name by hand.
+  # A failure here never blocks the write: the marker then holds no suggestion.
+  if [ -z "$branch" ] && [ -n "$title" ]; then
+    if ! command -v branch_suggest >/dev/null 2>&1 && [ -n "$_AT_LIBDIR" ] \
+      && [ -r "$_AT_LIBDIR/_lib-branch-suggest.sh" ]; then
+      command -v config_get >/dev/null 2>&1 \
+        || . "$_AT_LIBDIR/_lib-read-config.sh" 2>/dev/null || :
+      . "$_AT_LIBDIR/_lib-branch-suggest.sh" 2>/dev/null || :
+    fi
+    if command -v branch_suggest >/dev/null 2>&1; then
+      active_ticket_id_prefix || true
+      pfx="$REPLY"
+      branch=$(branch_suggest "$pfx-$num" "$title" 2>/dev/null) || branch=""
+    fi
+  fi
   if active_ticket_gitdir "$dir"; then
     active_ticket_write "$dir" "$repo" "$num" "$title" "$url" "$branch" && { wrote=0; tree_wrote=0; }
   else
