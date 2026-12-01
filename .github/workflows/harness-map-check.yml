@@ -40,15 +40,25 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Check out the framework check script
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: me2resh/apexyard
-          # The commit of this reusable workflow, so the script matches the pinned ref.
-          ref: ${{ github.job_workflow_sha }}
-          path: .apexyard-framework
-          sparse-checkout: bin
-          persist-credentials: false
+      # Fetch only bin/ from the framework at the commit of this reusable
+      # workflow, so the script matches the pinned ref. The commit comes from
+      # github.job_workflow_sha, never from the pull request. The fetch uses no
+      # credentials, and the step stops unless the value is a 40-character SHA.
+      - name: Fetch the framework check script
+        env:
+          FRAMEWORK_SHA: ${{ github.job_workflow_sha }}
+        run: |
+          case "$FRAMEWORK_SHA" in
+            ''|*[!0-9a-f]*) echo "::error::The framework commit is not a SHA."; exit 1 ;;
+          esac
+          if [ "${#FRAMEWORK_SHA}" -ne 40 ]; then
+            echo "::error::The framework commit is not a 40-character SHA."
+            exit 1
+          fi
+          git init -q .apexyard-framework
+          git -C .apexyard-framework fetch -q --depth 1 --no-tags \
+            https://github.com/me2resh/apexyard.git "$FRAMEWORK_SHA"
+          git -C .apexyard-framework checkout -q FETCH_HEAD -- bin
 
       - name: Run bin/harness-map-check
         env:

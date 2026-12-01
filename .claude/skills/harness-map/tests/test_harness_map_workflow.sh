@@ -32,13 +32,20 @@ check 'every action is pinned to a full commit SHA' \
   jq -e '[.jobs[].steps[] | select(has("uses")) | .uses] | length > 0 and all(test("@[0-9a-f]{40}$"))' "$J"
 check 'checkouts do not keep credentials' \
   jq -e '[.jobs[].steps[] | select((.uses // "") | startswith("actions/checkout@")) | .with["persist-credentials"] | tostring] | all(. == "false")' "$J"
-check 'the framework checkout takes only bin/' \
-  jq -e '[.jobs[].steps[] | select(.with.repository == "me2resh/apexyard") | .with["sparse-checkout"]] == ["bin"]' "$J"
-check 'inputs reach the script through env, not inline' \
+check 'only one actions/checkout step, for the calling repo' \
+  jq -e '[.jobs[].steps[] | select((.uses // "") | startswith("actions/checkout@"))] | length == 1 and (.[0].with | has("ref") | not) and (.[0].with | has("repository") | not)' "$J"
+FETCH='.jobs[].steps[] | select(.name == "Fetch the framework check script")'
+check 'the framework commit comes from github.job_workflow_sha' \
+  jq -e "[$FETCH | .env.FRAMEWORK_SHA] == [\"\${{ github.job_workflow_sha }}\"]" "$J"
+check 'the fetch step rejects a value that is not a 40-character SHA' \
+  jq -e "[$FETCH | .run | test(\"[*][[][!]0-9a-f[]][*]\") and test(\"-ne 40\")] == [true]" "$J"
+check 'the fetch step takes only bin/ and uses no credentials' \
+  jq -e "[$FETCH | .run | test(\"checkout -q FETCH_HEAD -- bin\") and (test(\"token|GITHUB_TOKEN|secrets\") | not)] == [true]" "$J"
+check 'inputs reach the scripts through env, not inline' \
   test -z "$(jq -r '.jobs[].steps[] | select(has("run")) | .run' "$J" | grep -F '${{')"
 
-# Run the job script against stub check scripts.
-jq -r '.jobs[].steps[] | select(has("run")) | .run' "$J" > "$SB/step.sh"
+# Run the check step against stub check scripts.
+jq -r '.jobs[].steps[] | select(.name == "Run bin/harness-map-check") | .run' "$J" > "$SB/step.sh"
 run_step() { # check-exit fail-on-stale base
   local dir="$SB/run"
   rm -rf "$dir"
