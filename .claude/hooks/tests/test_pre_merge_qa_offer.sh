@@ -87,14 +87,33 @@ for doc in "$SKILL" "$AGENT" "$ROLE" "$SDLC" "$CONFIG_DOC" "$AGDR"; do
       printf 'Missing reuse requirement in %s: %s\n' "$doc" "$requirement"
     fi
   done <<'RULE'
-Reuse a complete pre-merge QA PASS only when its stamped SHA matches the merged PR's final head SHA.
 This is the PR head commit when it merged (the MR head SHA on GitLab).
-A PASS stamped with an earlier head does not count.
 Accept reports only from the repository owner, a member or a collaborator, or the account that posted the Rex review.
 On GitHub, verify `author_association` of `OWNER`, `MEMBER` or `COLLABORATOR`, or the Rex account match.
 Otherwise, run post-merge QA as usual.
 RULE
 done
+# #2192: the live docs let a PASS carry over under the merge-gate rule.
+# AgDR-0201 keeps its original text as a decision record.
+for doc in "$SKILL" "$AGENT" "$ROLE" "$SDLC" "$CONFIG_DOC"; do
+  while IFS= read -r requirement; do
+    if ! has "$doc" "$requirement"; then
+      reuse_rule_present=false
+      printf 'Missing reuse requirement in %s: %s\n' "$doc" "$requirement"
+    fi
+  done <<'RULE'
+Reuse a complete pre-merge QA PASS only when its stamped SHA matches the merged PR's final head SHA, or carries over to it.
+A PASS stamped with an earlier head counts only when `rex_approval_carries_over` returns `true` from that head to the final head (AgDR-0330).
+RULE
+  if has "$doc" 'A PASS stamped with an earlier head does not count.'; then
+    reuse_rule_present=false
+    printf 'Old no-carry-over rule still in %s\n' "$doc"
+  fi
+done
+if ! has "$AGDR" 'Reuse a complete pre-merge QA PASS only when its stamped SHA matches the merged PR'"'"'s final head SHA.'; then
+  reuse_rule_present=false
+  printf 'AgDR-0201 lost its original reuse rule\n'
+fi
 
 if [ "$reuse_rule_present" = true ] \
   && has "$SKILL" 'apexyard-pre-merge-qa: sha=<full-commit-sha> status=PASS' \

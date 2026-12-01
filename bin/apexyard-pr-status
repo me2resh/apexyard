@@ -581,11 +581,22 @@ else
       as $s
       | ([$s[] | select(.sha == $head)] | last) as $h
       | if $h != null then "\($h.st)\t\($h.sha)"
+        elif ($s | length) > 0 and ($s | last | .st) == "PASS" then "OTHER_PASS\t\($s | last | .sha)"
         elif ($s | length) > 0 then "OTHER\t\($s | last | .sha)"
         else "NONE\t" end' 2>/dev/null)
     QA_V="${QA%%	*}"; QA_SHA="${QA#*	}"
+    # #2192: a PASS at an earlier head counts when the merge-gate carry-over
+    # check returns true from that head to the current head.
+    if [ "$QA_V" = OTHER_PASS ]; then
+      if is_sha40 "$QA_SHA" && [ "$(carry "$QA_SHA")" = true ]; then
+        QA_V=CARRIED
+      else
+        QA_V=OTHER
+      fi
+    fi
     case "$QA_V" in
       PASS) add_item qa "pre-merge QA" "$S_OK" "$QA_SHA" "PASS stamped at the head (advisory; QA has no merge gate)" ;;
+      CARRIED) add_item qa "pre-merge QA" "$S_OK" "$QA_SHA" "PASS stamped at $(short "$QA_SHA") carries over to the head (advisory; QA has no merge gate)" ;;
       FAIL|INCOMPLETE) add_item qa "pre-merge QA" "$S_MISS" "$QA_SHA" "${QA_V} stamped at the head" ;;
       OTHER) add_item qa "pre-merge QA" "$S_STALE" "$QA_SHA" "the latest stamp names another commit" ;;
       NONE) add_item qa "pre-merge QA" "$S_MISS" "" "no pre-merge QA stamp from an owner, member or collaborator" ;;

@@ -1990,6 +1990,43 @@ export APEXYARD_GH_CALL_TIMEOUT=1 APEXYARD_GH_FORCE_WATCHDOG=1
 run_case "CO9: #1796 stalled forge call -> exit 2 with timeout message" 2 "forge call timed out" "$sb" 308
 unset APEXYARD_GH_CALL_TIMEOUT APEXYARD_GH_FORCE_WATCHDOG
 
+# CO10-CO12 (#2192): a clean rebase carries the Rex and human approvals over
+# and prints an EVIDENCE line with the change fingerprint. With
+# merge.rebase_carry_over false the gate blocks, as before #2192. The stub
+# compare API reports behind_by 0: the rebased head sits on the base tip.
+# make_rebase_sandbox <pr> — Rex + CEO markers at the PR commit; HEAD is the
+# same change cherry-picked onto a newer base tip (one parent).
+make_rebase_sandbox() {
+  local pr="$1" base old new
+  sb=$(make_sandbox)
+  base=$(sb_git "$sb" symbolic-ref --short HEAD)
+  (
+    cd "$sb" || exit 1
+    export GIT_DIR="$sb/gitdir" GIT_WORK_TREE="$sb"
+    git checkout -q -b pr-branch
+    echo pr > pr.txt; git add pr.txt; git commit -q -m "pr work"
+    git checkout -q "$base"
+    echo more > base2.txt; git add base2.txt; git commit -q -m "base moves on"
+    git checkout -q -b rebased
+    git cherry-pick pr-branch >/dev/null
+    git checkout -q "$base"
+  )
+  old=$(sb_git "$sb" rev-parse pr-branch)
+  new=$(sb_git "$sb" rev-parse rebased)
+  write_gh_mock_head "$sb" "$new" "$base"
+  write_rex_marker "$sb" "$pr" "$old"
+  write_ceo_marker_structured "$sb" "$pr" "$old"
+}
+make_rebase_sandbox 309
+run_case "CO10: #2192 clean rebase carries Rex over with fingerprint evidence -> allows" 0 \
+  "EVIDENCE: Rex approval carries over \(rebase update from [0-9a-f]{12} to [0-9a-f]{12}; change fingerprint [0-9a-f]{40} \(approved\) = [0-9a-f]{40} \(head\)\)" "$sb" 309
+make_rebase_sandbox 310
+run_case "CO11: #2192 clean rebase carries the human approval over -> allows" 0 \
+  "EVIDENCE: CEO approval carries over \(rebase update" "$sb" 310
+make_rebase_sandbox 311
+printf '%s\n' '{"merge":{"rebase_carry_over":false}}' > "$sb/.claude/project-config.json"
+run_case "CO12: #2192 merge.rebase_carry_over false -> rebase blocks as before" 2 "New commits were pushed" "$sb" 311
+
 # --- Summary ----------------------------------------------------------
 
 echo ""
