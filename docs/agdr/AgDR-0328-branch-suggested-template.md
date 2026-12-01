@@ -1,5 +1,5 @@
 ---
-id: AgDR-0323
+id: AgDR-0328
 timestamp: 2026-11-24T12:00:00Z
 agent: platform-engineer
 model: claude-sonnet-5-5
@@ -45,7 +45,7 @@ Chosen: **one helper with an optional template key**, because it is the only opt
 ## Consequences
 
 - A template that makes a tracker-native name needs a matching `.branch.extra_patterns` entry, or `validate-branch-name.sh` blocks the push (issue #2083, part 1).
-- `bin/apexyard start` still has its own builder. A follow-up ticket moves it to the helper.
+- `bin/apexyard start` still has its own builder. A later change moves it to the helper.
 - Adopters who set the key own the result. The framework checks only that the name is a valid ref.
 
 ## Artifacts
