@@ -1611,7 +1611,14 @@ active_ticket_write_legacy() {
 # ticket_prefix. Call it after active_ticket_init, which fills AT_PROJECT and
 # _AT_REG. Returns 1 when the configured prefix holds a character outside
 # [A-Za-z0-9_-], so the caller decides whether to fail or fall back.
+#
+# LC_ALL=C is set for the whole function so the check does not depend on the
+# caller's locale. Without it, a UTF-8 locale widens the range A-Z (bash 3.2
+# accepts "ÄBC"; glibc accepts "ẞBC"), and the Write fallback would then take a
+# prefix that the headless route rejects. Shell characters fail the check in
+# every locale, so this is a consistency fix, not a security one.
 active_ticket_id_prefix() {
+  local LC_ALL=C
   local reg="${_AT_REG:-}" configured=""
   REPLY=GH
   [ -n "${AT_PROJECT:-}" ] || return 0

@@ -9,9 +9,11 @@
 #   - the command writes both markers with the title as given, and deletes
 #     the fields file
 # A control case shows that the same title on the command line is read as a
-# file write and blocked. A symlinked fields file is refused. Two sessions
-# get two fields files and do not read each other's ticket. A path that is
-# not a session fields file is refused and left in place.
+# file write and blocked. The project ticket_prefix reaches the suggestion,
+# and a non-ASCII prefix is refused in a UTF-8 locale. A symlinked fields
+# file is refused. Two sessions get two fields files and do not read each
+# other's ticket. A path that is not a session fields file is refused and
+# left in place.
 
 # Isolate from live Claude Code session pin/cache (me2resh/apexyard#1549).
 # shellcheck disable=SC1091
@@ -213,6 +215,26 @@ if [ "$rc" = 0 ] && grep -qx 'suggested_branch=fix/ABC-44-fix-the-login-redirect
 else
   bad "the project ticket prefix reaches the branch suggestion" "rc=$rc out=$out marker=$(cat "$TREE/.git/apexyard-ticket" 2>&1)"
 fi
+
+# A non-ASCII ticket_prefix is refused in the session locale, so this route
+# keeps GH. The headless route exports LC_ALL=C and always refused these, so
+# the two routes must agree. The run pins a UTF-8 locale, where a check that
+# follows the locale accepts the prefix: bash 3.2 accepts ÄBC, and glibc
+# accepts ẞBC. One prefix per behaviour, so the case catches either.
+OPS=$(make_sb prefixutf8)
+TREE="$OPS/workspace/p1"
+for pfx in 'ÄBC' 'ẞBC'; do
+  printf 'projects:\n  - name: p1\n    repo: org/p1\n    ticket_prefix: %s\n' "$pfx" > "$OPS/apexyard.projects.yaml"
+  PENDING=$(pending_for "$OPS" prefixutf8)
+  printf 'repo=org/p1\nnumber=45\ntitle=[Bug] Fix the login redirect\nurl=https://example.test/45\n' > "$PENDING"
+  out=$(cd "$OPS" && LC_ALL=en_US.UTF-8 bash -c "$(step5_cmd "$OPS" "$TREE" "$PENDING")" 2>&1)
+  rc=$?
+  if [ "$rc" = 0 ] && grep -qx 'suggested_branch=fix/GH-45-fix-the-login-redirect' "$TREE/.git/apexyard-ticket" 2>/dev/null; then
+    ok "the non-ASCII prefix [$pfx] is refused in a UTF-8 locale"
+  else
+    bad "the non-ASCII prefix [$pfx] is refused in a UTF-8 locale" "rc=$rc out=$out marker=$(cat "$TREE/.git/apexyard-ticket" 2>&1)"
+  fi
+done
 
 # A symlinked fields file is refused, removed, and writes no marker.
 OPS=$(make_sb sym)
