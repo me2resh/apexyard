@@ -119,7 +119,22 @@ What specifically needs to change? Be concrete — which files, services, or sys
 What are the acceptance criteria? What must be true when this is done?
 ```
 
-**d) Priority**
+**d) Scenarios**
+
+```
+For each acceptance criterion, describe at least one scenario:
+- Given: what is the starting state?
+- When: what action happens?
+- Then: what is the expected result?
+If the task changes no behaviour, say so and give the reason.
+```
+
+Follow the format in `docs/skills/shared/scenarios.md`.
+Write at least one scenario for each acceptance criterion.
+A task with no behaviour change has no scenario. A dependency bump is an example.
+For that task, write `none (no behaviour change). Reason: <reason>` under `## Scenarios`.
+
+**e) Priority**
 
 ```
 Priority?
@@ -128,7 +143,7 @@ Priority?
 3. P2 — nice to have, do when convenient
 ```
 
-**e) Risks / Dependencies (optional)**
+**f) Risks / Dependencies (optional)**
 
 ```
 Any risks or dependencies? (what could block this, what depends on it, or Enter to skip)
@@ -154,7 +169,7 @@ Read `.claude/rules/writing-standard.md` before drafting. Treat the resolved tem
 
 Substitute the gathered inputs into the resolved template (or the inline heredoc fallback), then display the full ticket using the resolved shape (the default `templates/tickets/task.md` shape is reproduced below):
 
-```
+````
 Here's the ticket I'll create:
 
 ---
@@ -171,6 +186,15 @@ Here's the ticket I'll create:
 - [ ] {criterion 2}
 - [ ] ...
 
+## Scenarios
+```gherkin
+Scenario: {scenario for criterion 1}
+  Given {starting state}
+  When {action}
+  Then {expected result}
+```
+{or, for a task with no behaviour change: none (no behaviour change). Reason: {reason}}
+
 ## Risks / Dependencies
 {include only when provided}
 
@@ -184,7 +208,7 @@ Labels: {type}, {P0|P1|P2}
 Repo: {owner/repo}
 
 Create this ticket? (yes / edit / cancel)
-```
+````
 
 The title prefix is derived from the content, and must come from the project's configured prefix whitelist (`.claude/project-config.*.json` → `.ticket.prefix_whitelist`, default list at `.claude/project-config.defaults.json`). Shipped defaults map as follows:
 
@@ -267,8 +291,9 @@ echo "${url}"
 2. **Always confirm before creating.** Show the full ticket and get explicit "yes".
 3. **Driver is required.** Every technical task needs a "why".
 4. **At least one acceptance criterion.** Do not create tasks with empty ACs.
-5. **Labels auto-applied.** Priority label always applied.
-6. **Title prefix.** Derived from the nature of the work: Testing, CI, Refactor, or Chore.
+5. **Scenarios are required.** Write a `## Scenarios` section with at least one scenario for each acceptance criterion. A task with no behaviour change writes `none (no behaviour change)` and the reason. See `docs/skills/shared/scenarios.md`.
+6. **Labels auto-applied.** Priority label always applied.
+7. **Title prefix.** Derived from the nature of the work: Testing, CI, Refactor, or Chore.
 
 ---
 

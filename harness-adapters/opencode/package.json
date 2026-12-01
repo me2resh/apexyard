@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit"
   },
   "overrides": {
-    "toml": "^4.2.0"
+    "toml": "^4.2.0",
+    "cross-spawn": "^7.1.0"
   },
   "devDependencies": {
     "@opencode/plugin": "^2.3.0",

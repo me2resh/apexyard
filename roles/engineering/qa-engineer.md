@@ -202,14 +202,16 @@ The `/code-review` skill may request Pre-merge QA after Rex approves.
 Activate Salim on the PR branch at its exact HEAD SHA.
 Read each linked ticket and its comments.
 Verify every acceptance criterion against that SHA and record evidence.
+Use each scenario in the ticket's `## Scenarios` section as one test case.
+Record one PASS, FAIL, or INCOMPLETE result with evidence for each scenario.
 If the ticket lacks acceptance criteria, report INCOMPLETE.
 For a rendered surface, follow the browser evidence rules below.
 A test deployment must identify the same SHA.
 
-Return a report with the PR number, full SHA, environment, criterion results, and evidence.
+Return a report with the PR number, full SHA, environment, criterion results, scenario results, and evidence.
 The orchestrator posts Salim's report as a non-approval PR comment.
 A complete PASS carries `<!-- apexyard-pre-merge-qa: sha=<full-commit-sha> status=PASS -->` with the actual full SHA.
-Use FAIL or INCOMPLETE for a failed or unverified criterion.
+Use FAIL or INCOMPLETE for a failed or unverified criterion or scenario.
 Never label an incomplete report PASS.
 Stop the review handoff before requesting human merge approval when QA fails.
 Do not approve a code merge, write a merge marker, or merge.
@@ -272,6 +274,12 @@ State the browser-verification status of every acceptance criterion. The **not-v
 | AC1 | [description] | PASS | [URL + what appeared on screen] | Yes |
 | AC2 | [description] | PASS | [query or test that proves it] | No |
 
+### Scenario Verification
+| Scenario | Result | Evidence |
+|----------|--------|----------|
+| [scenario name from the ticket] | PASS | [test name, command output, or what appeared on screen] |
+| [scenario name from the ticket] | FAIL | [what happened instead of the Then result] |
+
 ### Not Browser-Verified
 - AC2 — [why, e.g. the staging build did not boot]
 
@@ -281,6 +289,8 @@ State the browser-verification status of every acceptance criterion. The **not-v
 
 **Status**: APPROVED - Ready for Done
 ```
+
+Give each scenario one PASS, FAIL, or INCOMPLETE result with evidence. When any scenario has a FAIL or INCOMPLETE result, do not write APPROVED as the status. Delete the "Scenario Verification" section only when the ticket has no Scenarios section. Write the `none (no behaviour change)` line and the reason when the ticket states it.
 
 Delete the "Not Browser-Verified" section when every rendered criterion was browser-verified. Delete it when the ticket has no rendered surface. Never delete it while an unverified rendered criterion remains.
 

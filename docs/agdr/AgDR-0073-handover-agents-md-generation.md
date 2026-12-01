@@ -1,5 +1,7 @@
 # AgDR-0073 — `/handover` generates an in-repo `AGENTS.md` (opt-in, assessment-derived, PR-delivered)
 
+**Superseded in part by AgDR-0326 (2026-12-01).** `/harness-map map` now writes and delivers `AGENTS.md`, and `/handover` step 8.5 runs it. An existing `AGENTS.md` now gets a marked section instead of a skip. The never-overwrite rule stays: text that a person wrote never changes. The text below is kept as the record of the original choice.
+
 > In the context of `/handover` already performing a deep read of an adopted repo (tech stack, build/test/run commands, layout, harnessability, risks) but writing all of it to `projects/<name>/handover-assessment.md` in the **ops fork** — where no agent working *inside* the adopted repo ever auto-loads it — facing the choice of how to make an adopted repo self-describing to whoever (Claude Code, Cursor, Codex, …) later works in it, I decided to have `/handover` **offer (opt-in, default-OFF) to generate an `AGENTS.md` derived from the live assessment and deliver it into the target repo via a branch + PR**, treat `AGENTS.md` as canonical (offering a one-line `CLAUDE.md → @AGENTS.md` only when no `CLAUDE.md` exists) and never overwrite an existing `AGENTS.md`/`CLAUDE.md`, accepting that this is the first place `/handover` writes into the target repo at all (a deliberate, scoped exception to its read-only rule) and that the in-repo `AGENTS.md` and the ops-fork `handover-assessment.md` now hold deliberately non-overlapping subsets of the same source material.
 
 ## Context
