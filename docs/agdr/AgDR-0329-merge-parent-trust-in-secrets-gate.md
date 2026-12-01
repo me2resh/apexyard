@@ -71,7 +71,8 @@ Only the lines that a published parent already holds drop out.
 - Known limit: "a remote holds it" means some remote, not the push target. A merge can carry a line from one remote into a branch for another remote. A clean `git merge` already skips the commit gate, so this is not a regression.
 - A secret-shaped line on a line that holds a byte that is not valid UTF-8 blocks in every locale.
 - A user's external diff tool, `color.diff=always`, `diff.renames=copies`, `diff.relative`, `diff.noprefix` or `diff.mnemonicPrefix` no longer hides a staged line or changes its location.
-- The hook needs git 2.28 or later for `--no-relative`.
+- Git 2.28 added both `diff.relative` and `--no-relative`. Older git rejects the flag with exit 129, and it has no `diff.relative` to override. The hook passes `--no-relative` unless `git version` reads as older than 2.28. A version that does not parse keeps the flag, so the scan fails closed. The hook does not use `-c diff.relative=false`, because `git_target` adds `-c core.fsmonitor=false`, `--no-ext-diff` and `--no-textconv` only when `diff` is the first argument.
+- A failed location map for the `HEAD` diff blocks with the scan-failed message.
 - Known limit: git can add the line above a hunk to the hunk header (`@@ ... @@ <line>`). When that line is secret-shaped, the header row matches and has no location. The gate then blocks with no location in the report. This is a false positive, not a pass, and it predates this decision.
 - Change trigger: if the gate must bind to the push target, check only the upstream of the current branch.
 

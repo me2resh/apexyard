@@ -108,9 +108,22 @@ _secrets_locations() {
 # file. Git's own exit code still reaches the caller.
 _secrets_diff() {
   local _out
-  { _out=$(_secrets_git diff --cached --no-ext-diff --no-textconv --no-color --no-relative --src-prefix=a/ --dst-prefix=b/ -M --text --diff-filter=ACMRT -U0 ${1:+"$1"} -- 2>/dev/null); } 2>/dev/null || return 1
+  { _out=$(_secrets_git diff --cached --no-ext-diff --no-textconv --no-color ${_secrets_no_relative:+"$_secrets_no_relative"} --src-prefix=a/ --dst-prefix=b/ -M --text --diff-filter=ACMRT -U0 ${1:+"$1"} -- 2>/dev/null); } 2>/dev/null || return 1
   printf '%s\n' "$_out"
 }
+
+# git 2.28 added both diff.relative and --no-relative. Older git rejects the
+# flag (exit 129), and it also has no diff.relative to override. Drop the flag
+# only when "git version" reads as older than 2.28. A version that does not
+# parse keeps the flag, so the scan fails closed. "-c diff.relative=false" is
+# not used: git_target adds its safety flags only when "diff" comes first.
+_secrets_no_relative="--no-relative"
+_secrets_version=$(git version 2>/dev/null) || _secrets_version=""
+if [[ "$_secrets_version" =~ ^git\ version\ ([0-9]+)\.([0-9]+) ]]; then
+  if [ "${BASH_REMATCH[1]}" -lt 2 ] || { [ "${BASH_REMATCH[1]}" -eq 2 ] && [ "${BASH_REMATCH[2]}" -lt 28 ]; }; then
+    _secrets_no_relative=""
+  fi
+fi
 
 _secrets_scan_failed() {
   cat >&2 <<'MSG'
@@ -129,7 +142,7 @@ STAGED_DIFF=$(_secrets_diff "") || _secrets_scan_failed
 SECRETS_FOUND=$(_secrets_rows "$STAGED_DIFF") || _secrets_scan_failed
 SECRET_LOCATIONS=""
 if [ -n "$SECRETS_FOUND" ]; then
-  SECRET_LOCATIONS=$(_secrets_locations "$STAGED_DIFF" "$SECRETS_FOUND")
+  SECRET_LOCATIONS=$(_secrets_locations "$STAGED_DIFF" "$SECRETS_FOUND") || _secrets_scan_failed
 fi
 
 # A merge commit (#2169): a line that the merge brings in from another parent
@@ -150,8 +163,8 @@ if [ -n "$SECRETS_FOUND" ]; then
     [ -n "$_secrets_parents" ] || _secrets_ok=0
     # Every matched row must have a location. Otherwise a row could drop out
     # of the comparison without being judged.
-    _secrets_nrows=$(printf '%s\n' "$SECRETS_FOUND" | sed '/^$/d' | wc -l)
-    _secrets_nlocs=$(printf '%s\n' "$SECRET_LOCATIONS" | sed '/^$/d' | wc -l)
+    _secrets_nrows=$(printf '%s\n' "$SECRETS_FOUND" | LC_ALL=C sed '/^$/d' | wc -l)
+    _secrets_nlocs=$(printf '%s\n' "$SECRET_LOCATIONS" | LC_ALL=C sed '/^$/d' | wc -l)
     [ "$_secrets_nrows" -eq "$_secrets_nlocs" ] || _secrets_ok=0
     _secrets_kept="$SECRET_LOCATIONS"
     while IFS= read -r _secrets_p; do
@@ -178,22 +191,24 @@ if [ -n "$SECRETS_FOUND" ]; then
         # a location, and grep exit 1 (no line kept) is the only other
         # result that is not an error.
         _secrets_plocs=$(_secrets_locations "$_secrets_pdiff" "$_secrets_prows") || { _secrets_ok=0; break; }
-        _secrets_nprows=$(printf '%s\n' "$_secrets_prows" | sed '/^$/d' | wc -l)
-        _secrets_nplocs=$(printf '%s\n' "$_secrets_plocs" | sed '/^$/d' | wc -l)
+        _secrets_nprows=$(printf '%s\n' "$_secrets_prows" | LC_ALL=C sed '/^$/d' | wc -l)
+        _secrets_nplocs=$(printf '%s\n' "$_secrets_plocs" | LC_ALL=C sed '/^$/d' | wc -l)
         [ "$_secrets_nprows" -eq "$_secrets_nplocs" ] || { _secrets_ok=0; break; }
         _secrets_kept=$(printf '%s\n' "$_secrets_kept" | LC_ALL=C grep -Fx -f <(printf '%s\n' "$_secrets_plocs"))
         [ "$?" -le 1 ] || { _secrets_ok=0; break; }
       fi
     done <<< "$_secrets_parents"
     if [ "$_secrets_ok" = 1 ]; then
-      SECRET_LOCATIONS=$(printf '%s\n' "$_secrets_kept" | sed '/^$/d')
-      [ -n "$SECRET_LOCATIONS" ] || SECRETS_FOUND=""
+      # Clear the match only when the kept list was read without an error.
+      if SECRET_LOCATIONS=$(printf '%s\n' "$_secrets_kept" | LC_ALL=C sed '/^$/d'); then
+        [ -n "$SECRET_LOCATIONS" ] || SECRETS_FOUND=""
+      fi
     fi
   fi
 fi
 
 if [ -n "$SECRETS_FOUND" ]; then
-  SECRET_LOCATIONS=$(printf '%s\n' "$SECRET_LOCATIONS" | sed '/^$/d' | head -5)
+  SECRET_LOCATIONS=$(printf '%s\n' "$SECRET_LOCATIONS" | LC_ALL=C sed '/^$/d' | head -5)
   cat >&2 <<MSG
 BLOCKED: Potential hardcoded secrets detected in staged files.
 

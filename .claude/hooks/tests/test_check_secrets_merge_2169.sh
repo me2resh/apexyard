@@ -324,13 +324,28 @@ make_shim "$tmp/shim-f1" awk 'rows=' 1 2
 setup_merge "$tmp/f1"
 line awk-failure-value-x > "$tmp/f1/new-secret"
 git -C "$tmp/f1" add new-secret
-PATH="$tmp/shim-f1:$PATH" expect "F1 a failed location map for a merge parent blocks a typed secret" 2 "$tmp/f1" "$LOC_NEW"
+# The HEAD-only fallback also reports the fixture line. A normal merge result
+# (M2) reports only the typed line, so LOC_FIXTURE shows the fallback ran.
+shim_fired() { # <id> <shim dir> <minimum matching calls>
+  local n
+  n=$(cat "$2/count" 2>/dev/null || echo 0)
+  if [ "$n" -ge "$3" ]; then
+    ok "$1"
+  else
+    bad "$1" "the shim matched $n calls, want at least $3"
+  fi
+}
+PATH="$tmp/shim-f1:$PATH" expect "F1 a failed location map for a merge parent blocks a typed secret" 2 "$tmp/f1" \
+  "$LOC_NEW" "$LOC_FIXTURE"
+shim_fired "F1 shim failed the parent location map" "$tmp/shim-f1" 2
 # F2: the comparison of locations fails with a grep error.
 make_shim "$tmp/shim-f2" grep '-Fx ' 2
 setup_merge "$tmp/f2"
 line compare-failure-value-x > "$tmp/f2/new-secret"
 git -C "$tmp/f2" add new-secret
-PATH="$tmp/shim-f2:$PATH" expect "F2 a failed location comparison blocks a typed secret" 2 "$tmp/f2" "$LOC_NEW"
+PATH="$tmp/shim-f2:$PATH" expect "F2 a failed location comparison blocks a typed secret" 2 "$tmp/f2" \
+  "$LOC_NEW" "$LOC_FIXTURE"
+shim_fired "F2 shim failed the location comparison" "$tmp/shim-f2" 1
 # F3: the match on the staged diff fails with a grep error.
 make_shim "$tmp/shim-f3" grep '-naiE ' 2
 new_repo "$tmp/f3"
@@ -338,6 +353,63 @@ line match-failure-value-x > "$tmp/f3/conf"
 git -C "$tmp/f3" add conf
 PATH="$tmp/shim-f3:$PATH" expect "F3 a failed match on the staged diff blocks the commit" 2 "$tmp/f3" \
   "could not scan the staged changes"
+shim_fired "F3 shim failed the match" "$tmp/shim-f3" 1
+# F4: the location map fails for the HEAD diff of an ordinary commit.
+make_shim "$tmp/shim-f4" awk 'rows=' 1
+new_repo "$tmp/f4"
+line head-map-failure-value-x > "$tmp/f4/conf"
+git -C "$tmp/f4" add conf
+PATH="$tmp/shim-f4:$PATH" expect "F4 a failed location map for HEAD blocks with the scan-failed message" 2 "$tmp/f4" \
+  "could not scan the staged changes"
+shim_fired "F4 shim failed the HEAD location map" "$tmp/shim-f4" 1
+
+# G1/G2: git older than 2.28 rejects --no-relative with exit 129. A git
+# wrapper reports version 2.25.1 and rejects the flag. The hook must not pass
+# the flag, so an ordinary commit works and a secret still blocks.
+real_git=$(command -v git)
+mkdir -p "$tmp/shim-git"
+cat > "$tmp/shim-git/git" <<SHIM
+#!/bin/bash
+for a in "\$@"; do
+  if [ "\$a" = --no-relative ]; then
+    echo "error: unknown option \\\`no-relative'" >&2
+    exit 129
+  fi
+done
+if [ "\$*" = version ]; then
+  echo "git version 2.25.1"
+  exit 0
+fi
+exec "$real_git" "\$@"
+SHIM
+chmod +x "$tmp/shim-git/git"
+new_repo "$tmp/g1"
+printf 'plain text\n' > "$tmp/g1/notes"
+git -C "$tmp/g1" add notes
+PATH="$tmp/shim-git:$PATH" expect "G1 git 2.25 (no --no-relative): ordinary commit with no secret is allowed" 0 "$tmp/g1"
+new_repo "$tmp/g2"
+line old-git-value-x > "$tmp/g2/conf"
+git -C "$tmp/g2" add conf
+PATH="$tmp/shim-git:$PATH" expect "G2 git 2.25 (no --no-relative): a secret is still blocked" 2 "$tmp/g2" \
+  'conf:1: hardcoded-secret-assignment'
+
+# R1/R2: rename detection (-M). An unchanged rename of a fixture adds no
+# line and is allowed. A rename that edits the secret line is blocked.
+new_repo "$tmp/r1"
+line rename-fixture-value-x > "$tmp/r1/old-name"
+git -C "$tmp/r1" add old-name
+git -C "$tmp/r1" commit -q -m "fixture"
+git -C "$tmp/r1" mv old-name new-name
+expect "R1 an unchanged rename of a file with a secret-shaped line is allowed" 0 "$tmp/r1"
+new_repo "$tmp/r2"
+{ printf 'one\ntwo\nthree\nfour\n'; line rename-before-value-x; } > "$tmp/r2/old-name"
+git -C "$tmp/r2" add old-name
+git -C "$tmp/r2" commit -q -m "fixture"
+git -C "$tmp/r2" mv old-name new-name
+{ printf 'one\ntwo\nthree\nfour\n'; line rename-after-value-x; } > "$tmp/r2/new-name"
+git -C "$tmp/r2" add new-name
+expect "R2 a rename that edits the secret-shaped line is blocked" 2 "$tmp/r2" \
+  'new-name:5: hardcoded-secret-assignment'
 
 # C1-C3: user git config does not hide the staged lines from the scan.
 config_commit() { # <dir> <key> <value>
@@ -389,10 +461,10 @@ expect_line() { # <id> <exact report line>: run after expect on the same case
     bad "$1" "no report line equals: $2 (first match row: $(grep -m1 -F hardcoded-secret "$tmp/stderr"))"
   fi
 }
-run_hook "$tmp/c5"
+expect "C5 diff.noprefix=true blocks the secret" 2 "$tmp/c5"
 expect_line "C5 diff.noprefix=true keeps the reported location" 'b/conf:1: hardcoded-secret-assignment'
 config_commit "$tmp/c6" diff.mnemonicPrefix true
-run_hook "$tmp/c6"
+expect "C6 diff.mnemonicPrefix=true blocks the secret" 2 "$tmp/c6"
 expect_line "C6 diff.mnemonicPrefix=true keeps the reported location" 'conf:1: hardcoded-secret-assignment'
 
 echo
