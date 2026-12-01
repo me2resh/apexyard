@@ -140,7 +140,8 @@ See [AgDR-0315](agdr/AgDR-0315-overlay-tighten-only.md).
 
   "branch": {
     "type_whitelist": ["feature", "fix", "refactor", "chore", "docs", "test", "spike", "ci", "build", "perf"],
-    "extra_patterns": []
+    "extra_patterns": [],
+    "suggested_template": ""
   },
 
   "commit": {
@@ -165,6 +166,7 @@ See [AgDR-0315](agdr/AgDR-0315-overlay-tighten-only.md).
 | `ticket.label_priority_scheme` | `/feature`, `/bug`, `/task`, (future) batch skill | Comma-separated priority label scheme. Teams using `P0/P1/P2/P3` vs. `priority-p0/priority-p1/…` configure here. |
 | `branch.type_whitelist` | `validate-branch-name.sh` | Acceptable branch-name prefixes (`feature/`, `fix/`, …). |
 | `branch.extra_patterns` | `validate-branch-name.sh` | Extra whole-name shapes accepted on top of `{type}/{TICKET-ID}-{description}`: extended regexes, empty by default. For tracker-native names such as Jira's "Create branch" output. See [Tracker-native branch names](#tracker-native-branch-names-branchextra_patterns). |
+| `branch.suggested_template` | `/start-ticket` (`_lib-branch-suggest.sh`) | Template for the branch name `/start-ticket` suggests. Empty by default (today's `<type>/<TICKET-ID>-<slug>` shape). Tokens: `{type}`, `{id}`, `{title_slug}`. See [Suggested branch template](#suggested-branch-template-branchsuggested_template). |
 | `commit.type_whitelist` | `validate-commit-format.sh` | Conventional-commit types for commit subjects. |
 | `pr.title_type_whitelist` | `validate-pr-create.sh`, `pr-title-check.yml` (CI) | Conventional-commit types for PR titles. |
 | `external_contributions` | `validate-pr-create.sh` | Repositories you contribute to but do **not** govern. See below. |
@@ -220,6 +222,43 @@ loses the integration or works around the hook.
 This key relaxes the branch-**name** check only. Every other gate still
 applies: ticket first, secrets, commit format, PR title, review and merge
 approval. See me2resh/apexyard#2083.
+
+### Suggested branch template (`branch.suggested_template`)
+
+`/start-ticket` writes a `suggested_branch` into the ticket marker. By default
+it is `<type>/<TICKET-ID>-<slug>`, with the slug capped at 40 characters.
+Some trackers name branches themselves: Jira's **Create branch** action
+produces `<KEY>-<number>-<summary-slug>`, and that exact name is what keeps the
+branch linked to the ticket. Set a template to suggest that shape instead:
+
+```json
+{
+  "branch": {
+    "suggested_template": "{id}-{title_slug}"
+  }
+}
+```
+
+Tokens:
+
+| Token | Value |
+| --- | --- |
+| `{type}` | Branch type, guessed from the title prefix. `[Feature]` and `[Feat]` give `feature`. `[Bug]` and `[Fix]` give `fix`. `[Test]` and `[Testing]` give `test`. `[Docs]`, `[Chore]`, `[Refactor]`, `[CI]`, `[Spike]`, `[Prototype]` and `[Perf]` give the lowercase word. Any other prefix gives `feature`. |
+| `{id}` | The TICKET-ID the skill resolved (`GH-123`, `ABC-123`, …). |
+| `{title_slug}` | Kebab-case slug of the **full** title, stopwords trimmed from the edges, no length cap. |
+
+- The key is empty by default, so the built-in shape stays the same.
+- `{title_slug}` has no length cap. The 40-character cap belongs to the built-in
+  default only, because the point of a tracker-native name is to match the
+  tracker's own slug.
+- An unknown token, or a rendered name that is not a valid git ref, makes the
+  helper write a warning to stderr. The helper then returns the built-in shape.
+  `suggested_branch` is a suggestion, not a gate, so a template typo must not
+  stop a ticket from starting.
+- A template that produces a tracker-native shape also needs a matching
+  `.branch.extra_patterns` entry, or `validate-branch-name.sh` blocks the push.
+
+See me2resh/apexyard#2083.
 
 ### `external_contributions`: repos you contribute to but do not govern
 
