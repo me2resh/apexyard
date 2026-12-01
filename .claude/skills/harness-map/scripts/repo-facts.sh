@@ -29,14 +29,18 @@ fi
 folders=$(hm_harness_folders "$repo" | tr '\n' ' ' | sed 's/ $//')
 printf 'harness_folders: %s\n' "${folders:-none}"
 
-if [ ! -f "$repo/AGENTS.md" ]; then
+if [ -L "$repo/AGENTS.md" ] || ! kb_path_inside "$repo" AGENTS.md; then
+  printf 'agents_md: symlink or outside the repo (map refuses to write it)\n'
+elif [ ! -f "$repo/AGENTS.md" ]; then
   printf 'agents_md: absent\n'
 elif grep -qxF "$HM_BEGIN" "$repo/AGENTS.md"; then
   printf 'agents_md: present with a harness-map section\n'
 else
   printf 'agents_md: present, written by a person (map adds a marked section)\n'
 fi
-if [ -e "$repo/CLAUDE.md" ]; then
+if [ -L "$repo/CLAUDE.md" ]; then
+  printf 'pointer_file: CLAUDE.md is a symlink (left unchanged, or refused when it is dangling or leaves the repo)\n'
+elif [ -e "$repo/CLAUDE.md" ]; then
   printf 'pointer_file: CLAUDE.md present (left unchanged)\n'
 else
   printf 'pointer_file: CLAUDE.md absent (map writes "@AGENTS.md")\n'
@@ -49,7 +53,8 @@ fi
 "$HM_SCRIPT_DIR/decision-rules.sh" "$repo" | awk -F'\t' '{ print "rule: " $2 " (rule-id: " $1 ")" }'
 
 arch="$repo/$HM_ARCH"
-if [ ! -f "$arch" ]; then
+# A symlinked map, or one outside the repo, is never read (AgDR-0326).
+if ! hm_safe_read "$repo" "$HM_ARCH"; then
   printf 'map: absent\n'
   exit 0
 fi

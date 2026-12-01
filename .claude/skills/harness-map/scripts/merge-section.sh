@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Merge generated text into the harness-map marked section of a file.
-# Usage: merge-section.sh <file> <content-file> [<new-file-heading>]
+# Usage: merge-section.sh <file> <content-file> [<new-file-heading>] [<repo-root>]
 #
 # - No file: write the heading line (when given), a blank line, and the
 #   marked section.
 # - File with one marked section: replace only the text between the markers.
 # - File with no markers: append a blank line and the marked section.
 # - Any other marker layout: change nothing and exit 3.
+# - <file> is a symlink, has a symlinked folder, or leaves <repo-root>
+#   (default: the folder of <file>): change nothing and exit 5.
 # Text outside the markers never changes. See AgDR-0326.
 
 set -u
@@ -17,10 +19,18 @@ set -u
 file=${1:-}
 content=${2:-}
 heading=${3:-}
+root=${4:-}
 if [ -z "$file" ] || [ -z "$content" ] || [ ! -f "$content" ]; then
-  echo "usage: merge-section.sh <file> <content-file> [<new-file-heading>]" >&2
+  echo "usage: merge-section.sh <file> <content-file> [<new-file-heading>] [<repo-root>]" >&2
   exit 2
 fi
+[ -n "$root" ] || root=$(dirname "$file")
+root=${root%/}
+case "$file" in
+  "$root"/*) rel=${file#"$root"/} ;;
+  *) echo "merge-section: $file is not inside $root." >&2; exit 5 ;;
+esac
+hm_safe_target "$root" "$rel" || exit 5
 
 tmp=$(mktemp "${TMPDIR:-/tmp}/harness-map-merge.XXXXXX") || exit 1
 trap 'rm -f "$tmp"' EXIT
@@ -73,5 +83,6 @@ fi
 if [ -f "$file" ] && cmp -s "$tmp" "$file"; then
   exit 0
 fi
+hm_safe_target "$root" "$rel" || exit 5
 mkdir -p "$(dirname "$file")"
 cat "$tmp" > "$file"

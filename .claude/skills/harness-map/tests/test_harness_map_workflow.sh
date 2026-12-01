@@ -44,14 +44,21 @@ check 'the fetch step takes only bin/ and uses no credentials' \
 check 'inputs reach the scripts through env, not inline' \
   test -z "$(jq -r '.jobs[].steps[] | select(has("run")) | .run' "$J" | grep -F '${{')"
 
+check 'the framework folder is under RUNNER_TEMP, not in the checkout' \
+  test -z "$(grep -nE '(^|[^/])\.apexyard-framework' "$WF")"
+check 'both steps use the RUNNER_TEMP folder' \
+  test "$(grep -cF '$RUNNER_TEMP/apexyard-framework' "$WF")" = 2
+
 # Run the check step against stub check scripts.
 jq -r '.jobs[].steps[] | select(.name == "Run bin/harness-map-check") | .run' "$J" > "$SB/step.sh"
 run_step() { # check-exit fail-on-stale base
-  local dir="$SB/run"
-  rm -rf "$dir"
-  mkdir -p "$dir/.apexyard-framework/bin"
-  printf '#!/bin/bash\nprintf "%%s\\n" "$*" >> "%s/calls"\nexit %s\n' "$dir" "$1" > "$dir/.apexyard-framework/bin/harness-map-check"
-  (cd "$dir" && FAIL_ON_STALE=$2 BASE_REF=$3 bash "$SB/step.sh" > "$dir/out" 2>&1)
+  local dir="$SB/run" tmp="$SB/runner-temp"
+  rm -rf "$dir" "$tmp"
+  mkdir -p "$tmp/apexyard-framework/bin" "$dir/.apexyard-framework/bin"
+  printf '#!/bin/bash\nprintf "%%s\\n" "$*" >> "%s/calls"\nexit %s\n' "$dir" "$1" > "$tmp/apexyard-framework/bin/harness-map-check"
+  # A script that the calling repo commits in its own checkout is never run.
+  printf '#!/bin/bash\necho repo-script >> "%s/calls"\nexit 0\n' "$dir" > "$dir/.apexyard-framework/bin/harness-map-check"
+  (cd "$dir" && RUNNER_TEMP=$tmp FAIL_ON_STALE=$2 BASE_REF=$3 bash "$SB/step.sh" > "$dir/out" 2>&1)
 }
 run_step 0 false ''
 check 'a current map passes' test "$?" = 0
@@ -62,5 +69,6 @@ run_step 1 true ''
 check 'fail-on-stale fails the job on a stale map' test "$?" = 1
 run_step 0 false main
 check 'a base ref runs the advisory check' grep -qx -- '--root . --changed origin/main' "$SB/run/calls"
+check 'a script in the calling repo checkout never runs' test -z "$(grep -x repo-script "$SB/run/calls")"
 
 finish

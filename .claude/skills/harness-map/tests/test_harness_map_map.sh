@@ -57,6 +57,21 @@ check 'rule line carries the record title' grep -qF -- '- AgDR-0001: Use Postgre
 mkdir -p "$SB/adr/doc/adr"
 printf '# 1. Record decisions\n' > "$SB/adr/doc/adr/0001-record-decisions.md"
 printf '# Template\n' > "$SB/adr/doc/adr/template.md"
+# Only a real template file is skipped. A record whose name contains
+# "template" is still a rule (code review of #2182).
+T="$SB/tpl"
+mkdir -p "$T/docs/agdr" "$T/.claude/skills/agdr"
+printf '# AgDR-0002: PR template format\n' > "$T/docs/agdr/AgDR-0002-pr-template-format.md"
+printf '# Template\n' > "$T/docs/agdr/template.md"
+printf '# Template\n' > "$T/docs/agdr/agdr-template.md"
+printf '# Template\n' > "$T/docs/agdr/0000-template.md"
+printf '# AgDR-0003: Skill and template\n' > "$T/docs/agdr/AgDR-0003-skill-and-template.md"
+printf -- '---\nname: agdr\n---\n# /agdr\n' > "$T/.claude/skills/agdr/SKILL.md"
+"$SCRIPTS/decision-rules.sh" "$T" | cut -f1 > "$SB/tpl-ids"
+check 'a record with "template" in its name becomes a rule' grep -qx 'docs/agdr/AgDR-0002-pr-template-format' "$SB/tpl-ids"
+check 'a record whose name ends in -template.md becomes a rule' grep -qx 'docs/agdr/AgDR-0003-skill-and-template' "$SB/tpl-ids"
+check 'the real template files are not rules' test "$(wc -l < "$SB/tpl-ids" | tr -d ' ')" = 2
+check 'a SKILL.md in an agdr folder is not a rule' test -z "$(grep -F SKILL "$SB/tpl-ids")"
 check 'ADR folder records also become rules' test "$("$SCRIPTS/decision-rules.sh" "$SB/adr" | cut -f1)" = doc/adr/0001-record-decisions
 
 # --- Scenario: a fact is not in the repo ---

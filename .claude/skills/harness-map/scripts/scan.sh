@@ -83,7 +83,7 @@ classify() { # repo clone archived
   fi
   rm -f "$map"
   if [ -n "$clone" ]; then
-    [ -f "$clone/$HM_ARCH" ] && cat "$clone/$HM_ARCH" > "$map"
+    hm_safe_read "$clone" "$HM_ARCH" && cat "$clone/$HM_ARCH" > "$map"
     commits=$(git -C "$clone" rev-list --count --since="$since" HEAD 2>/dev/null) || commits=""
   else
     apexyard_gh api "repos/$repo/contents/$HM_ARCH" -H 'Accept: application/vnd.github.raw' > "$map" 2>/dev/null || rm -f "$map"

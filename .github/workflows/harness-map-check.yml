@@ -55,17 +55,20 @@ jobs:
             echo "::error::The framework commit is not a 40-character SHA."
             exit 1
           fi
-          git init -q .apexyard-framework
-          git -C .apexyard-framework fetch -q --depth 1 --no-tags \
+          # The folder is outside the checkout, so a file or symlink that the
+          # calling repo commits cannot take its place.
+          fw="$RUNNER_TEMP/apexyard-framework"
+          git init -q "$fw"
+          git -C "$fw" fetch -q --depth 1 --no-tags \
             https://github.com/me2resh/apexyard.git "$FRAMEWORK_SHA"
-          git -C .apexyard-framework checkout -q FETCH_HEAD -- bin
+          git -C "$fw" checkout -q FETCH_HEAD -- bin
 
       - name: Run bin/harness-map-check
         env:
           BASE_REF: ${{ inputs.base-ref || github.base_ref }}
           FAIL_ON_STALE: ${{ inputs.fail-on-stale }}
         run: |
-          check=.apexyard-framework/bin/harness-map-check
+          check="$RUNNER_TEMP/apexyard-framework/bin/harness-map-check"
           rc=0
           bash "$check" --root . || rc=$?
           if [ -n "$BASE_REF" ]; then

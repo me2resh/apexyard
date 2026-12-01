@@ -17,6 +17,25 @@ HM_ACTIVE_COMMITS=10
 HM_LARGE_FILES=500
 HM_AGENTS_MAX_LINES=200
 
+# hm_safe_target <repo> <rel>: call before every write, mkdir and rm in a
+# target repo. Refuses (prints why, returns 1) when <rel> or an existing
+# parent folder is a symlink, or when the path leaves the physical repo
+# root. A hostile repo must not redirect a map write outside itself.
+hm_safe_target() {
+  if kb_path_inside "$1" "$2"; then
+    return 0
+  fi
+  echo "harness-map: refused to write $2: the path is a symlink, has a symlinked folder, or leaves the repo. Nothing was written." >&2
+  return 1
+}
+
+# hm_safe_read <repo> <rel>: true when <rel> is a regular file that stays
+# inside the repo with no symlink on its path. Readers skip any other file,
+# so a repo cannot pull outside file content into its map.
+hm_safe_read() {
+  [ -f "$1/$2" ] && kb_path_inside "$1" "$2"
+}
+
 # Today as YYYY-MM-DD. HARNESS_MAP_TODAY overrides the clock for tests.
 hm_today() {
   if [ -n "${HARNESS_MAP_TODAY:-}" ]; then

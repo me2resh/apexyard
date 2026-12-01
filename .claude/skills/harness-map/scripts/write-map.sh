@@ -27,7 +27,8 @@
 # harness rule files from rule-files.sh. Prints each changed path.
 #
 # Exit codes: 0 done, 2 usage, 3 a file that a person wrote blocks the
-# write, 4 the AGENTS.md section is longer than the line limit.
+# write, 4 the AGENTS.md section is longer than the line limit, 5 a symlink
+# or a path outside the repo blocks the write. Exit 4 and 5 write nothing.
 
 set -u
 
@@ -60,6 +61,23 @@ fi
 
 ARCH="$repo/$HM_ARCH"
 GEN_NOTE='<!-- Written by /harness-map.'
+
+# Refuse a symlink anywhere on a path that this script reads or writes,
+# before the first read. A hostile repo must not redirect a write, or pull
+# an outside file into its map (AgDR-0326).
+for rel in AGENTS.md "$HM_ARCH" "$HM_AREAS" .claude/rules .cursor/rules; do
+  hm_safe_target "$repo" "$rel" || exit 5
+done
+# CLAUDE.md is written only when absent. A relative symlink to an existing
+# file inside the repo (for example to AGENTS.md) is left unchanged. Any
+# other symlink is refused.
+if [ -L "$repo/CLAUDE.md" ]; then
+  if [ ! -e "$repo/CLAUDE.md" ] || ! kb_path_inside "$repo" "$(readlink "$repo/CLAUDE.md")"; then
+    hm_safe_target "$repo" CLAUDE.md || exit 5
+  fi
+elif ! hm_safe_target "$repo" CLAUDE.md; then
+  exit 5
+fi
 if [ "$refresh" = 1 ] && [ ! -f "$ARCH" ]; then
   echo "write-map: no map in $repo. Run /harness-map map first." >&2
   exit 2
@@ -152,7 +170,7 @@ last_verified="Last verified: $today at $head_sha."
   printf '2. Reuse existing code before you add new code. The concern index in `%s` shows where each concern lives.\n' "$HM_ARCH"
   printf '3. Obey each rule in `%s`. A review finding names a broken rule by its rule id.\n' "$HM_ARCH"
   printf '\n## Commands\n\n'
-  printf 'These commands come from the CI configuration. "unknown" means that the CI configuration has no such step.\n\n'
+  printf 'These commands come from the CI configuration. "unknown" means that the script found no such step in the CI configuration.\n\n'
   commands_md
   printf '\n## Layout\n\n'
   part layout.md "$work/agents-current" "Layout"
@@ -260,6 +278,16 @@ area_body() { # area current-file
   fi
 }
 
+# Check every area and rule file target before the first write.
+while IFS= read -r area; do
+  [ -n "$area" ] || continue
+  hm_safe_target "$repo" "$HM_AREAS/$area.md" || exit 5
+  hm_safe_target "$repo" ".claude/rules/harness-map-$area.md" || exit 5
+  hm_safe_target "$repo" ".cursor/rules/harness-map-$area.mdc" || exit 5
+done <<EOF
+$area_names
+EOF
+
 areas_index=""
 while IFS= read -r area; do
   [ -n "$area" ] || continue
@@ -297,6 +325,7 @@ while IFS= read -r area; do
     printf '%s\n\n' "$body"
     printf '## Last verified\n\n%s\n' "$last_verified"
   } > "$work/area"
+  hm_safe_target "$repo" "$HM_AREAS/$area.md" || exit 5
   mkdir -p "$repo/$HM_AREAS"
   cat "$work/area" > "$afile"
   globs=$(awk '{ printf "%s`%s`", (NR > 1 ? ", " : ""), $0 }' "$work/paths")
@@ -328,17 +357,18 @@ EOF
   fi
   printf '\n## Last verified\n\n%s\n' "$last_verified"
 } > "$work/arch"
+hm_safe_target "$repo" "$HM_ARCH" || exit 5
 mkdir -p "$(dirname "$ARCH")"
 cat "$work/arch" > "$ARCH"
 
-"$HM_SCRIPT_DIR/merge-section.sh" "$AG" "$work/agents-section" '# AGENTS.md' || exit $?
+"$HM_SCRIPT_DIR/merge-section.sh" "$AG" "$work/agents-section" '# AGENTS.md' "$repo" || exit $?
 total=$(wc -l < "$AG" | tr -d ' ')
 if [ "$total" -gt "$HM_AGENTS_MAX_LINES" ]; then
   echo "write-map: AGENTS.md has $total lines. The text outside the markers makes it longer than $HM_AGENTS_MAX_LINES lines." >&2
 fi
 
 # The pointer file holds no content of its own. Write it only when absent.
-if [ ! -e "$repo/CLAUDE.md" ]; then
+if [ ! -e "$repo/CLAUDE.md" ] && [ ! -L "$repo/CLAUDE.md" ] && hm_safe_target "$repo" CLAUDE.md; then
   printf '@AGENTS.md\n' > "$repo/CLAUDE.md"
 fi
 

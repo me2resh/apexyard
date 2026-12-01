@@ -17,18 +17,22 @@ if [ -z "$repo" ] || [ ! -d "$repo" ]; then
 fi
 
 # A record lives in a folder named agdr, adr, adrs or decisions.
-# README, index and template files are not records.
+# README, index, SKILL and template files are not records. A template file
+# has one of these exact names: template.md, agdr-template.md,
+# adr-template.md, decision-template.md, or 0000-template.md (any number of
+# zeros, "-" or "_"). A record whose name only contains "template" stays a record.
 hm_repo_files "$repo" | LC_ALL=C sort | awk '
   {
     p = tolower($0)
     if (p !~ /(^|\/)(agdr|adr|adrs|decisions)\/[^\/]+\.md$/) next
     n = split(p, parts, "/")
     base = parts[n]
-    if (base == "readme.md" || base == "index.md" || base ~ /template/ || base ~ /\.draft\.md$/) next
+    if (base == "readme.md" || base == "index.md" || base == "skill.md" || base ~ /^((agdr|adr|decision|0+)[-_])?template\.md$/ || base ~ /\.draft\.md$/) next
     print
   }
 ' | while IFS= read -r path; do
-  [ -f "$repo/$path" ] || continue
+  # Skip a symlink or a path that leaves the repo (AgDR-0326).
+  hm_safe_read "$repo" "$path" || continue
   title=$(awk '/^# / { sub(/^# +/, ""); print; exit }' "$repo/$path")
   [ -n "$title" ] || title=$(basename "$path" .md)
   title=$(printf '%s' "$title" | tr '\t' ' ')

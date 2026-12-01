@@ -39,7 +39,7 @@ render() { # folder area paths
     .claude)
       printf 'paths:\n'
       while IFS= read -r p; do
-        [ -n "$p" ] && printf '  - "%s"\n' "$p"
+        [ -n "$p" ] && p=${p//\\/\\\\} && p=${p//\"/\\\"} && printf '  - "%s"\n' "$p"
       done <<EOF
 $paths
 EOF
@@ -62,14 +62,34 @@ EOF
   printf 'Obey its rules. Reuse the code that it lists before you add new code.\n'
 }
 
-owned() { # file
-  [ -f "$1" ] && grep -qF "$MARK" "$1"
+owned() { # repo-relative file
+  hm_safe_read "$repo" "$1" && grep -qF "$MARK" "$repo/$1"
 }
+
+# Refuse before the first write when a target or its folder is a symlink
+# or leaves the repo (AgDR-0326). The script then writes nothing.
+hm_safe_target "$repo" "$HM_AREAS" || exit 5
+for folder in $(hm_harness_folders "$repo"); do
+  hm_safe_target "$repo" "$folder/rules" || exit 5
+done
 
 areas=""
 if [ -d "$repo/$HM_AREAS" ]; then
   areas=$(cd "$repo/$HM_AREAS" && find . -maxdepth 1 -type f -name '*.md' | sed 's|^\./||; s|\.md$||' | LC_ALL=C sort)
 fi
+
+# Skip an area map that is not a regular file inside the repo.
+areas=$(printf '%s\n' "$areas" | while IFS= read -r area; do
+  [ -n "$area" ] && hm_safe_read "$repo" "$HM_AREAS/$area.md" && printf '%s\n' "$area"
+done)
+for folder in $(hm_harness_folders "$repo"); do
+  while IFS= read -r area; do
+    [ -n "$area" ] || continue
+    hm_safe_target "$repo" "$(harness_target "$folder" "$area")" || exit 5
+  done <<EOF
+$areas
+EOF
+done
 
 for folder in $(hm_harness_folders "$repo"); do
   wanted=""
@@ -81,7 +101,7 @@ for folder in $(hm_harness_folders "$repo"); do
     rel=$(harness_target "$folder" "$area")
     wanted="$wanted $rel"
     target="$repo/$rel"
-    if [ -e "$target" ] && ! owned "$target"; then
+    if { [ -e "$target" ] || [ -L "$target" ]; } && ! owned "$rel"; then
       echo "rule-files: $rel exists and has no generator marker. Left unchanged." >&2
       continue
     fi
@@ -89,6 +109,7 @@ for folder in $(hm_harness_folders "$repo"); do
     if [ -f "$target" ] && [ "$(cat "$target")" = "$new" ]; then
       continue
     fi
+    hm_safe_target "$repo" "$rel" || exit 5
     mkdir -p "$(dirname "$target")"
     printf '%s\n' "$new" > "$target"
     printf '%s\n' "$rel"
@@ -102,12 +123,12 @@ EOF
   esac
   [ -d "$dir" ] || continue
   for f in "$dir"/$glob; do
-    [ -f "$f" ] || continue
+    [ -f "$f" ] && [ ! -L "$f" ] || continue
     rel=${f#"$repo"/}
     case " $wanted " in
       *" $rel "*) continue ;;
     esac
-    if owned "$f"; then
+    if owned "$rel" && hm_safe_target "$repo" "$rel"; then
       rm -f "$f"
       printf '%s\n' "$rel"
     fi

@@ -5,6 +5,36 @@
 set -u
 
 
+# True (0) when <root>/<rel> stays inside <root>: <rel> is relative with no
+# ".." part, no existing part of the path below <root> is a symlink, and the
+# physical folder of the deepest existing part is inside the physical root.
+# A missing target or missing parent folders are allowed (mkdir creates real
+# folders). Used by the harness-map readers and writers (AgDR-0326).
+kb_path_inside() {
+  local root=$1 rel=$2 real_root cur part rest deepest phys
+  case "$rel" in
+    ''|/*|..|../*|*/..|*/../*) return 1 ;;
+  esac
+  real_root=$(CDPATH='' cd "$root" 2>/dev/null && pwd -P) || return 1
+  cur=$root
+  deepest=$root
+  rest=$rel
+  while [ -n "$rest" ]; do
+    part=${rest%%/*}
+    if [ "$part" = "$rest" ]; then rest=""; else rest=${rest#*/}; fi
+    [ -n "$part" ] && [ "$part" != . ] || continue
+    cur="$cur/$part"
+    [ -L "$cur" ] && return 1
+    [ -e "$cur" ] || break
+    [ -d "$cur" ] && deepest=$cur
+  done
+  phys=$(CDPATH='' cd "$deepest" 2>/dev/null && pwd -P) || return 1
+  case "$phys/" in
+    "$real_root"/*) return 0 ;;
+  esac
+  return 1
+}
+
 kb_today() {
   date +%Y-%m-%d
 }

@@ -91,11 +91,19 @@ $1
 EOF
 }
 
+# True when a map file is a regular file inside the repo with no symlink on
+# its path. Any other file counts as missing (AgDR-0326).
+safe_file() {
+  [ -f "$ROOT/$1" ] && kb_path_inside "$ROOT" "$1"
+}
+
 map_files() {
-  [ -f "$ROOT/$ARCH" ] && printf '%s\n' "$ARCH"
-  if [ -d "$ROOT/$AREAS" ]; then
-    (cd "$ROOT" && find "$AREAS" -maxdepth 1 -type f -name '*.md' | LC_ALL=C sort)
-  fi
+  local f
+  safe_file "$ARCH" && printf '%s\n' "$ARCH"
+  kb_path_inside "$ROOT" "$AREAS" && [ -d "$ROOT/$AREAS" ] || return 0
+  (cd "$ROOT" && find "$AREAS" -maxdepth 1 -type f -name '*.md' | LC_ALL=C sort) | while IFS= read -r f; do
+    if safe_file "$f"; then printf '%s\n' "$f"; fi
+  done
   return 0
 }
 
@@ -112,7 +120,7 @@ if [ "$CHANGED" = 1 ]; then
   areas=$(map_files | grep "^$AREAS/" || true)
   if [ -z "$areas" ]; then
     # A small repo has one map for the whole repo.
-    if [ -f "$ROOT/$ARCH" ]; then
+    if safe_file "$ARCH"; then
       d=$(stale_date "$ROOT/$ARCH")
       if [ -n "$d" ]; then
         n=$(printf '%s\n' "$changed" | awk 'END { print NR }')
@@ -140,11 +148,11 @@ EOF
 fi
 
 fail=0
-if [ ! -f "$ROOT/$ARCH" ]; then
+if ! safe_file "$ARCH"; then
   echo "harness-map: missing map: $ARCH"
   fail=1
 fi
-if [ ! -f "$ROOT/AGENTS.md" ] || ! grep -qxF "$BEGIN_MARK" "$ROOT/AGENTS.md"; then
+if ! safe_file AGENTS.md || ! grep -qxF "$BEGIN_MARK" "$ROOT/AGENTS.md"; then
   echo "harness-map: missing map section: AGENTS.md"
   fail=1
 fi

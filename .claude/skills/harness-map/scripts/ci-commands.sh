@@ -7,6 +7,9 @@
 
 set -u
 
+# shellcheck disable=SC1091
+. "$(CDPATH='' cd "$(dirname "$0")" && pwd)/_lib.sh"
+
 repo=${1:-}
 if [ -z "$repo" ] || [ ! -d "$repo" ]; then
   echo "usage: ci-commands.sh <repo>" >&2
@@ -20,6 +23,8 @@ if [ -n "$workflows" ]; then
   commands=$(
     while IFS= read -r wf; do
       [ -n "$wf" ] || continue
+      # Skip a symlink or a path that leaves the repo (AgDR-0326).
+      hm_safe_read "$repo" "$wf" || continue
       awk -v src="$wf" -v q="'" '
         function indent(s) { match(s, /^[ \t]*/); return RLENGTH }
         function emit(cmd) {
