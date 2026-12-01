@@ -1,0 +1,177 @@
+#!/usr/bin/env bash
+# Report a missing or stale harness map. See AgDR-0326 and docs/harness-map.md.
+#
+# Usage:
+#   bin/harness-map-check [--root DIR] [--today YYYY-MM-DD]
+#   bin/harness-map-check [--root DIR] [--today YYYY-MM-DD] --changed <base>
+#
+# Default mode: exit 1 and name each file when the map is missing, has no
+# stale_after date, or is past stale_after. Exit 0 when the map is current.
+#
+# --changed <base>: advisory mode. Print one line for each area map that is
+# past stale_after and that a changed path (base...HEAD) matches. Always
+# exit 0. Nothing in this mode blocks a change.
+
+set -u
+
+SCRIPT_DIR=$(CDPATH='' cd "$(dirname "$0")" && pwd)
+# shellcheck disable=SC1091
+. "$SCRIPT_DIR/_lib-kb.sh"
+
+ROOT=""
+TODAY=""
+BASE=""
+CHANGED=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --root) ROOT=${2:-}; shift 2 ;;
+    --today) TODAY=${2:-}; shift 2 ;;
+    --changed)
+      CHANGED=1
+      BASE=${2:-}
+      if [ $# -ge 2 ]; then shift 2; else shift; fi
+      ;;
+    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+    *) echo "harness-map-check: unknown argument: $1" >&2; exit 2 ;;
+  esac
+done
+
+if [ -z "$ROOT" ]; then
+  ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || ROOT=$(pwd)
+fi
+if ! ROOT=$(CDPATH='' cd "$ROOT" 2>/dev/null && pwd); then
+  echo "harness-map-check: no such folder: $ROOT" >&2
+  [ "$CHANGED" = 1 ] && exit 0
+  exit 2
+fi
+[ -n "$TODAY" ] || TODAY=${HARNESS_MAP_TODAY:-$(kb_today)}
+
+ARCH=docs/harness-map/architecture.md
+AREAS=docs/harness-map/areas
+BEGIN_MARK='<!-- harness-map:begin -->'
+
+is_date() {
+  case "$1" in
+    [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) return 0 ;;
+  esac
+  return 1
+}
+
+# Print the stale_after date of a map file when it is stale, else nothing.
+# A missing or malformed date counts as stale and prints "missing".
+stale_date() {
+  local f=$1 d
+  d=$(kb_fm_scalar "$(kb_front_matter_body "$f")" stale_after)
+  if ! is_date "$d"; then
+    printf 'missing\n'
+    return
+  fi
+  if [ "$(printf '%s\n%s\n' "$d" "$TODAY" | LC_ALL=C sort | head -n 1)" = "$d" ] && [ "$d" != "$TODAY" ]; then
+    printf '%s\n' "$d"
+  fi
+}
+
+# Print each path (newline list $1) that matches a glob (newline list $2).
+# A shell glob "*" also matches "/", so "src/**" and "src/*" match the whole tree.
+matching_paths() {
+  local path g
+  while IFS= read -r path; do
+    [ -n "$path" ] || continue
+    while IFS= read -r g; do
+      [ -n "$g" ] || continue
+      # shellcheck disable=SC2254
+      case "$path" in
+        $g) printf '%s\n' "$path"; break ;;
+      esac
+    done <<EOF
+$2
+EOF
+  done <<EOF
+$1
+EOF
+}
+
+# True when a map file is a regular file inside the repo with no symlink on
+# its path. Any other file counts as missing (AgDR-0326).
+safe_file() {
+  [ -f "$ROOT/$1" ] && kb_path_inside "$ROOT" "$1"
+}
+
+map_files() {
+  local f
+  safe_file "$ARCH" && printf '%s\n' "$ARCH"
+  kb_path_inside "$ROOT" "$AREAS" && [ -d "$ROOT/$AREAS" ] || return 0
+  (cd "$ROOT" && find "$AREAS" -maxdepth 1 -type f -name '*.md' | LC_ALL=C sort) | while IFS= read -r f; do
+    if safe_file "$f"; then printf '%s\n' "$f"; fi
+  done
+  return 0
+}
+
+if [ "$CHANGED" = 1 ]; then
+  if [ -z "$BASE" ]; then
+    echo "harness-map: advisory: --changed needs a base ref. No check ran."
+    exit 0
+  fi
+  if ! changed=$(git -C "$ROOT" diff --name-only "$BASE...HEAD" 2>/dev/null); then
+    echo "harness-map: advisory: cannot compare with $BASE. No check ran."
+    exit 0
+  fi
+  [ -n "$changed" ] || exit 0
+  areas=$(map_files | grep "^$AREAS/" || true)
+  if [ -z "$areas" ]; then
+    # A small repo has one map for the whole repo.
+    if safe_file "$ARCH"; then
+      d=$(stale_date "$ROOT/$ARCH")
+      if [ -n "$d" ]; then
+        n=$(printf '%s\n' "$changed" | awk 'END { print NR }')
+        first=$(printf '%s\n' "$changed" | head -n 1)
+        echo "harness-map: advisory: $ARCH is past stale_after ($d). This change touches $first and $((n - 1)) more. Run /harness-map refresh."
+      fi
+    fi
+    exit 0
+  fi
+  while IFS= read -r area; do
+    [ -n "$area" ] || continue
+    d=$(stale_date "$ROOT/$area")
+    [ -n "$d" ] || continue
+    globs=$(kb_fm_list "$(kb_front_matter_body "$ROOT/$area")" paths)
+    [ -n "$globs" ] || continue
+    hits=$(matching_paths "$changed" "$globs")
+    [ -n "$hits" ] || continue
+    n=$(printf '%s\n' "$hits" | awk 'END { print NR }')
+    first=$(printf '%s\n' "$hits" | head -n 1)
+    echo "harness-map: advisory: $area is past stale_after ($d). This change touches $first and $((n - 1)) more in that area. Run /harness-map refresh."
+  done <<EOF
+$areas
+EOF
+  exit 0
+fi
+
+fail=0
+if ! safe_file "$ARCH"; then
+  echo "harness-map: missing map: $ARCH"
+  fail=1
+fi
+if ! safe_file AGENTS.md || ! grep -qxF "$BEGIN_MARK" "$ROOT/AGENTS.md"; then
+  echo "harness-map: missing map section: AGENTS.md"
+  fail=1
+fi
+count=0
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  count=$((count + 1))
+  d=$(stale_date "$ROOT/$f")
+  if [ "$d" = missing ]; then
+    echo "harness-map: no valid stale_after date: $f"
+    fail=1
+  elif [ -n "$d" ]; then
+    echo "harness-map: stale map: $f (stale_after $d, today $TODAY). Run /harness-map refresh."
+    fail=1
+  fi
+done <<EOF
+$(map_files)
+EOF
+if [ "$fail" = 0 ]; then
+  echo "harness-map: current ($count map files)"
+fi
+exit "$fail"

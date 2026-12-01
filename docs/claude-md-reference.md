@@ -27,7 +27,7 @@ The per-clone `claudeMdExcludes` setting in `.claude/settings.local.json` keeps 
 
 See `docs/getting-started.md` for the integration model and for how to install the `.claude/` layer.
 
-### Available skills (74)
+### Available skills (75)
 
 Each row gives one line for a skill. The full text for each skill is in `.claude/skills/<name>/SKILL.md`.
 The count includes 3 deprecated aliases: `/spike-close`, `/prototype-close`, and `/tickets-batch` (me2resh/apexyard#2028).
@@ -85,6 +85,7 @@ Each alias passes its arguments to the new mode. The aliases ship deprecated in 
 | `/investigation` | Creates an investigation ticket and a live document for long root-cause work. |
 | `/idea` | Captures a new product idea in the shared backlog. |
 | `/handover` | Onboards an external repo. Scores harnessability across 5 dimensions, picks the docs to generate, and offers to file Next Steps as tickets. |
+| `/harness-map` | Writes and refreshes the repo map that agents read: `AGENTS.md` and `docs/harness-map/`. `scan` finds missing and stale maps. |
 | `/onboard` | Guided first-run onboarding: capability tour, handover or new project, and a guided first win. |
 | `/tutorial` | Replays the capability tour and the full glossary at any time. Respects the depth mode. |
 | `/extract-features` | Six-axis feature inventory for rewrites: routes, models, jobs, tests, UI, and docs. |
