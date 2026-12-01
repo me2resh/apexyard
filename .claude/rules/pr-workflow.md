@@ -158,7 +158,8 @@ the Rex marker. `<new-head-sha>` is the PR head after the refresh.
 - `false` or `unknown`: ask for a short Rex delta re-review of the new merge
   commit. The gate refuses the existing marker in both cases.
 
-The check returns `true` only when all of these conditions are true:
+For a merge update, the check returns `true` only when all of these
+conditions are true. A rebase update uses the rebase proof below.
 
 - The first-parent chain reaches the marker SHA within 10 merge steps.
 - The forge reports exactly two parents for each step.
@@ -212,7 +213,9 @@ the same approval at a verified new head.
 A complete pre-merge QA PASS at an earlier head counts at the new head under
 the same rule. `test_rebase_carry_over.sh` covers each case.
 
-A rebase or a force-push does not qualify. Ask for a Rex delta re-review.
+A rebase qualifies only through the rebase proof above. A force-push that
+changes the PR's own diff, or that fails either proof, does not qualify. Ask
+for a Rex delta re-review.
 Repeated clean base merges qualify only when every step passes the checks above.
 A chain longer than 10 steps requires new Rex and CEO approvals.
 

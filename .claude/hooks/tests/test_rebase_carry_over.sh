@@ -327,5 +327,15 @@ else
   fail "malformed dependents map" "bad '$bad', good '$good', empty '$empty'"
 fi
 
+# The rule file must not contradict the rebase proof (Rex/Hakim on #2194).
+RULE="$(cd "$(dirname "$0")/../.." && pwd)/rules/pr-workflow.md"
+if [ -f "$RULE" ] \
+   && ! grep -q 'A rebase or a force-push does not qualify' "$RULE" \
+   && grep -q 'A rebase qualifies only through the rebase proof' "$RULE"; then
+  pass "pr-workflow.md states the rebase proof, not a blanket rebase refusal"
+else
+  fail "pr-workflow.md rebase text" "stale or missing rebase rule in $RULE"
+fi
+
 printf '\nPassed: %d\nFailed: %d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
