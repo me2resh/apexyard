@@ -367,6 +367,33 @@ git -C "$tmp/c3" add src dst
 git -C "$tmp/c3" config diff.renames copies
 expect "C3 diff.renames=copies in the git config does not hide a copied secret" 2 "$tmp/c3" \
   'dst:2: hardcoded-secret-assignment'
+# C4: diff.relative=true and a commit from a subdirectory still scan the
+# whole index, so a secret staged outside the subdirectory blocks.
+config_commit "$tmp/c4" diff.relative true
+mkdir "$tmp/c4/sub"
+printf 'plain\n' > "$tmp/c4/sub/notes"
+git -C "$tmp/c4" add sub/notes
+expect "C4 diff.relative=true and a commit from a subdirectory do not hide a secret" 2 "$tmp/c4/sub" \
+  'conf:1: hardcoded-secret-assignment'
+# C5/C6: the diff prefix config does not change the reported location.
+# With diff.noprefix, a file under a directory named "b" lost that directory.
+new_repo "$tmp/c5"
+git -C "$tmp/c5" config diff.noprefix true
+mkdir "$tmp/c5/b"
+line noprefix-value-x > "$tmp/c5/b/conf"
+git -C "$tmp/c5" add b/conf
+expect_line() { # <id> <exact report line>: run after expect on the same case
+  if grep -qxF -- "$2" "$tmp/stderr"; then
+    ok "$1"
+  else
+    bad "$1" "no report line equals: $2 (first match row: $(grep -m1 -F hardcoded-secret "$tmp/stderr"))"
+  fi
+}
+run_hook "$tmp/c5"
+expect_line "C5 diff.noprefix=true keeps the reported location" 'b/conf:1: hardcoded-secret-assignment'
+config_commit "$tmp/c6" diff.mnemonicPrefix true
+run_hook "$tmp/c6"
+expect_line "C6 diff.mnemonicPrefix=true keeps the reported location" 'conf:1: hardcoded-secret-assignment'
 
 echo
 echo "check-secrets merge (#2169): $pass passed, $fail failed"

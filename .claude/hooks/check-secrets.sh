@@ -101,11 +101,14 @@ _secrets_locations() {
 # change the rows: --no-ext-diff, --no-textconv and --no-color keep the plain
 # patch format, and -M sets rename detection without copy detection. With
 # diff.renames=copies, an exact copy of a file would show no added rows.
+# --no-relative scans the whole index when diff.relative is set and the
+# commit runs from a subdirectory. The prefixes pin the "+++ b/" header that
+# _secrets_locations reads, whatever diff.noprefix or diff.mnemonicPrefix say.
 # The brace group silences the shell's warning about NUL bytes from a binary
 # file. Git's own exit code still reaches the caller.
 _secrets_diff() {
   local _out
-  { _out=$(_secrets_git diff --cached --no-ext-diff --no-textconv --no-color -M --text --diff-filter=ACMRT -U0 ${1:+"$1"} -- 2>/dev/null); } 2>/dev/null || return 1
+  { _out=$(_secrets_git diff --cached --no-ext-diff --no-textconv --no-color --no-relative --src-prefix=a/ --dst-prefix=b/ -M --text --diff-filter=ACMRT -U0 ${1:+"$1"} -- 2>/dev/null); } 2>/dev/null || return 1
   printf '%s\n' "$_out"
 }
 
