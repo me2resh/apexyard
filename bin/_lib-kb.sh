@@ -9,10 +9,14 @@ kb_today() {
   date +%Y-%m-%d
 }
 
-# Add N days to YYYY-MM-DD. Works with BSD date and GNU date.
+# Add N days to YYYY-MM-DD. N can be negative. Works with BSD date and GNU date.
 kb_add_days() {
-  local base=$1 n=$2 out
-  if out=$(date -j -v+"${n}d" -f '%Y-%m-%d' "$base" +%Y-%m-%d 2>/dev/null); then
+  local base=$1 n=$2 out adj
+  case "$n" in
+    -*) adj="-v${n}d" ;;
+    *) adj="-v+${n}d" ;;
+  esac
+  if out=$(date -j "$adj" -f '%Y-%m-%d' "$base" +%Y-%m-%d 2>/dev/null); then
     printf '%s\n' "$out"
     return 0
   fi
@@ -106,6 +110,47 @@ kb_fm_scalar() {
   '
 }
 
+
+# Items of a list key, one per line. Reads a block list ("key:" then
+# "  - item" lines) or an inline list ("key: [a, b]"). Strips one layer
+# of quotes from each item. Prints nothing when the key is missing.
+kb_fm_list() {
+  local body=$1 key=$2
+  printf '%s\n' "$body" | awk -v k="$key" -v q="'" '
+    function unq(s,    f) {
+      sub(/^[[:space:]]+/, "", s)
+      sub(/[[:space:]]+$/, "", s)
+      f = substr(s, 1, 1)
+      if (length(s) >= 2 && (f == "\"" || f == q) && substr(s, length(s), 1) == f) s = substr(s, 2, length(s) - 2)
+      return s
+    }
+    in_list && /^[[:space:]]+-[[:space:]]*/ {
+      line = $0
+      sub(/^[[:space:]]+-[[:space:]]*/, "", line)
+      line = unq(line)
+      if (line != "") print line
+      next
+    }
+    in_list { exit }
+    $0 ~ ("^" k ":") {
+      line = $0
+      sub("^" k ":", "", line)
+      sub(/^[[:space:]]+/, "", line)
+      sub(/[[:space:]]+$/, "", line)
+      if (line == "") { in_list = 1; next }
+      if (line ~ /^\[/) {
+        sub(/^\[/, "", line)
+        sub(/\][[:space:]]*$/, "", line)
+        n = split(line, parts, ",")
+        for (i = 1; i <= n; i++) {
+          item = unq(parts[i])
+          if (item != "") print item
+        }
+      }
+      exit
+    }
+  '
+}
 
 # Schema keys the migrate step must ensure.
 KB_SCHEMA_KEYS="owner verified_by verified_on stale_after sources version status"
