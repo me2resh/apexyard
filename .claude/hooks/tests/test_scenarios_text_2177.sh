@@ -59,15 +59,10 @@ has "issue template: feature" .github/ISSUE_TEMPLATE/feature_request.md '## Scen
 has "issue template: bug" .github/ISSUE_TEMPLATE/bug_report.md '## Scenarios'
 
 # ---- PR template and rule -----------------------------------------------
-for f in .github/pull_request_template.md .github/PULL_REQUEST_TEMPLATE.md; do
-  has "pr template: $f Scenarios" "$f" '## Scenarios'
-  has "pr template: $f evidence" "$f" 'Add the evidence for each scenario'
-done
-if cmp -s "$ROOT/.github/pull_request_template.md" "$ROOT/.github/PULL_REQUEST_TEMPLATE.md"; then
-  ok "pr templates: both files match"
-else
-  bad "pr templates: both files match"
-fi
+# Git tracks one PR template. A case-insensitive disk also answers to the
+# lowercase name, so the test reads only the tracked path.
+has "pr template: Scenarios" .github/PULL_REQUEST_TEMPLATE.md '## Scenarios'
+has "pr template: evidence" .github/PULL_REQUEST_TEMPLATE.md 'Add the evidence for each scenario'
 has "pr-quality: Scenarios section" .claude/rules/pr-quality.md '## Scenarios'
 has "pr-quality: evidence per scenario" .claude/rules/pr-quality.md 'Add the evidence for each scenario under it'
 has "pr-quality: advisory never blocks" .claude/rules/pr-quality.md 'The line never blocks.'
