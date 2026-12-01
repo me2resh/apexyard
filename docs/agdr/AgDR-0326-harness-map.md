@@ -71,6 +71,9 @@ category: architecture
 8. **Scan.** `scan` sorts repos into: map current, map stale, no map and active (10 or more commits in 30 days), no map and quiet, archived. It writes nothing.
 9. **Check script.** `bin/harness-map-check` reads the front matter through `bin/_lib-kb.sh`. It exits non-zero for a missing or stale map. `--changed <base>` prints an advisory line for each changed path whose area map is past `stale_after`, and always exits 0.
 10. **Gate.** The stale-map warning is advisory. No existing gate check changes.
+    - `.claude/hooks/warn-stale-harness-map.sh` runs on `gh pr create` through `run_hook` in `dispatch-bash.sh`, after the PR gates. `run_hook` is the fail-open path.
+    - The hook exits 0 on every path. A missing, failing or hung check script prints nothing. Only lines that start with `harness-map: advisory:` reach stderr.
+    - It cannot block, because a stale map is a reason to run `refresh`, not a defect in the change.
 
 ## Build clarifications
 
