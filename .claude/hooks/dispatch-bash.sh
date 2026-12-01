@@ -214,6 +214,7 @@ fi
 # APEXYARD_DISPATCH_GATE: Bash|gh pr create *|block-private-refs-in-public-repos.sh
 # APEXYARD_DISPATCH_GATE: Bash|gh pr create *|require-agdr-for-arch-pr.sh
 # APEXYARD_DISPATCH_GATE: Bash|gh pr create *|nudge-control-adversarial-test.sh
+# APEXYARD_DISPATCH_GATE: Bash|gh pr create *|warn-stale-harness-map.sh
 # APEXYARD_DISPATCH_GATE: Bash|gh issue comment *|block-private-refs-in-public-repos.sh
 # APEXYARD_DISPATCH_GATE: Bash|gh pr comment *|block-private-refs-in-public-repos.sh
 # APEXYARD_DISPATCH_GATE: Bash|gh pr review *|block-private-refs-in-public-repos.sh
@@ -490,6 +491,8 @@ case "$COMMAND" in
     run_hook block-private-refs-in-public-repos.sh
     run_hook require-agdr-for-arch-pr.sh
     run_hook nudge-control-adversarial-test.sh
+    # Advisory only (#2176, AgDR-0326): exits 0 on every path.
+    run_hook warn-stale-harness-map.sh
     ;;
   "gh issue comment "*) run_hook block-private-refs-in-public-repos.sh ;;
   "gh pr comment "*) run_hook block-private-refs-in-public-repos.sh ;;

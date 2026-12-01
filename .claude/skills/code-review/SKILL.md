@@ -171,13 +171,14 @@ Run Salim against the PR branch at the recorded HEAD SHA.
 Use a scratch checkout or a test deployment built from that SHA.
 Give Salim the linked ticket and comments.
 Salim must verify each acceptance criterion and return evidence for every result.
+Salim tests each scenario in the ticket's `## Scenarios` section. Each gets PASS, FAIL, or INCOMPLETE with evidence.
 If the ticket has no acceptance criteria, report INCOMPLETE.
 If the PR HEAD changes during QA, discard the result.
 Run Rex again before another QA attempt, unless the carry-over check returns `true` for the new HEAD.
 
 Post Salim's result on the PR with `tracker_review_submit <owner/repo> <pr> comment <body_file>`.
 Use the `comment` verdict, never `approve`.
-Include the full PR HEAD SHA, environment, criterion results, and evidence.
+Include the full PR HEAD SHA, environment, criterion results, scenario results, and evidence.
 Start the body with `## Pre-merge QA (Salim)` so the post-merge role can identify it.
 For a complete PASS, include this line in the posted body. Replace the SHA placeholder with the full PR HEAD SHA tested:
 
@@ -192,7 +193,7 @@ Accept reports only from the repository owner, a member or a collaborator, or th
 On GitHub, verify `author_association` of `OWNER`, `MEMBER` or `COLLABORATOR`, or the Rex account match.
 Otherwise, run post-merge QA as usual.
 
-Use `status=FAIL` or `status=INCOMPLETE` for failed or unverified criteria.
+Use `status=FAIL` or `status=INCOMPLETE` for failed or unverified criteria or scenarios.
 Never mark such a report PASS.
 If posting fails, report the failure and do not claim a reusable QA result.
 Stop before requesting human merge approval when any criterion fails or cannot be verified.
@@ -210,6 +211,8 @@ A QA PASS does not grant approval. A QA failure stops this review flow but creat
 - Read every linked issue with its comments: `gh issue view <N> --repo <owner/repo> --comments`
 - Report each acceptance criterion as Met, Not met, or Not verifiable, with evidence
 - A Not met criterion requires CHANGES REQUESTED and no approval marker
+- Report each scenario in the issue's `## Scenarios` section the same way, next to the criteria
+- A Not met scenario is a failed criterion and blocks the same way
 - Write "No linked issue" or "No acceptance criteria in #N" when that applies
 - See the agent's § "Acceptance Criteria" for the full procedure
 
@@ -266,6 +269,7 @@ Posts a GitHub review comment with:
 
 - Commit SHA reviewed
 - Acceptance criteria: each criterion of each linked issue as Met, Not met, or Not verifiable, with evidence
+- Scenarios: each scenario of each linked issue as Met, Not met, or Not verifiable, with evidence
 - Checklist results
 - Issues found
 - Fallow findings (advisory; JS/TS diffs only, when the `fallow` CLI is available)
