@@ -465,7 +465,7 @@ REX_SHA=$(tr -d '[:space:]' < "$REX_APPROVAL")
 # merge-tree mismatch all fall through to the ordinary stale-marker block
 # below. No agent writes a marker for this. The gate decides on its own,
 # from state a local file write cannot fabricate.
-# #2192: a clean rebase also carries over when the new head descends from
+# #2192: a conflict-free rebase also carries over when the new head descends from
 # the base tip and its tree equals an isolated merge-tree of REX_SHA and
 # that tip (off with merge.rebase_carry_over: false). Every carry-over also
 # needs equal change fingerprints and prints an EVIDENCE line. AgDR-0330.
