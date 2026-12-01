@@ -13,7 +13,7 @@ category: security
 
 # Merge-parent trust in the secrets gate
 
-> In the context of the commit-time secrets gate, facing merges that bring in secret-shaped fixture lines from a branch already on the remote, I decided to drop a matched line only when every merge parent that a remote-tracking ref contains also shows that line as added, to achieve no block on lines the merge only brings in, accepting that any local `refs/remotes/*` ref counts as the trust anchor.
+> In the context of the commit-time secrets gate, facing merges that bring in secret-shaped fixture lines from a branch already on the remote, I decided to keep (block) a matched line only when it is added against `HEAD` and against every merge parent that a remote-tracking ref contains, to achieve no block on lines the merge only brings in, accepting that any local `refs/remotes/*` ref counts as the trust anchor.
 
 ## Context
 
@@ -50,10 +50,14 @@ Only the lines that a published parent already holds drop out.
    - It is a full 40-character or 64-character hex SHA.
    - It resolves to a commit (`^{commit}`).
    - `git for-each-ref --contains <sha> refs/remotes` names at least one ref.
-3. **Fail closed.** Any doubt keeps the `HEAD`-only result. Doubt includes a missing, empty, symlinked or unreadable `MERGE_HEAD`. It also includes a malformed line, a missing commit, a tree, a local-only parent, a failed git call, and a matched row with no location.
+3. **Fail closed.** Any doubt keeps the `HEAD`-only result. Doubt includes a missing, empty, symlinked or unreadable `MERGE_HEAD`. It also includes a malformed line, a missing commit, a tree, a local-only parent, a failed git call, and a matched row with no location. For each parent diff, these also keep the `HEAD`-only result:
+   - The match, the location map or the location comparison exits with an error. A `grep` exit status of 1 (no match) is not an error.
+   - The parent diff has a different number of matched rows and locations.
 4. **Location comparison.** The staged index is the new side of each diff. One `file:line` location names the same staged line in every diff. The gate compares locations only and never handles the secret text.
 5. **Full diff for each comparison.** Every scan uses `git diff --cached --text --diff-filter=ACMRT`. A parent can hold the path as a binary file, a symlink or a submodule. Without `--text`, git prints only "Binary files differ". Without `T`, git drops a type change. In both cases a typed line has no row, and the gate dropped it. The same flags apply to the `HEAD` scan, so a secret typed over a binary file or a symlink in `HEAD` also blocks.
-6. **Failed scan blocks.** When the staged scan fails, the gate blocks with a static message. The message tells the user to run `git init` in a separate call when the same command creates the repository.
+6. **Failed scan blocks.** When the staged diff or the match on it fails, the gate blocks with a static message. The message tells the user to run `git init` in a separate call when the same command creates the repository.
+7. **The user's git config does not change the rows.** Each scan adds `--no-ext-diff`, `--no-textconv`, `--no-color` and `-M`. An external diff tool or `color.diff=always` changes the patch format, and the parser then finds no rows or no locations. With `diff.renames=copies`, an exact copy of a file shows as a copy with no added rows. `-M` sets rename detection without copy detection, the same as the git default. The hook does not use `--no-renames`, because then an ordinary rename of a fixture file would block.
+8. **Byte matching.** Each `grep` in the match runs with `LC_ALL=C`. In a UTF-8 locale, some `grep` builds (for example the macOS `/usr/bin/grep`) match no line that holds a byte that is not valid UTF-8. `--text` passes such bytes from binary files.
 
 ## Consequences
 
@@ -65,6 +69,9 @@ Only the lines that a published parent already holds drop out.
 - A one-command `git init x && git -C x commit` now blocks. The user runs `git init` in a separate call first.
 - Known limit: any local ref under `refs/remotes/` counts as the trust anchor. A local `git update-ref`, or a fetch from any remote, makes a commit trusted. To use this, an actor must first make a commit that holds the secret. Each way to do that (`commit-tree`, `stash`, a clean `git merge`) already skips this gate. AgDR-0172 and AgDR-0267 classify such a self-bypass as advisory.
 - Known limit: "a remote holds it" means some remote, not the push target. A merge can carry a line from one remote into a branch for another remote. A clean `git merge` already skips the commit gate, so this is not a regression.
+- A secret-shaped line on a line that holds a byte that is not valid UTF-8 blocks in every locale.
+- A user's external diff tool, `color.diff=always` or `diff.renames=copies` no longer hides a staged line or its location.
+- Known limit: git can add the line above a hunk to the hunk header (`@@ ... @@ <line>`). When that line is secret-shaped, the header row matches and has no location. The gate then blocks with no location in the report. This is a false positive, not a pass, and it predates this decision.
 - Change trigger: if the gate must bind to the push target, check only the upstream of the current branch.
 
 ## Artifacts

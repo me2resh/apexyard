@@ -53,12 +53,20 @@ _secrets_git() {
 SECRET_PATTERN="(api[_-]?key|api[_-]?secret|password|passwd|secret[_-]?key|access[_-]?token|private[_-]?key|client[_-]?secret)[[:space:]]*[:=][[:space:]]*[\"'][^\"']{8,}"
 
 # Print the diff row number of each added secret-shaped row in a diff ($1).
-# LC_ALL=C: BSD cut stops at a byte that is not valid UTF-8, which would
-# empty the result and let the commit through. grep -a: GNU grep treats a
-# diff with such a byte as binary and prints no row numbers. Neither flag
-# changes which rows match.
+# LC_ALL=C: BSD grep in a UTF-8 locale matches no line that holds a byte
+# that is not valid UTF-8, and BSD cut stops at such a byte. Either would
+# let the commit through. grep -a: GNU grep treats a diff with such a byte
+# as binary and prints no row numbers. Return 2 when a grep fails (exit
+# status above 1), so the caller blocks instead of reading "no match".
 _secrets_rows() {
-  printf '%s\n' "$1" | grep -naiE "$SECRET_PATTERN" | grep -av '^[0-9][0-9]*:-' | LC_ALL=C cut -d: -f1
+  local _m _rc
+  _m=$(printf '%s\n' "$1" | LC_ALL=C grep -naiE "$SECRET_PATTERN")
+  _rc=$?
+  [ "$_rc" -le 1 ] || return 2
+  _m=$(printf '%s\n' "$_m" | LC_ALL=C grep -av '^[0-9][0-9]*:-')
+  _rc=$?
+  [ "$_rc" -le 1 ] || return 2
+  printf '%s\n' "$_m" | LC_ALL=C cut -d: -f1
 }
 
 # Map diff rows ($2) to new-file locations in a diff ($1) without printing
@@ -89,29 +97,33 @@ _secrets_locations() {
 # --text and the T (type change) filter show every staged text line, also
 # where the other side holds the path as a binary file, a symlink or a
 # submodule. Without them git prints "Binary files differ" or drops the path,
-# and a typed secret is not seen (#2169). The brace group silences the
-# shell's warning about NUL bytes from a binary file; git's own exit code
-# still reaches the caller.
+# and a typed secret is not seen (#2169). The user's git config must not
+# change the rows: --no-ext-diff, --no-textconv and --no-color keep the plain
+# patch format, and -M sets rename detection without copy detection. With
+# diff.renames=copies, an exact copy of a file would show no added rows.
+# The brace group silences the shell's warning about NUL bytes from a binary
+# file. Git's own exit code still reaches the caller.
 _secrets_diff() {
   local _out
-  { _out=$(_secrets_git diff --cached --text --diff-filter=ACMRT -U0 ${1:+"$1"} -- 2>/dev/null); } 2>/dev/null || return 1
+  { _out=$(_secrets_git diff --cached --no-ext-diff --no-textconv --no-color -M --text --diff-filter=ACMRT -U0 ${1:+"$1"} -- 2>/dev/null); } 2>/dev/null || return 1
   printf '%s\n' "$_out"
 }
 
-# A failed scan must not let the commit through unscanned (#2169).
-if ! STAGED_DIFF=$(_secrets_diff ""); then
+_secrets_scan_failed() {
   cat >&2 <<'MSG'
 BLOCKED: secrets hook could not scan the staged changes (git diff --cached
-failed), so the commit cannot be checked for secrets. Fix the repository
-state and retry.
+or the match on its output failed), so the commit cannot be checked for
+secrets. Fix the repository state and retry.
 
 If this command also creates the repository (for example, git init in the
 same command), run git init in a separate call first, then commit.
 MSG
   exit 2
-fi
+}
 
-SECRETS_FOUND=$(_secrets_rows "$STAGED_DIFF")
+# A failed scan must not let the commit through unscanned (#2169).
+STAGED_DIFF=$(_secrets_diff "") || _secrets_scan_failed
+SECRETS_FOUND=$(_secrets_rows "$STAGED_DIFF") || _secrets_scan_failed
 SECRET_LOCATIONS=""
 if [ -n "$SECRETS_FOUND" ]; then
   SECRET_LOCATIONS=$(_secrets_locations "$STAGED_DIFF" "$SECRETS_FOUND")
@@ -155,12 +167,19 @@ if [ -n "$SECRETS_FOUND" ]; then
         break
       fi
       _secrets_pdiff=$(_secrets_diff "$_secrets_p") || { _secrets_ok=0; break; }
-      _secrets_prows=$(_secrets_rows "$_secrets_pdiff")
+      _secrets_prows=$(_secrets_rows "$_secrets_pdiff") || { _secrets_ok=0; break; }
       if [ -z "$_secrets_prows" ]; then
         _secrets_kept=""
       else
-        _secrets_plocs=$(_secrets_locations "$_secrets_pdiff" "$_secrets_prows")
-        _secrets_kept=$(printf '%s\n' "$_secrets_kept" | grep -Fx -f <(printf '%s\n' "$_secrets_plocs") || true)
+        # A failed helper must not empty the kept set. Each parent row needs
+        # a location, and grep exit 1 (no line kept) is the only other
+        # result that is not an error.
+        _secrets_plocs=$(_secrets_locations "$_secrets_pdiff" "$_secrets_prows") || { _secrets_ok=0; break; }
+        _secrets_nprows=$(printf '%s\n' "$_secrets_prows" | sed '/^$/d' | wc -l)
+        _secrets_nplocs=$(printf '%s\n' "$_secrets_plocs" | sed '/^$/d' | wc -l)
+        [ "$_secrets_nprows" -eq "$_secrets_nplocs" ] || { _secrets_ok=0; break; }
+        _secrets_kept=$(printf '%s\n' "$_secrets_kept" | LC_ALL=C grep -Fx -f <(printf '%s\n' "$_secrets_plocs"))
+        [ "$?" -le 1 ] || { _secrets_ok=0; break; }
       fi
     done <<< "$_secrets_parents"
     if [ "$_secrets_ok" = 1 ]; then

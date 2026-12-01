@@ -46,7 +46,7 @@ expect() {
   fi
   for needle in "$@"; do
     if ! grep -qF -- "$needle" "$tmp/stderr"; then
-      bad "$id" "stderr lacks: $needle"
+      bad "$id" "stderr lacks: $needle (first match row: $(grep -m1 -F hardcoded-secret "$tmp/stderr"))"
       return
     fi
   done
@@ -275,6 +275,98 @@ git -C "$tmp/w1-wt" commit -q -m "feature work"
 git -C "$tmp/w1-wt" merge -q --no-ff --no-commit main >/dev/null 2>&1
 [ -f "$tmp/w1/.git/worktrees/w1-wt/MERGE_HEAD" ] || bad "W1 setup" "no per-worktree MERGE_HEAD"
 expect "W1 merge in a linked worktree that only brings in the other parent's line is allowed" 0 "$tmp/w1-wt"
+
+# L1-L4: a secret-shaped line that holds a byte that is not valid UTF-8 is
+# blocked under a UTF-8 locale. Some grep builds match no such line in a
+# UTF-8 locale, so the hook must match bytes (LC_ALL=C).
+ff=$(printf '\377')
+new_repo "$tmp/l1"
+printf 'x%s %s = "%s"\n' "$ff" "$key" "byte-before-key-value-x" > "$tmp/l1/conf"
+git -C "$tmp/l1" add conf
+LC_ALL=en_US.UTF-8 expect "L1 ordinary commit, non-UTF-8 byte before the key, is blocked" 2 "$tmp/l1" \
+  'conf:1: hardcoded-secret-assignment'
+new_repo "$tmp/l2"
+line "by${ff}inside-value-x" > "$tmp/l2/conf"
+git -C "$tmp/l2" add conf
+LC_ALL=en_US.UTF-8 expect "L2 ordinary commit, non-UTF-8 byte inside the value, is blocked" 2 "$tmp/l2" \
+  'conf:1: hardcoded-secret-assignment'
+setup_merge "$tmp/l3"
+printf 'x%s %s = "%s"\n' "$ff" "$key" "merge-byte-before-key-value-x" > "$tmp/l3/new-secret"
+git -C "$tmp/l3" add new-secret
+LC_ALL=en_US.UTF-8 expect "L3 merge, non-UTF-8 byte before the key of a typed line, is blocked" 2 "$tmp/l3" "$LOC_NEW"
+setup_merge "$tmp/l4"
+line "mb${ff}inside-value-x" > "$tmp/l4/new-secret"
+git -C "$tmp/l4" add new-secret
+LC_ALL=en_US.UTF-8 expect "L4 merge, non-UTF-8 byte inside the value of a typed line, is blocked" 2 "$tmp/l4" "$LOC_NEW"
+
+# F1-F3: a helper that fails during the scan blocks the commit. A PATH shim
+# makes one tool fail. The shim matches one argument of one call only and
+# runs the real tool for every other call.
+make_shim() { # <dir> <tool> <argument-to-fail-on> <exit-code> [<fail-from-call-n>]
+  local real
+  real=$(command -v "$2")
+  mkdir -p "$1"
+  cat > "$1/$2" <<SHIM
+#!/bin/bash
+case " \$* " in
+  *" $3"*)
+    n=\$(cat "$1/count" 2>/dev/null || echo 0)
+    n=\$((n + 1))
+    echo "\$n" > "$1/count"
+    [ "\$n" -lt "${5:-1}" ] || exit $4 ;;
+esac
+exec "$real" "\$@"
+SHIM
+  chmod +x "$1/$2"
+}
+# F1: the location map fails for the parent diff (second call), not for HEAD.
+make_shim "$tmp/shim-f1" awk 'rows=' 1 2
+setup_merge "$tmp/f1"
+line awk-failure-value-x > "$tmp/f1/new-secret"
+git -C "$tmp/f1" add new-secret
+PATH="$tmp/shim-f1:$PATH" expect "F1 a failed location map for a merge parent blocks a typed secret" 2 "$tmp/f1" "$LOC_NEW"
+# F2: the comparison of locations fails with a grep error.
+make_shim "$tmp/shim-f2" grep '-Fx ' 2
+setup_merge "$tmp/f2"
+line compare-failure-value-x > "$tmp/f2/new-secret"
+git -C "$tmp/f2" add new-secret
+PATH="$tmp/shim-f2:$PATH" expect "F2 a failed location comparison blocks a typed secret" 2 "$tmp/f2" "$LOC_NEW"
+# F3: the match on the staged diff fails with a grep error.
+make_shim "$tmp/shim-f3" grep '-naiE ' 2
+new_repo "$tmp/f3"
+line match-failure-value-x > "$tmp/f3/conf"
+git -C "$tmp/f3" add conf
+PATH="$tmp/shim-f3:$PATH" expect "F3 a failed match on the staged diff blocks the commit" 2 "$tmp/f3" \
+  "could not scan the staged changes"
+
+# C1-C3: user git config does not hide the staged lines from the scan.
+config_commit() { # <dir> <key> <value>
+  new_repo "$1"
+  git -C "$1" config "$2" "$3"
+  line "config-$2-value-x" > "$1/conf"
+  git -C "$1" add conf
+}
+printf '#!/bin/sh\nexit 0\n' > "$tmp/no-diff"
+chmod +x "$tmp/no-diff"
+config_commit "$tmp/c1" diff.external "$tmp/no-diff"
+expect "C1 an external diff tool in the git config does not hide a secret" 2 "$tmp/c1" \
+  'conf:1: hardcoded-secret-assignment'
+config_commit "$tmp/c2" color.diff always
+expect "C2 color.diff=always in the git config does not hide a secret" 2 "$tmp/c2" \
+  'conf:1: hardcoded-secret-assignment'
+# C3: with diff.renames=copies, an exact copy of a changed file shows as a
+# copy with no added rows. The copy is a new location and must block. The
+# changed line comes first, so no hunk header names the secret line.
+new_repo "$tmp/c3"
+{ printf 'other\n'; line copy-source-value-x; } > "$tmp/c3/src"
+git -C "$tmp/c3" add src
+git -C "$tmp/c3" commit -q -m "src"
+cp "$tmp/c3/src" "$tmp/c3/dst"
+{ printf 'changed\n'; line copy-source-value-x; } > "$tmp/c3/src"
+git -C "$tmp/c3" add src dst
+git -C "$tmp/c3" config diff.renames copies
+expect "C3 diff.renames=copies in the git config does not hide a copied secret" 2 "$tmp/c3" \
+  'dst:2: hardcoded-secret-assignment'
 
 echo
 echo "check-secrets merge (#2169): $pass passed, $fail failed"
