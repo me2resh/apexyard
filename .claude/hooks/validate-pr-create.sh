@@ -553,6 +553,11 @@ fi
 # Verify the ticket in the title actually exists in the tracker
 # (backstop for ticket-vocabulary.md — catches fabricated #N in PR titles).
 #
+# The lookup also records whether the ticket body has a `## Scenarios`
+# section (me2resh/apexyard#2177, AgDR-0327). The body check below uses that
+# flag for one advisory line only. It never changes the exit code.
+TICKET_HAS_SCENARIOS=0
+#
 # Tracker-aware: uses `_lib-tracker.sh` for the existence check. Default
 # config (tracker.kind = gh) preserves today's behaviour exactly: dispatches
 # to `gh issue view --repo <owner/repo>`, with the upstream-fallback step
@@ -777,6 +782,12 @@ ticket" feedback in memory.
 MSG
       exit 2
     fi
+    # Advisory input only (#2177). A body without the heading, or a tracker
+    # that returns no body, leaves the flag at 0.
+    if printf '%s' "$ISSUE_JSON" | jq -r '.body // empty' 2>/dev/null |
+       grep -qiE '^[[:space:]]*##[[:space:]]+Scenarios[[:space:]]*$'; then
+      TICKET_HAS_SCENARIOS=1
+    fi
   fi
 fi
 
@@ -942,6 +953,13 @@ if echo "$COMMAND" | grep -qE '\-\-body(-file)?\b|[[:space:]]-F[[:space:]]'; the
       if ! printf '%s\n' "$BODY_CONTENT" | grep -qE '^##[[:space:]]+Decisions made for you[[:space:]]*$' &&
          ! printf '%s\n' "$HAYSTACK" | grep -qF '## Decisions made for you'; then
         echo "WARN: PR body missing advisory '## Decisions made for you' section. List choices and reasons, or None with a one-line reason." >&2
+      fi
+      # Scenarios are advisory only (#2177, AgDR-0327). Keep them out of
+      # ERRORS and REQUIRED_SECTIONS so they cannot change the gate result.
+      if [ "$TICKET_HAS_SCENARIOS" = 1 ] &&
+         ! printf '%s\n' "$BODY_CONTENT" | grep -qiE '^##[[:space:]]+Scenarios[[:space:]]*$' &&
+         ! printf '%s\n' "$HAYSTACK" | grep -qiF '## Scenarios'; then
+        echo "WARN: PR body missing advisory '## Scenarios' section. The linked ticket has scenarios: copy each one and add its evidence." >&2
       fi
       if [ -n "$BODY_FILE" ]; then
         review_validate_body pr "$BODY_FILE" "$REQUIRED_SECTIONS" "${ORBIT_BODY_INITIATIVE:-}" 2>/dev/null

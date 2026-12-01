@@ -47,6 +47,18 @@ Rex checks that the section exists and contains specific choices and reasons.
 A missing, empty, or vague section is an advisory finding. It does not change the verdict alone.
 The PR creation hook warns when this section is missing. This section adds no blocking validation.
 
+## Scenarios
+
+When the linked ticket has a `## Scenarios` section, the PR body has a `## Scenarios` section too.
+Copy each scenario from the ticket. The format is in `docs/skills/shared/scenarios.md`.
+Add the evidence for each scenario under it: a test name, a command output, or a check.
+If the ticket says `none (no behaviour change)`, copy that line and the reason.
+A ticket without a Scenarios section needs no PR Scenarios section.
+
+The PR creation hook prints one advisory line when the ticket has scenarios and the PR body has none.
+The line never blocks. Rex reports each scenario next to the acceptance criteria.
+A Not met scenario blocks the same way as a failed acceptance criterion. See AgDR-0327.
+
 ## Review limits (MANDATORY)
 
 Every Rex and Hakim verdict must include a line beginning `Not covered by the checks:`.

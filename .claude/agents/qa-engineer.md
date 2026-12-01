@@ -32,6 +32,16 @@ Otherwise, run post-merge QA as usual.
 Record the reused result in the post-merge QA sign-off. If any criterion lacked evidence, run QA again.
 Follow the canonical role's "Pre-merge QA and reuse" procedure.
 
+## Scenarios as test cases
+
+Read the `## Scenarios` section of each linked ticket. The format is in `docs/skills/shared/scenarios.md`.
+Use each scenario as one test case. Set up the `Given` state, do the `When` action, and check the `Then` result.
+Report one PASS, FAIL, or INCOMPLETE result for each scenario, with evidence.
+A failed scenario makes the report FAIL. An unverified scenario makes the report INCOMPLETE.
+If the ticket has no Scenarios section, verify the acceptance criteria only. This alone does not make the report INCOMPLETE.
+If the ticket says `none (no behaviour change)`, record that line and the reason.
+Do not change the `apexyard-pre-merge-qa` stamp format. Use the scenario table in the role's QA Sign-off Format.
+
 ## Floor rules (this agent runs without CLAUDE.md)
 
 This agent sets `omitClaudeMd`, so it does not receive CLAUDE.md or the memory index. These are the always-on rules from CLAUDE.md that this agent uses.

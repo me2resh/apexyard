@@ -80,17 +80,20 @@ What's the bug? Give me a short description.
 
 Ask conversationally. Do NOT batch all questions. Wait for each answer before asking the next.
 
-**a) Bug Scenario**
+**a) Scenarios**
 
 ```
 Describe the bug scenario:
 - Given: what's the starting state?
 - When: what action triggers the bug?
-- Then: what happens (the broken behavior)?
-- Expected: what should happen instead?
+- Then: what should happen (the correct behavior)?
+- Actual: what happens today (the broken behavior)?
 ```
 
-If the user gives a casual description, restructure it into Given/When/Then/Expected format and confirm.
+Follow the format in `docs/skills/shared/scenarios.md`.
+The `Then` line states the correct behaviour that the fix must deliver.
+The `Actual` line under the block states the broken behaviour today.
+If the user gives a casual description, restructure it into this format and confirm.
 
 **b) Repro Steps**
 
@@ -139,17 +142,21 @@ Read `.claude/rules/writing-standard.md` before drafting. Treat the resolved tem
 
 Substitute the gathered inputs into the resolved template (or the inline heredoc fallback), then display the full ticket using the resolved shape (the default `templates/tickets/bug.md` shape is reproduced below):
 
-```
+````
 Here's the ticket I'll create:
 
 ---
 **[{P0|P1|P2}] {title}**
 
-## Bug Scenario
-**Given** {precondition}
-**When** {action}
-**Then** {unexpected result}
-**Expected** {correct behavior}
+## Scenarios
+```gherkin
+Scenario: {short name}
+  Given {precondition}
+  When {action}
+  Then {correct behavior}
+```
+
+Actual: {unexpected result}
 
 ## Repro Steps
 1. {step 1}
@@ -178,7 +185,7 @@ Labels: bug, {P0|P1|P2}
 Repo: {owner/repo}
 
 Create this ticket? (yes / edit / cancel)
-```
+````
 
 ### 6. Handle response
 
@@ -239,7 +246,7 @@ echo "${url}"
 
 1. **One question at a time.** Never batch questions. Wait for each answer.
 2. **Always confirm before creating.** Show the full ticket and get explicit "yes".
-3. **Given/When/Then is required.** Restructure casual descriptions into the format.
+3. **Given/When/Then is required.** Write it under the `## Scenarios` heading in the format of `docs/skills/shared/scenarios.md`. Restructure casual descriptions into the format.
 4. **At least one repro step.** Don't create bugs without repro.
 5. **Labels auto-applied.** `bug` always, plus the severity label. Severity label scheme reads from `.claude/project-config.*.json` → `.ticket.label_priority_scheme` (default `P0,P1,P2,P3`).
 6. **Title prefix.** The accepted prefix list reads from `.claude/project-config.*.json` → `.ticket.prefix_whitelist`; `[Bug]` must be in that list. Some teams prefer `[Bug]` prefix with the severity as a label (the default); others embed severity in the title (`[P0]`, `[P1]`). Skill respects whichever is configured. See apexyard#109.
