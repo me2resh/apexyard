@@ -200,6 +200,20 @@ else
   bad "a supplied branch suggestion is kept" "rc=$rc out=$out marker=$(cat "$TREE/.git/apexyard-ticket" 2>&1)"
 fi
 
+# A project entry with ticket_prefix changes the ID prefix on this route too.
+OPS=$(make_sb prefix)
+TREE="$OPS/workspace/p1"
+printf 'projects:\n  - name: p1\n    repo: org/p1\n    ticket_prefix: ABC\n' > "$OPS/apexyard.projects.yaml"
+PENDING=$(pending_for "$OPS" prefix)
+printf 'repo=org/p1\nnumber=44\ntitle=[Bug] Fix the login redirect\nurl=https://example.test/44\n' > "$PENDING"
+out=$(cd "$OPS" && bash -c "$(step5_cmd "$OPS" "$TREE" "$PENDING")" 2>&1)
+rc=$?
+if [ "$rc" = 0 ] && grep -qx 'suggested_branch=fix/ABC-44-fix-the-login-redirect' "$TREE/.git/apexyard-ticket" 2>/dev/null; then
+  ok "the project ticket prefix reaches the branch suggestion"
+else
+  bad "the project ticket prefix reaches the branch suggestion" "rc=$rc out=$out marker=$(cat "$TREE/.git/apexyard-ticket" 2>&1)"
+fi
+
 # A symlinked fields file is refused, removed, and writes no marker.
 OPS=$(make_sb sym)
 TREE="$OPS/workspace/p1"
