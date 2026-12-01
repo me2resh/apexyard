@@ -370,6 +370,47 @@ expect_decision "S4h2 parallel build subagent (self) write_file to src/ gets ask
 run_wrapper "$C" PreToolUse "$(p_sub "$PARENT_ID" write_file "$(jq -cn --arg p "$C/src/main.ts" '{Path:$p,Content:"export const m = 1;"}')")"
 expect_decision "S4h3 parent (main) write_file to src/ gets ask while review is active" ask
 
+# S4j: nested spawns are denied for every child conversation, review-class or
+# not (#2168). A grandchild has no parent binding that the wrapper can check.
+# A child keeps send_message and manage_subagents Action list. The main
+# session keeps every subagent call.
+nested_self='{"TypeName":"self","Role":"Nested","Prompt":"Spawn","Workspace":"inherit"}'
+run_wrapper "$C" PreToolUse "$(p_sub "$CHILD_BUILD" invoke_subagent "$nested_self")"
+expect_decision "S4j1 bound non-review child invoke_subagent gets deny" deny "Nested spawns are denied for every child conversation"
+run_wrapper "$C" PreToolUse "$(p_sub "$CHILD_BUILD" define_subagent '{"Name":"helper","Description":"d","SystemPrompt":"s","EnableSubagentTools":false}')"
+expect_decision "S4j2 bound non-review child define_subagent gets deny" deny "Nested spawns are denied for every child conversation"
+run_wrapper "$C" PreToolUse "$(p_sub "$CHILD_BUILD" define_subagent '{"Name":"helper","Description":"d","SystemPrompt":"s","EnableSubagentTools":true}')"
+expect_decision "S4j3 bound non-review child define_subagent with EnableSubagentTools true gets deny" deny "Nested spawns are denied"
+run_wrapper "$C" PreToolUse "$(p_sub "$CHILD_BUILD" manage_subagents '{"Action":"kill_all"}')"
+expect_decision "S4j4 bound non-review child manage_subagents kill_all gets deny" deny "only with Action list"
+kill_peer=$(jq -cn --arg c "$CHILD_REX" '{Action:"kill", ConversationIds:[$c]}')
+run_wrapper "$C" PreToolUse "$(p_sub "$CHILD_BUILD" manage_subagents "$kill_peer")"
+expect_decision "S4j5 bound non-review child manage_subagents kill of a sibling gets deny" deny "only with Action list"
+run_wrapper "$C" PreToolUse "$(p_sub "$CHILD_BUILD" manage_subagents '{"Action":"list"}')"
+expect_decision "S4j6 bound non-review child manage_subagents list stays ask" ask
+msg_build=$(jq -cn --arg r "$PARENT_ID" '{Recipient:$r, Message:"done"}')
+run_wrapper "$C" PreToolUse "$(p_sub "$CHILD_BUILD" send_message "$msg_build")"
+expect_decision "S4j7 bound non-review child send_message to its parent stays ask" ask
+# The main session keeps its subagent calls. The same deny holds for a
+# non-review child that the messages fallback finds before PostToolUse ran.
+MAIN_NEST="13131313-1313-4313-8313-131313131313"
+CHILD_NEST="14141414-1414-4414-8414-141414141414"
+run_wrapper "$C" PreToolUse "$(p_sub "$MAIN_NEST" define_subagent '{"Name":"helper","Description":"d","SystemPrompt":"s","EnableWriteTools":true,"EnableMCPTools":false,"EnableSubagentTools":false}')"
+expect_decision "S4j8 main session define_subagent with EnableSubagentTools false stays ask" ask
+run_wrapper "$C" PreToolUse "$(p_sub "$MAIN_NEST" invoke_subagent '{"TypeName":"helper","Role":"Helper","Prompt":"Help","Workspace":"inherit"}' 401)"
+expect_decision "S4j9 main session invoke_subagent stays ask" ask
+make_child_parent_msg "$CHILD_NEST" "$MAIN_NEST"
+run_wrapper "$C" PreToolUse "$(p_sub "$CHILD_NEST" invoke_subagent "$nested_self")"
+expect_decision "S4j10 unbound non-review child found by the messages fallback invoke_subagent gets deny" deny "Nested spawns are denied for every child conversation"
+rm -f "$APEXYARD_OPS_PIN_DIR/agy-subagents/pending/${MAIN_NEST}__"*.json
+run_wrapper "$C" PreToolUse "$(p_sub "$MAIN_NEST" manage_subagents '{"Action":"kill_all"}')"
+expect_decision "S4j11 main session manage_subagents kill_all stays ask" ask
+kill_child=$(jq -cn --arg c "$CHILD_NEST" '{Action:"kill", ConversationIds:[$c]}')
+run_wrapper "$C" PreToolUse "$(p_sub "$MAIN_NEST" manage_subagents "$kill_child")"
+expect_decision "S4j12 main session manage_subagents kill stays ask" ask
+run_wrapper "$C" PreToolUse "$(p_sub "$MAIN_NEST" define_subagent '{"Name":"helper","Description":"d","SystemPrompt":"s","EnableSubagentTools":true}')"
+expect_decision "S4j13 main session define_subagent with EnableSubagentTools true gets deny" deny "EnableSubagentTools true is denied"
+
 # S4i: Child SessionStart must NOT delete the parent's active-reviewer marker.
 run_wrapper "$C" SessionStart "$(jq -cn --arg ws "$C" --arg id "$CHILD_REX" --arg ad "$SUB_TRANSCRIPT_DIR/$CHILD_REX" \
   '{conversationId:$id, workspacePaths:[$ws], cwd:$ws, artifactDirectoryPath:$ad, modelName:"test-model"}')"

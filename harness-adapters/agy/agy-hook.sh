@@ -562,7 +562,8 @@ run_sessionstart() {
 # tool to this wrapper with a catch-all matcher. The wrapper then sorts the
 # tool into one of these classes:
 #   - GATED_TOOLS run the settings.json gates (see build_pretooluse_payload).
-#   - SUBAGENT_TOOLS get argument checks and the reviewer-isolation rules
+#   - SUBAGENT_TOOLS get argument checks, the reviewer-isolation rules, and
+#     the nested-spawn deny for every child conversation,
 #     after the fork, session, and identity checks (see run_subagent_tool).
 #   - READ_ONLY_TOOLS get ask at once, before settings.json is read. Each
 #     one reads state or asks the user. None runs a command or writes a file.
@@ -1467,9 +1468,26 @@ record_pending_spawn() {
 }
 
 run_subagent_tool() { # <tool>
-  local tool="$1" err name recipient
+  local tool="$1" err name recipient action
   if [ "${CALLER_IS_REVIEWER:-0}" = 1 ] && [ "$tool" != "send_message" ]; then
     deny "ApexYard agy adapter: a review-class subagent cannot call $tool. Report findings to the parent with send_message."
+  fi
+  # Nested spawns (#2168). Any child conversation, review-class or not, gets
+  # deny on define_subagent and invoke_subagent, and on every manage_subagents
+  # Action except list. A grandchild has no parent binding that the wrapper
+  # can check, so the reviewer locks could not follow it. A child starts no
+  # children, so kill and kill_all have no target of its own.
+  if [ -n "${CALLER_AGENT_ID:-}" ]; then
+    case "$tool" in
+      define_subagent|invoke_subagent)
+        deny "ApexYard agy adapter: a subagent cannot call $tool. Nested spawns are denied for every child conversation, because the reviewer locks cannot follow a grandchild."
+        ;;
+      manage_subagents)
+        action=$(jq -r '(.toolCall.args // {}) | (if type == "string" then fromjson else . end) | .Action | if type == "string" then . else "" end' "$WORK/input" 2>/dev/null) || action=""
+        [ "$action" = "list" ] \
+          || deny "ApexYard agy adapter: a subagent can call manage_subagents only with Action list. Nested spawns are denied for every child conversation, so a child has no subagents to kill."
+        ;;
+    esac
   fi
   err=$(jq -r --arg tool "$tool" '
     def nonempty_str: type == "string" and length > 0;
@@ -1493,6 +1511,8 @@ run_subagent_tool() { # <tool>
         elif opt_bool($a; "EnableSubagentTools") != "" then opt_bool($a; "EnableSubagentTools")
         elif ($a | has("EnableMCPTools")) and $a.EnableMCPTools == true then
           "define_subagent with EnableMCPTools true is denied because MCP tools are not routed by ApexYard"
+        elif ($a | has("EnableSubagentTools")) and $a.EnableSubagentTools == true then
+          "define_subagent with EnableSubagentTools true is denied because nested spawns are denied for every child conversation"
         else "" end
       elif $tool == "invoke_subagent" then
         if ($a.TypeName | nonempty_str) | not or (($a.TypeName | test("\\A[A-Za-z0-9._:-]+\\z")) | not) then
@@ -1532,9 +1552,6 @@ run_subagent_tool() { # <tool>
   if [ "$tool" = "define_subagent" ]; then
     name=$(jq -r '(.toolCall.args // {}) | (if type == "string" then fromjson else . end) | .Name' "$WORK/input" 2>/dev/null) || name=""
     if is_review_agent_type "$name"; then
-      if jq -e '(.toolCall.args // {}) | (if type == "string" then fromjson else . end) | .EnableSubagentTools == true' "$WORK/input" >/dev/null 2>&1; then
-        deny "ApexYard agy adapter: define_subagent for review-class agent '$name' cannot set EnableSubagentTools true."
-      fi
       verify_reviewer_system_prompt "$name"
       record_reviewer_definition "$name"
     fi

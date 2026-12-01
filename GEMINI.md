@@ -40,7 +40,8 @@ Follow these steps for every review skill under `agy`:
 ## Subagent safety boundaries
 
 - Always pass `Workspace: "inherit"` on `invoke_subagent`. The adapter denies `branch` and `share` workspaces because they omit `.agents/hooks.json`.
-- Always pass `EnableMCPTools: false` on `define_subagent`.
+- Always pass `EnableMCPTools: false` and `EnableSubagentTools: false` on `define_subagent`.
+- Start subagents only from the main session. The adapter denies nested spawns: any subagent gets `deny` on `define_subagent`, `invoke_subagent`, and `manage_subagents` with an `Action` other than `list`.
 - Review-class subagents (`code-reviewer`, `security-reviewer`, `solution-architect`) are read-only in the repository.
   `limit-reviewer-writes.sh` restricts their file writes to `.claude/session/reviews/bodies/`.
   `block-reviewer-repo-mutation.sh` blocks mutating `git` commands.
