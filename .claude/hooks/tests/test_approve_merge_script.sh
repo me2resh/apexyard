@@ -102,6 +102,21 @@ expect_code 'behind PR requires refresh' 10
 grep -q 'behind its base' "$SB/err" && pass 'behind-base explanation' || fail 'behind-base explanation'
 TEST_REFRESH=skippable
 expect_code 'unrelated base changes skip refresh' 0
+# #2192: merge.dependents reaches merge_refresh_required as a sixth argument.
+cat > "$SB/.claude/hooks/_lib-merge-behind.sh" <<'LIB'
+is_pr_behind_base() { printf '%s\n' "$TEST_GRAPH"; }
+merge_refresh_required() { printf '%s' "${6:-}" > "$TEST_DEP_OUT"; printf '%s\n' "$TEST_REFRESH"; }
+rex_approval_carries_over() { printf '%s\n' "$TEST_CARRY"; }
+LIB
+export TEST_DEP_OUT="$SB/dep-arg"
+printf '%s\n' '{"merge":{"dependents":{"src/a.ts":["src/b.ts"]}}}' > "$SB/.claude/project-config.json"
+expect_code 'dependents map: skippable refresh' 0
+if jq -e '. == {"src/a.ts":["src/b.ts"]}' "$TEST_DEP_OUT" >/dev/null 2>&1; then
+  pass 'dependents map is passed to merge_refresh_required'
+else
+  fail "dependents map is passed to merge_refresh_required (got: $(cat "$TEST_DEP_OUT" 2>/dev/null))"
+fi
+rm -f "$SB/.claude/project-config.json"
 TEST_GRAPH=unknown
 expect_code 'unknown behind-base state' 11
 TEST_GRAPH=''

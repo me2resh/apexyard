@@ -306,6 +306,13 @@ SPINE
     printf '{"data":{"repository":{"ref":{"target":{"oid":"%s"}},"c0":%s}}}\n' "$base_tip" "$nested"
     exit 0
     ;;
+  *"/compare/"*)
+    # #2192 rebase proof: behind_by from the real history.
+    spec=$(printf '%s' "$args" | sed -E 's#.*compare/([^ ]+).*#\1#')
+    from="${spec%%...*}"; to="${spec#*...}"
+    GIT_DIR="$GD" GIT_WORK_TREE="$WT" git rev-list --count "${to}..${from}" 2>/dev/null || exit 1
+    exit 0
+    ;;
   *"/branches/"*)
     ref=$(printf '%s' "$args" | sed -E 's#.*branches/([^ ]+).*#\1#')
     ref=$(printf '%s' "$ref" | sed 's/%2[Ff]/\//g')

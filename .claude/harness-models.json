@@ -39,6 +39,7 @@
     "threat-model":         "review",
     "debug":                "build",
     "fan-out":              "build",
+    "harness-map":          "build",
     "journey":              "build",
     "onboard":              "build",
     "setup":                "build",

@@ -336,6 +336,15 @@ Run this check on every review, including re-reviews and reduced-scope reviews.
 7. If the PR links no issue, write "No linked issue" in the Acceptance Criteria section.
    If a linked issue has no acceptance criteria, write "No acceptance criteria in #N".
    § 6 still checks that the PR links its ticket.
+8. Read the `## Scenarios` section of each linked issue. The format is in `docs/skills/shared/scenarios.md`.
+   Give each scenario one status, Met, Not met, or Not verifiable, with the same evidence rules as step 4.
+   Report the scenarios in the Acceptance Criteria section, next to the criteria.
+   Use the PR body's Scenarios evidence as a starting point. Check that evidence before you mark a scenario Met.
+9. A **Not met** scenario is a failed acceptance criterion. Apply step 5: list it under Issues Found as `Important`.
+   The verdict is CHANGES REQUESTED. Do not write the approval marker.
+10. If a linked issue has no Scenarios section, write "No scenarios in #N". This does not block.
+    If the issue says `none (no behaviour change)`, write that line and the reason. This does not block.
+    A PR body without a Scenarios section is an advisory finding only. See AgDR-0327.
 
 ### 1. Architecture & Design
 
@@ -799,6 +808,14 @@ Important 0 | Nit 0 | Pre-existing 0
 
 [Or "No linked issue", or "No acceptance criteria in #N". See § "Acceptance Criteria".]
 
+**Scenarios**
+
+| Issue | Scenario | Status | Evidence |
+|-------|----------|--------|----------|
+| #N | [Scenario name as the issue states it] | [Met / Not met / Not verifiable] | [Test name, command output, or file and line. For Not verifiable, the check that could not run.] |
+
+[Or "No scenarios in #N", or "none (no behaviour change)" with the reason. A Not met scenario blocks. See § "Acceptance Criteria" steps 8 to 10.]
+
 ### Checklist Results
 - Architecture & Design: [Result — reason or evidence]
 - Code Quality: [Result — reason or evidence]
@@ -847,7 +864,7 @@ Keep Commit, Scope, the reviewer footer, and the exact reviewed SHA.
 This format changes presentation only. Perform every applicable check above.
 List each earlier finding as resolved, open, or untouched, with evidence.
 State new findings in full when a short body cannot preserve the evidence.
-Keep Acceptance Criteria as a short statement or table under Summary.
+Keep Acceptance Criteria and Scenarios as a short statement or table under Summary.
 Give a result and reason for each checklist item. Group only items with the same reason.
 Distinguish current validation from earlier results. Never claim an unperformed check passed.
 
@@ -859,7 +876,7 @@ Important 0 | Nit 0 | Pre-existing 0
 **Scope**: Delta re-review, `{priorSHA}..{headRefOid}`
 
 ### Summary
-[Delta and acceptance-criterion results. Prior posted review ID and range.]
+[Delta, acceptance-criterion, and scenario results. Prior posted review ID and range.]
 
 ### Checklist Results
 [Each applicable result and reason. Explain N/A and Unverified results.]
@@ -893,7 +910,7 @@ Not covered by the checks: [What CI and tests do not prove for this diff, includ
 9. **Handbooks layer on top of framework rules**: discover and apply handbooks from BOTH layers (§ 8). Advisory handbooks generate `Nit` or `Pre-existing` comments. A handbook with `ENFORCEMENT: blocking` at the top of the file gives a REQUEST CHANGES verdict in either layer.
 10. **Fallow is advisory and fail-soft**: on JS/TS diffs only (§ 9). Findings NEVER flip the verdict on their own. Never run `fallow fix --yes`.
 11. **Reduced-scope (Lean tier) changes DEPTH, never REQUIRED OUTPUTS or RAIL 1**: see § "Reduced-Scope Review — Lean-tier diffs". Only §§ 1–5 depth may be skipped, only when ALL FIVE eligibility conditions hold. `block-unreviewed-merge.sh` requires your marker regardless of scope.
-12. **Acceptance criteria are BLOCKING**: read every linked issue on every review. A Not met criterion means CHANGES REQUESTED and no approval marker. See § "Acceptance Criteria".
+12. **Acceptance criteria are BLOCKING**: read every linked issue on every review. A Not met criterion means CHANGES REQUESTED and no approval marker. A Not met scenario is a failed criterion and blocks the same way. See § "Acceptance Criteria".
 13. **A finding blocks only under the Blocking-Severity Bar**: see § "Blocking-Severity Bar". The Acceptance Criteria check, the AgDR check, and the mandatory Glossary (§ 6) each stay blocking under their own rule. A handbook marked `ENFORCEMENT: blocking` also stays blocking under its own rule.
 14. **A re-review is a delta re-review by default**: per § "Delta Re-Reviews". Read CI's own check-run result once, per § "CI Ownership of the Test Suite". The two-round cap stops a NEW round only for a non-blocking finding.
 15. **Every Important finding carries a Regression check field**: see § "Regression check per blocker". On re-review, confirm the test fails on the old commit and passes at head before closing the finding.

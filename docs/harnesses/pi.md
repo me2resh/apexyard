@@ -1,6 +1,6 @@
 # Harness support: pi (pi.dev)
 
-**Status:** ✅ **Live-proven (2026-07-09)**: the delegated bash gate blocked a real `pi -p -a` model turn. The unmodified hook refused a `git add`-class command (exit 2, nothing staged). Adapter shipped (`harness-adapters/pi/`, #815, [AgDR-0082](../agdr/AgDR-0082-pi-gate-dispatcher-adapter.md)); install shape hardened in #845.
+**Status:** ✅ tested in a real run (9 July 2026). In that run, the delegated bash gate blocked a real `pi -p -a` model turn. The unmodified hook refused a `git add`-class command (exit 2, nothing staged). Adapter shipped (`harness-adapters/pi/`, #815, [AgDR-0082](../agdr/AgDR-0082-pi-gate-dispatcher-adapter.md)). Install shape hardened in #845.
 
 ## Verification
 
@@ -60,7 +60,7 @@ The pi adapter has no fix planned in this page.
 
 ## The honest summary
 
-A pi user gets both halves of apexyard's governance: the **instructions** (via `AGENTS.md`/`SYSTEM.md`, unchanged since #805). As of #815, the user also gets the same **mechanical gates** Claude Code enforces. The real bash hook running underneath pi refuses an ungated action, rather than only discouraging it in prose. As of 2026-07-09 that enforcement is **live-proven**. The "does pi's live internal dispatch call the handler this way" step was this doc's one remaining uncertainty. That step now has observed evidence inside a credentialed `pi -p -a` session, beyond proof by construction. The only thing between an adopter and enforcement is the `-a` precondition above.
+A pi user gets both halves of apexyard's governance: the **instructions** (via `AGENTS.md`/`SYSTEM.md`, unchanged since #805). As of #815, the user also gets the same **mechanical gates** Claude Code enforces. The real bash hook running underneath pi refuses an ungated action, rather than only discouraging it in prose. A **real run** on 9 July 2026 tested that enforcement. The "does pi's live internal dispatch call the handler this way" step was this doc's one remaining uncertainty. That step now has observed evidence inside a credentialed `pi -p -a` session, beyond proof by construction. The only thing between an adopter and enforcement is the `-a` precondition above.
 
 ## How to install
 
