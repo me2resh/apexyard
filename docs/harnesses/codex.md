@@ -1,6 +1,6 @@
 # Harness support: Codex
 
-**Status:** ✅ **Live-proven (2026-07-09):** a real `codex exec --dangerously-bypass-hook-trust -m gpt-5.5` model turn's `git add -A` fired the delegated `block-git-add-all.sh` (hook logged, verbatim block message, clean exit 2, nothing staged). Equivalent to the opencode/pi delegated-execution proofs. Adapter merged (#730, [AgDR-0088](../agdr/AgDR-0088-codex-adapter-generation.md)).
+**Status:** ✅ tested in a real run (9 July 2026). In a real `codex exec --dangerously-bypass-hook-trust -m gpt-5.5` model turn, `git add -A` fired the delegated `block-git-add-all.sh`. The hook logged the call, printed its verbatim block message, and exited 2 cleanly. Git staged no files. This proof is equivalent to the opencode and pi delegated-execution proofs. Adapter merged (#730, [AgDR-0088](../agdr/AgDR-0088-codex-adapter-generation.md)).
 
 ApexYard **generates** Codex support from the canonical `.claude/` runtime rather than maintaining it by hand, so the two agent surfaces cannot drift by hand. This page is the short orientation. The full generate / drift-check / tracking-policy workflow lives in **[`docs/codex-adapter.md`](../codex-adapter.md)** (kept at its existing path: linked here, not duplicated or moved).
 
@@ -13,7 +13,7 @@ ApexYard **generates** Codex support from the canonical `.claude/` runtime rathe
 
 ## Enforcement vs advisory today
 
-**Delegated (blocking, live-proven with trust):** the generated `.codex/hooks.json` keeps the commands that exec the *unmodified* `.claude/hooks/*.sh`. A `PreToolUse` gate that exits `2` blocks the action under Codex the same way it does under Claude Code. The merge gate, red-CI block, ticket-first, secrets/leak-protection, and the review gates all run the same audited bash. The `git add -A` block above exercised this path live.
+**Delegated (blocking, tested in a real run with trust):** the generated `.codex/hooks.json` keeps the commands that exec the *unmodified* `.claude/hooks/*.sh`. A `PreToolUse` gate that exits `2` blocks the action under Codex the same way it does under Claude Code. The merge gate, red-CI block, ticket-first, secrets/leak-protection, and the review gates all run the same audited bash. The `git add -A` block above exercised this path live.
 
 **Advisory:** the generated skills/agents carry the same guidance content as Claude Code's. Claude-Code-specific advisory banners (role triggers, drift notices) are not part of Codex's documented hook shape.
 
@@ -33,7 +33,7 @@ It deliberately does **not** copy the hooks, rules, migrations, or registries in
 ```bash
 bin/sync-codex-adapter.sh            # generate the adapter
 bin/sync-codex-adapter.sh --check    # verify generated files still match .claude/ (non-zero on drift)
-bin/sync-codex-adapter.sh --clean    # remove generated .agents/ and .codex/ trees before regenerating
+bin/sync-codex-adapter.sh --clean    # remove generated .agents/skills/ and .codex/ trees before regenerating
 bin/sync-codex-adapter.sh --reconcile-installed # refresh (writes) only when ApexYard's Codex adapter is installed
 bin/sync-codex-adapter.sh --check-installed     # read-only staleness check; never writes
 ```
@@ -54,7 +54,7 @@ Tracking policy, gitignore guidance, and CI `--check` enforcement: [`docs/codex-
 
 ## Gaps + tracking
 
-No enforcement gap remains. With hook-trust granted the delegated gate fires cleanly during a real `codex exec` turn. Codex is now one of the three live-proven adapters that cleared the [rebrand trigger](README.md#rebrand-trigger) bar. The residual ergonomics item is making the trust step frictionless. For example, an install path that seeds user-level `~/.codex/hooks.json` so adopters do not need the `--dangerously-bypass-hook-trust` flag per run. Tracked in #840.
+No enforcement gap remains. With hook-trust granted the delegated gate fires cleanly during a real `codex exec` turn. Codex is now one of the three adapters that passed a real-run test and cleared the [rebrand trigger](README.md#rebrand-trigger) bar. The residual ergonomics item is making the trust step frictionless. For example, an install path that seeds user-level `~/.codex/hooks.json` so adopters do not need the `--dangerously-bypass-hook-trust` flag per run. Tracked in #840.
 
 ## Related AgDRs
 
