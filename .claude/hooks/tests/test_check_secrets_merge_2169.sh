@@ -466,6 +466,26 @@ expect_line "C5 diff.noprefix=true keeps the reported location" 'b/conf:1: hardc
 config_commit "$tmp/c6" diff.mnemonicPrefix true
 expect "C6 diff.mnemonicPrefix=true blocks the secret" 2 "$tmp/c6"
 expect_line "C6 diff.mnemonicPrefix=true keeps the reported location" 'conf:1: hardcoded-secret-assignment'
+# C7: diff.suppressBlankEmpty=true with diff.interHunkContext>=1 merges nearby
+# hunks and prints a blank context row as an empty line. Without
+# --inter-hunk-context=0, the parent diff counts one line too low and drops a
+# secret typed during the merge.
+new_repo "$tmp/c7"
+printf 'one\n\nthree\n' > "$tmp/c7/conf"
+git -C "$tmp/c7" add conf
+git -C "$tmp/c7" commit -q -m "add conf"
+git -C "$tmp/c7" update-ref refs/remotes/origin/main main
+git -C "$tmp/c7" checkout -q feature
+printf 'feature work\n' > "$tmp/c7/feature.txt"
+git -C "$tmp/c7" add feature.txt
+git -C "$tmp/c7" commit -q -m "feature work"
+git -C "$tmp/c7" merge -q --no-ff --no-commit main >/dev/null 2>&1
+{ printf 'one-edited\n\n'; line interhunk-value-x; } > "$tmp/c7/conf"
+git -C "$tmp/c7" add conf
+git -C "$tmp/c7" config diff.suppressBlankEmpty true
+git -C "$tmp/c7" config diff.interHunkContext 1
+expect "C7 diff.suppressBlankEmpty and diff.interHunkContext do not hide a secret typed during a merge" 2 "$tmp/c7"
+expect_line "C7 diff.suppressBlankEmpty and diff.interHunkContext keep the reported location" 'conf:3: hardcoded-secret-assignment'
 
 echo
 echo "check-secrets merge (#2169): $pass passed, $fail failed"
