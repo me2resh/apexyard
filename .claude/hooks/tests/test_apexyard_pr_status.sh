@@ -249,6 +249,22 @@ check "3: rex is carried over" test "$(detail_of "$J" rex)" = "carried over thro
 check "3: ceo is satisfied and carried over" test "$(status_of "$J" ceo) $(detail_of "$J" ceo)" = "satisfied carried over through verified base merges"
 check "3: review gate passes" test "$(status_of "$J" "review gate")" = satisfied
 
+echo "== 3b. QA PASS at the approved head carries over (#2192)"
+qa_at() {
+  jq -n --arg h "$1" '[{id:2,user:{login:"qa"},author_association:"MEMBER",
+    body:("## Pre-merge QA (Salim)\n<!-- apexyard-pre-merge-qa: sha=" + $h + " status=PASS -->")}]' > "$D/comments.json"
+}
+qa_at "$F1"
+J=$(run_cli "$OPS" --json)
+check "3b: QA PASS at the approved head is satisfied at the merged head" test "$(status_of "$J" "pre-merge QA")" = satisfied
+check "3b: QA detail names the carry-over" starts_with "$(detail_of "$J" "pre-merge QA")" "PASS stamped at ${F1:0:12} carries over to the head"
+# Same stamp, but the head is a new commit: no carry-over.
+base_data "$F2"; approve_at "$F1"; qa_at "$F1"
+jq -n --argjson c "$(commit_node "$F2" "$F1")" --arg b "$B1" '{data:{repository:{ref:{target:{oid:$b}},c0:$c}}}' > "$D/chain.json"
+echo '{"behind_by":0}' > "$D/compare.json"
+J=$(run_cli "$OPS" --json)
+check "3b: QA PASS at the approved head is stale after a new commit" test "$(status_of "$J" "pre-merge QA")" = stale
+
 echo "== 4. formal changes requested outlives local approval"
 base_data "$F1"; approve_at "$F1"
 jq -n --arg h "$F1" '[{id:3,user:{login:"sec-bot"},state:"CHANGES_REQUESTED",commit_id:$h,submitted_at:"2026-11-09T00:00:00Z"},

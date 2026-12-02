@@ -186,9 +186,9 @@ For a complete PASS, include this line in the posted body. Replace the SHA place
 <!-- apexyard-pre-merge-qa: sha=<full-commit-sha> status=PASS -->
 ```
 
-Reuse a complete pre-merge QA PASS only when its stamped SHA matches the merged PR's final head SHA.
+Reuse a complete pre-merge QA PASS only when its stamped SHA matches the merged PR's final head SHA, or carries over to it.
 This is the PR head commit when it merged (the MR head SHA on GitLab).
-A PASS stamped with an earlier head does not count.
+A PASS stamped with an earlier head counts only when `rex_approval_carries_over` returns `true` from that head to the final head (AgDR-0330).
 Accept reports only from the repository owner, a member or a collaborator, or the account that posted the Rex review.
 On GitHub, verify `author_association` of `OWNER`, `MEMBER` or `COLLABORATOR`, or the Rex account match.
 Otherwise, run post-merge QA as usual.

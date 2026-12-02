@@ -105,6 +105,10 @@
       ".githooks/*",
       ".github/workflows/*"
     ],
+    "_comment_dependents": "me2resh/apexyard#2192, optional. Maps a path glob to an array of globs that depend on it, e.g. {\"src/a.ts\": [\"src/b.ts\"]}. merge_refresh_required (_lib-merge-behind.sh) requires the refresh when the base branch touched a path on one side of a pair and the PR touches a path on the other side. Either direction counts. Same glob syntax as shared_file_patterns. Empty: the rule uses the PR's files and the shared patterns only. A value that is not an object of string arrays requires the refresh. Put comments outside this object.",
+    "dependents": {},
+    "_comment_rebase_carry_over": "me2resh/apexyard#2192, AgDR-0330. Default true. The merge gate carries the Rex and human approval markers over a clean rebase: the new head must descend from the base tip, and its tree must equal an isolated `git merge-tree --write-tree` of the approved head and that tip. A conflict, a tree mismatch or a changed change fingerprint gives no carry-over. Set to false to accept only the base-merge carry-over, as before #2192. The human approval stays mandatory.",
+    "rebase_carry_over": true,
     "_comment_approval_quiz": "me2resh/apexyard#1997, opt-in. When true, /approve-merge asks three questions about the change (AskUserQuestion) before it writes the CEO marker. Pass --quiz on one run to turn the check on without changing config. Default false: the quiz does not run. The marker format, the approval record and the merge-gate hooks do not change.",
     "approval_quiz": false
   },
