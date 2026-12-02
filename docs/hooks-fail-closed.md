@@ -82,7 +82,7 @@ The route column shows which Bash commands run the hook.
 | `git push` | `block-main-push.sh`, `validate-branch-name.sh`, `pre-push-gate.sh`, `block-agent-routing-drift.sh` |
 | `git commit` | `check-secrets.sh`, `block-onboarding-in-git.sh`, `verify-commit-refs.sh`, `validate-commit-format.sh`, `require-agdr-for-arch-changes.sh`, `block-agent-routing-drift.sh`, `warn-bootstrap-scope.sh` |
 | `gh issue create` | `suggest-ticket-template.sh`, `validate-issue-structure.sh`, `block-private-refs-in-public-repos.sh` |
-| `gh pr create` | `validate-pr-create.sh`, `block-private-refs-in-public-repos.sh`, `require-agdr-for-arch-pr.sh`, `nudge-control-adversarial-test.sh` |
+| `gh pr create` | `validate-pr-create.sh`, `block-private-refs-in-public-repos.sh`, `require-agdr-for-arch-pr.sh`, `nudge-control-adversarial-test.sh`, `warn-stale-harness-map.sh` |
 | `gh issue comment`, `gh pr comment`, `gh pr review`, `gh api`, `gh pr merge` | `block-private-refs-in-public-repos.sh` |
 | `gh issue edit` | `detect-role-trigger.sh` |
 

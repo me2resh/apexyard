@@ -158,7 +158,8 @@ the Rex marker. `<new-head-sha>` is the PR head after the refresh.
 - `false` or `unknown`: ask for a short Rex delta re-review of the new merge
   commit. The gate refuses the existing marker in both cases.
 
-The check returns `true` only when all of these conditions are true:
+For a merge update, the check returns `true` only when all of these
+conditions are true. A rebase update uses the rebase proof below.
 
 - The first-parent chain reaches the marker SHA within 10 merge steps.
 - The forge reports exactly two parents for each step.
@@ -184,9 +185,50 @@ Two existing tests prove the refusal:
 - `test_block_unreviewed_merge.sh` CO4: the merge gate still blocks that
   merge.
 
-A rebase or a force-push does not qualify. Ask for a Rex delta re-review.
+##### Rebase updates and the change fingerprint (me2resh/apexyard#2192)
+
+A rebase leaves no merge commit. When the new head has one parent, the check
+uses the rebase proof (AgDR-0330). The rebase proof returns `true` only when
+all of these conditions are true:
+
+- The forge compare API reports that the new head is not behind the current
+  base tip.
+- An isolated `git merge-tree --write-tree` of the marker SHA and the base
+  tip gives no conflict.
+- That merge-tree result equals the tree that the forge reports for the new
+  head.
+
+Each `true` result, from a merge chain or a rebase, also compares two change
+fingerprints. A change fingerprint is the stable patch id of a head's own diff
+against its merge base with the base tip. A mismatch gives `false`. A match
+alone never gives `true`. The merge gate prints an `EVIDENCE:` line with both
+fingerprints when a marker carries over.
+
+A forge timeout gives `timeout`, and the gate exits 2. A forge or git error
+gives `unknown`. Set `merge.rebase_carry_over: false` in
+`.claude/project-config.json` to turn the rebase proof off. The merge-chain
+rule stays on. The human approval stays mandatory. A carried-over approval is
+the same approval at a verified new head.
+
+A complete pre-merge QA PASS at an earlier head counts at the new head under
+the same rule. `test_rebase_carry_over.sh` covers each case.
+
+A rebase qualifies only through the rebase proof above. A force-push that
+changes the PR's own diff, or that fails either proof, does not qualify. Ask
+for a Rex delta re-review.
 Repeated clean base merges qualify only when every step passes the checks above.
 A chain longer than 10 steps requires new Rex and CEO approvals.
+
+##### Private managed repositories (me2resh/apexyard#2195)
+
+The merge gate and `/approve-merge` run the check from the ops fork.
+For a registered project with a workspace clone, the check reads objects from that clone (AgDR-0331).
+A missing object comes from the clone's own `origin` with your normal credentials.
+That fetch runs with no prompt, no system config, no hooks and no automatic maintenance.
+Thus a private repository in split-portfolio mode gives the same result as a check in its clone.
+Without a valid clone, the check runs from the current directory, as before #2195.
+A valid clone is its own work tree, and its `origin` is the PR repository on github.com.
+The isolated computation and the forge data do not change.
 
 This check adds no new blocking condition to `block-unreviewed-merge.sh`. The
 gate's marker and SHA checks stay unchanged. The stop happens inside

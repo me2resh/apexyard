@@ -63,6 +63,15 @@ Rule: .claude/rules/writing-standard.md. Use the controlled technical writing pr
 - [ ] [Criterion 2]
 - [ ] [Criterion 3]
 
+**Scenarios** (at least one for each criterion, format in `docs/skills/shared/scenarios.md`):
+
+```gherkin
+Scenario: [Scenario for criterion 1]
+  Given [starting state]
+  When [action]
+  Then [expected result]
+```
+
 ---
 
 ### US-2: [Title]
@@ -73,6 +82,15 @@ Rule: .claude/rules/writing-standard.md. Use the controlled technical writing pr
 
 - [ ] [Criterion 1]
 - [ ] [Criterion 2]
+
+**Scenarios** (at least one for each criterion, format in `docs/skills/shared/scenarios.md`):
+
+```gherkin
+Scenario: [Scenario for criterion 1]
+  Given [starting state]
+  When [action]
+  Then [expected result]
+```
 
 ---
 
