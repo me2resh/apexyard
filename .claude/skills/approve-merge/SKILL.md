@@ -298,5 +298,6 @@ Otherwise, merge immediately after writing the marker.
 - The marker is gitignored session state.
 - A retry replaces the marker with the current head and timestamp.
 - New commits invalidate approval unless the gate verifies Rex carry-over (#1437, #1456). Never rewrite a Rex marker.
+- Rebase carry-over, `merge.dependents`: AgDR-0330.
 - Legacy bare-SHA markers are rejected. Run this skill again to write version 2.
 - Invoke this skill on human approval. Do not poll for approval.
