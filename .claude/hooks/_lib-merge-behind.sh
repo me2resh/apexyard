@@ -310,19 +310,74 @@ _rex_carry_local_git() {
 # _rex_carry_fetch_commit <sha> — best-effort fetch of one commit object.
 # Needs _rex_carry_owner/_rex_carry_name. Current directory: anonymous HTTPS
 # fetch with system and global config ignored, as before. Workspace clone:
-# fetch through the clone's own validated origin with the operator's normal
-# credentials, so a private repository works. Both forms use
-# GIT_NO_REPLACE_OBJECTS=1 and no prompt. A fetch only adds objects. It
+# fetch through the clone's own validated origin with the operator's global
+# config, so the credential helper works for a private repository. The
+# workspace fetch ignores the system config and runs no auto-maintenance and
+# no hooks. It never prompts: GIT_TERMINAL_PROMPT=0, and SSH runs with
+# BatchMode=yes unless GIT_SSH_COMMAND or core.sshCommand is already set.
+# Both forms use GIT_NO_REPLACE_OBJECTS=1. A fetch only adds objects. It
 # decides nothing: the verdict comes from the forge data and the isolated
 # computation.
 _rex_carry_fetch_commit() {
   local sha="$1"
   if [ -n "${_REX_CARRY_DIR:-}" ]; then
-    GIT_NO_REPLACE_OBJECTS=1 GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never \
-      _rex_carry_local_git fetch -q --no-tags --no-recurse-submodules origin "$sha" >/dev/null 2>&1
+    if [ -z "${GIT_SSH_COMMAND:-}" ] \
+       && [ -z "$(_rex_carry_local_git config --get core.sshCommand 2>/dev/null)" ]; then
+      GIT_SSH_COMMAND="ssh -o BatchMode=yes" \
+      GIT_NO_REPLACE_OBJECTS=1 GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never \
+        _rex_carry_local_git -c maintenance.auto=false -c gc.auto=0 -c core.hooksPath=/dev/null \
+        fetch -q --no-tags --no-recurse-submodules origin "$sha" >/dev/null 2>&1
+    else
+      GIT_NO_REPLACE_OBJECTS=1 GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never \
+        _rex_carry_local_git -c maintenance.auto=false -c gc.auto=0 -c core.hooksPath=/dev/null \
+        fetch -q --no-tags --no-recurse-submodules origin "$sha" >/dev/null 2>&1
+    fi
   else
     _rex_carry_git fetch -q "https://github.com/${_rex_carry_owner}/${_rex_carry_name}.git" "$sha" >/dev/null 2>&1
   fi
+}
+
+# _rex_carry_remote_slug <url> — strict form for a remote URL. Echoes the
+# lowercase OWNER/REPO only for https://github.com/OWNER/REPO,
+# ssh://git@github.com/OWNER/REPO or git@github.com:OWNER/REPO (each with an
+# optional .git). A bare OWNER/REPO or github.com/OWNER/REPO is a local path
+# to git, so it returns 1.
+_rex_carry_remote_slug() {
+  local u path
+  u=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')
+  u="${u%/}"
+  u="${u%.git}"
+  case "$u" in
+    https://github.com/*) path="${u#https://github.com/}" ;;
+    ssh://git@github.com/*) path="${u#ssh://git@github.com/}" ;;
+    git@github.com:*) path="${u#git@github.com:}" ;;
+    *) return 1 ;;
+  esac
+  case "$path" in
+    */*/*|/*|*/|*:*) return 1 ;;
+    ?*/?*) printf '%s\n' "$path" ;;
+    *) return 1 ;;
+  esac
+}
+
+# _rex_carry_origin_slug <dir> — the strict slug of <dir>'s origin, after
+# url.insteadOf rewrites (git ls-remote --get-url). Empty <dir>: the current
+# directory.
+_rex_carry_origin_slug() {
+  _rex_carry_remote_slug "$(_REX_CARRY_DIR="${1:-}" _rex_carry_local_git ls-remote --get-url origin 2>/dev/null)"
+}
+
+# _rex_carry_valid_clone <dir> <owner/repo> — echoes the real path of <dir>
+# when it is the top level of a git work tree whose origin is <owner/repo>.
+# Returns 1 otherwise.
+_rex_carry_valid_clone() {
+  local dir="$1" want="$2" real top
+  [ -d "$dir" ] || return 1
+  real=$(cd "$dir" 2>/dev/null && pwd -P) || return 1
+  top=$(_REX_CARRY_DIR="$real" _rex_carry_local_git rev-parse --show-toplevel 2>/dev/null) || return 1
+  [ "$top" = "$real" ] || return 1
+  [ "$(_rex_carry_origin_slug "$real")" = "$want" ] || return 1
+  printf '%s\n' "$real"
 }
 
 # _rex_carry_url_slug <url-or-slug> — echoes the lowercase OWNER/REPO of a
@@ -436,26 +491,34 @@ ENTRIES
 # Echoes the absolute path of the checkout the carry-over check must read
 # objects from, or nothing for the current directory.
 #   - The current checkout's origin is <owner/repo>: nothing (as before).
-#   - A registered project declares <owner/repo> and its workspace clone
-#     exists: the clone's top-level path, after validation. The clone must be
-#     a git work tree whose top level is that directory and whose origin URL
-#     is <owner/repo> on github.com. Failed validation returns 1 (fail
-#     closed: the caller gives "unknown").
-#   - Anything else: nothing (as before).
+#   - A registered project declares <owner/repo> and a valid clone exists:
+#     the clone's top-level path. The clone is the project's workspace folder,
+#     or <folder>/<repo name> for a multi-repo project. It must be the top
+#     level of a git work tree whose origin (after url.insteadOf rewrites)
+#     is https://github.com/, ssh://git@github.com/ or git@github.com: plus
+#     <owner/repo>.
+#   - Anything else, including a clone that fails validation: nothing (as
+#     before #2195).
 rex_carry_repo_dir() {
-  local repo="$1" want ws top real
+  local repo="$1" want ws real name
   _rex_carry_parse_owner_name "$repo" || return 0
   want=$(printf '%s/%s' "$_rex_carry_owner" "$_rex_carry_name" | tr '[:upper:]' '[:lower:]')
-  if [ "$(_rex_carry_url_slug "$(git config --get remote.origin.url 2>/dev/null)" 2>/dev/null)" = "$want" ]; then
+  name="$_rex_carry_name"
+  if [ "$(_rex_carry_origin_slug "")" = "$want" ]; then
     return 0
   fi
   ws=$(_rex_carry_registered_workspace "$want") || return 0
   [ -n "$ws" ] || return 0
-  real=$(cd "$ws" 2>/dev/null && pwd -P) || return 1
-  top=$(_REX_CARRY_DIR="$real" _rex_carry_local_git rev-parse --show-toplevel 2>/dev/null) || return 1
-  [ "$top" = "$real" ] || return 1
-  [ "$(_rex_carry_url_slug "$(_REX_CARRY_DIR="$real" _rex_carry_local_git config --get remote.origin.url 2>/dev/null)" 2>/dev/null)" = "$want" ] || return 1
-  printf '%s\n' "$real"
+  # The project folder itself, then <folder>/<repo name> for a multi-repo
+  # project whose folder holds one clone for each repository.
+  if real=$(_rex_carry_valid_clone "$ws" "$want") \
+     || real=$(_rex_carry_valid_clone "$ws/$name" "$want"); then
+    printf '%s\n' "$real"
+  fi
+  # No valid clone: keep the current directory, as before #2195. That path
+  # reads only content-addressed objects and forge data, so it cannot give
+  # a false "true".
+  return 0
 }
 
 # _rex_carry_fetch_chain <repo> <new_sha> <base_branch>
@@ -593,8 +656,8 @@ rex_approval_carries_over() {
     return 0
   fi
 
-  # Pick the checkout that holds this repository's objects (#2195). A
-  # registered workspace clone that fails validation gives "unknown".
+  # Pick the checkout that holds this repository's objects (#2195). Without a
+  # valid registered clone, the check runs in the current directory.
   _REX_CARRY_DIR=
   if ! _REX_CARRY_DIR=$(rex_carry_repo_dir "$repo"); then
     _REX_CARRY_DIR=

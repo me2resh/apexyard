@@ -11,16 +11,17 @@
 #                       clone of forge/ whose origin is acme-org/example.
 #
 # "Private": GIT_CONFIG_COUNT rewrites https://github.com/ to a missing
-# folder, so every anonymous fetch fails. The test global config (only read
-# by a fetch that keeps the operator's config) maps
-# https://github.com/acme-org/ to forge/. That stands in for the operator's
-# credential helper.
+# folder, so every anonymous fetch fails. Workspace clones use the SSH form
+# git@github.com:acme-org/<repo>.git, which that rewrite does not touch. A
+# fake GIT_SSH_COMMAND that serves forge/ stands in for the operator's
+# credentials.
 #
 # Fail-before: on 053e2842 the check runs in ops/, finds no objects, and the
 # anonymous fetch fails, so every "true" case below gives "unknown" (exit 12
 # at approve-merge.sh, exit 2 at the merge gate). Each negative case is
 # paired with its positive control, so it fails on 053e2842 too. The
-# single-repo cases pass on both commits: they prove no change.
+# single-repo cases pass on both commits: they prove no change. The
+# multi-repo and bare-slug cases (round 2) also fail on 63499956.
 
 set -u
 
@@ -53,10 +54,17 @@ export GIT_CONFIG_GLOBAL="$T/gitconfig-base"
 export GIT_CONFIG_COUNT=1
 export GIT_CONFIG_KEY_0="url.$T/no-such-forge/.insteadOf"
 export GIT_CONFIG_VALUE_0="https://github.com/"
-# The operator's credentials: only a fetch that reads the global config
-# reaches the forge.
-cp "$T/gitconfig-base" "$T/gitconfig-creds"
-printf '[url "%s/forge-repo-root/"]\n\tinsteadOf = https://github.com/acme-org/\n' "$T" >> "$T/gitconfig-creds"
+unset GIT_SSH_COMMAND GIT_SSH
+WS_URL="git@github.com:acme-org/example.git"
+# The operator's SSH access: serve forge/ for any upload-pack request.
+mkdir -p "$T/ssh"
+cat > "$T/ssh/ok" <<'EOF'
+#!/bin/bash
+exec git upload-pack "$MOCK_FORGE"
+EOF
+# No access: the SSH login fails.
+printf '#!/bin/bash\necho "Permission denied (publickey)." >&2\nexit 255\n' > "$T/ssh/denied"
+chmod +x "$T/ssh/ok" "$T/ssh/denied"
 
 # --- Stub forge ------------------------------------------------------------
 mkdir -p "$T/bin"
@@ -161,7 +169,7 @@ PF="$T/pf"
 WS="$PF/workspace/example"
 mkdir -p "$PF/workspace"
 git clone -q "$FORGE" "$WS"
-git -C "$WS" remote set-url origin https://github.com/acme-org/example.git
+git -C "$WS" remote set-url origin "$WS_URL"
 # Every branch the forge has, so the clone holds every object.
 git -C "$WS" fetch -q "$FORGE" '+refs/heads/*:refs/remotes/origin/*'
 cat > "$PF/apexyard.projects.yaml" <<'EOF'
@@ -270,33 +278,88 @@ else
   fail "merge gate conflict" "rex exit $rc ($blocked), ceo exit $rc_ceo ($ceo_blocked), control $ctl"
 fi
 
-echo "== Workspace clone fails validation"
+echo "== Workspace clone fails validation: fall back to the current directory"
+# The ops fork has no objects and the repo is private, so the fallback gives
+# "unknown". It is the pre-#2195 path, so it can never give a false "true".
 git -C "$WS" remote set-url origin https://github.com/someone-else/example.git
 got=$(carry_in "$OPS" "$A" "$M")
-git -C "$WS" remote set-url origin https://github.com/acme-org/example.git
+git -C "$WS" remote set-url origin "$WS_URL"
 ctl=$(carry_in "$OPS" "$A" "$M")
-[ "$got" = unknown ] && [ "$ctl" = true ] && pass "clone origin is another repo -> unknown (control -> true)" \
+[ "$got" = unknown ] && [ "$ctl" = true ] && pass "clone origin is another repo -> fallback, unknown (control -> true)" \
                                           || fail "origin mismatch" "got '$got', control '$ctl'"
 mv "$WS/.git" "$WS/.git-away"
 got=$(carry_in "$OPS" "$A" "$M")
 mv "$WS/.git-away" "$WS/.git"
-[ "$got" = unknown ] && [ "$ctl" = true ] && pass "clone folder is not its own git work tree -> unknown (control -> true)" \
+[ "$got" = unknown ] && [ "$ctl" = true ] && pass "clone folder is not its own git work tree -> fallback, unknown (control -> true)" \
                      || fail "not a work tree" "got '$got'"
+# A bare slug is a local path to git, not a github.com remote.
+for bad in acme-org/example github.com/acme-org/example; do
+  git -C "$WS" remote set-url origin "$bad"
+  got=$(carry_in "$OPS" "$A" "$M")
+  git -C "$WS" remote set-url origin "$WS_URL"
+  [ "$got" = unknown ] && [ "$ctl" = true ] && pass "clone origin '$bad' is not a github.com URL -> fallback, unknown (control -> true)" \
+                       || fail "bare slug origin $bad" "got '$got'"
+done
+# The check reads origin after url.insteadOf rewrites.
+git -C "$WS" config "url.$T/elsewhere/.insteadOf" "git@github.com:acme-org/"
+got=$(carry_in "$OPS" "$A" "$M")
+git -C "$WS" config --unset "url.$T/elsewhere/.insteadOf"
+[ "$got" = unknown ] && [ "$ctl" = true ] && pass "origin rewritten to another place -> fallback, unknown (control -> true)" \
+                     || fail "insteadOf origin" "got '$got'"
 
-echo "== Missing object: fetch through the clone's origin with the operator's config"
+echo "== Missing object: fetch through the clone's origin with the operator's access"
 git clone -q --no-local --single-branch --branch pr "$FORGE" "$T/partial"
-git -C "$T/partial" remote set-url origin https://github.com/acme-org/example.git
+git -C "$T/partial" remote set-url origin "$WS_URL"
 rm -rf "$WS"; mv "$T/partial" "$WS"
 if git -C "$WS" cat-file -e "${M}^{commit}" 2>/dev/null; then
   fail "partial clone setup" "the clone already holds M"
 fi
-got=$(carry_in "$OPS" "$A" "$M")
-got_creds=$(GIT_CONFIG_GLOBAL="$T/gitconfig-creds" carry_in "$OPS" "$A" "$M")
+got=$(GIT_SSH_COMMAND="$T/ssh/denied" carry_in "$OPS" "$A" "$M")
+got_creds=$(GIT_SSH_COMMAND="$T/ssh/ok" carry_in "$OPS" "$A" "$M")
 if [ "$got" = unknown ] && [ "$got_creds" = true ]; then
-  pass "no credentials -> unknown; operator credentials -> fetched, true"
+  pass "no access -> unknown; operator access -> fetched, true"
 else
-  fail "fetch through origin" "no creds '$got', creds '$got_creds'"
+  fail "fetch through origin" "no access '$got', access '$got_creds'"
 fi
+# With no GIT_SSH_COMMAND or core.sshCommand, ssh runs in batch mode, so it
+# cannot wait for a passphrase or a host-key answer.
+git clone -q --no-local --single-branch --branch pr "$FORGE" "$T/partial2"
+git -C "$T/partial2" remote set-url origin "$WS_URL"
+rm -rf "$WS"; mv "$T/partial2" "$WS"
+mkdir -p "$T/sshbin"
+printf '#!/bin/bash\nprintf "%%s\\n" "$*" >> "%s/ssh-args"\nexec git upload-pack "$MOCK_FORGE"\n' "$T" > "$T/sshbin/ssh"
+chmod +x "$T/sshbin/ssh"
+got=$(PATH="$T/sshbin:$PATH" carry_in "$OPS" "$A" "$M")
+if [ "$got" = true ] && grep -q 'BatchMode=yes' "$T/ssh-args" 2>/dev/null; then
+  pass "default ssh runs with BatchMode=yes"
+else
+  fail "ssh batch mode" "got '$got', ssh args '$(cat "$T/ssh-args" 2>/dev/null)'"
+fi
+
+echo "== Registered multi-repo project (repos:)"
+cat > "$PF/apexyard.projects.yaml" <<'EOF'
+projects:
+  - name: multi
+    repos:
+      - acme-org/other
+      - acme-org/example
+EOF
+MULTI="$PF/workspace/multi"
+# (a) Public repo. The project folder is the clone of the other repo.
+git clone -q "$FORGE" "$MULTI"
+git -C "$MULTI" remote set-url origin git@github.com:acme-org/other.git
+got=$(GIT_CONFIG_KEY_0="url.$T/forge-repo-root/.insteadOf" GIT_CONFIG_VALUE_0="https://github.com/acme-org/" \
+  carry_in "$OPS" "$A" "$M")
+[ "$got" = true ] && pass "public repo, project folder is another repo's clone -> fallback, anonymous fetch, true" \
+                  || fail "multi-repo public fallback" "got '$got'"
+# (b) Private repo. The project folder holds one clone for each repo.
+rm -rf "$MULTI"; mkdir -p "$MULTI"
+git clone -q "$FORGE" "$MULTI/example"
+git -C "$MULTI/example" fetch -q "$FORGE" '+refs/heads/*:refs/remotes/origin/*'
+git -C "$MULTI/example" remote set-url origin "$WS_URL"
+got=$(carry_in "$OPS" "$A" "$M")
+[ "$got" = true ] && pass "private repo, container folder with <folder>/example -> true" \
+                  || fail "multi-repo container" "got '$got'"
 
 echo "== Scenario: single-repo mode (no change)"
 SINGLE="$T/single"

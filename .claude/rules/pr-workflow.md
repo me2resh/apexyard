@@ -224,8 +224,10 @@ A chain longer than 10 steps requires new Rex and CEO approvals.
 The merge gate and `/approve-merge` run the check from the ops fork.
 For a registered project with a workspace clone, the check reads objects from that clone (AgDR-0331).
 A missing object comes from the clone's own `origin` with your normal credentials.
+That fetch runs with no prompt, no system config, no hooks and no automatic maintenance.
 Thus a private repository in split-portfolio mode gives the same result as a check in its clone.
-A clone that is not its own work tree, or whose `origin` is a different repository, gives `unknown`.
+Without a valid clone, the check runs from the current directory, as before #2195.
+A valid clone is its own work tree, and its `origin` is the PR repository on github.com.
 The isolated computation and the forge data do not change.
 
 This check adds no new blocking condition to `block-unreviewed-merge.sh`. The

@@ -55,20 +55,33 @@ The new resolver `rex_carry_repo_dir <owner/repo>` in `_lib-merge-behind.sh` pic
 The resolver uses these rules, in this order:
 
 1. When the current checkout's `origin` is `<owner/repo>`, it keeps the current directory. This is the single-repo case. Behaviour does not change.
-2. When a registered project declares `<owner/repo>` (in `repo:` or `repos:`), and its workspace clone exists, it uses that clone. It finds the clone with `mrt_workspace_for`, then the `workspace:` value relative to the registry folder, then `<workspace_dir>/<name>`.
+2. When a registered project declares `<owner/repo>` (in `repo:` or `repos:`), it looks for a valid clone. It finds the project folder with `mrt_workspace_for`, then the `workspace:` value relative to the registry folder, then `<workspace_dir>/<name>`. It tries that folder, then `<folder>/<repo name>` for a multi-repo project with one clone for each repository.
 3. In all other cases it keeps the current directory, as before.
 
-The clone must pass validation:
+A clone must pass validation:
 
 - It is a git work tree, and its top level is the clone folder itself.
-- Its `remote.origin.url` names `<owner/repo>` on github.com (HTTPS, SSH or scp form).
+- Its `origin`, after `url.insteadOf` rewrites (`git ls-remote --get-url origin`), is `https://github.com/<owner/repo>`, `ssh://git@github.com/<owner/repo>` or `git@github.com:<owner/repo>`, with an optional `.git`.
+- A bare `owner/repo` or `github.com/owner/repo` fails, because git reads it as a local path.
 
-A clone that fails validation gives `unknown`. The check fails closed.
+When no folder passes validation, the check keeps the current directory.
+This is the path from before #2195. It reads only content-addressed objects and forge data, so it cannot give a false `true`.
+Thus a public repository in a multi-repo project, whose project folder is another repository's clone, still carries over through the anonymous fetch.
+A private repository in the same case gives `unknown`, as before #2195.
 
 Git calls that read the clone drop the caller's `GIT_DIR`, `GIT_WORK_TREE` and other location variables.
+These calls (`rev-parse`, `ls-remote --get-url`, `cat-file -e`) read the clone's local, global and system config, as plain `git` did before.
+They make no network access.
 A missing object comes from `git fetch --no-tags --no-recurse-submodules origin <sha>` in the clone.
-That fetch keeps `GIT_NO_REPLACE_OBJECTS=1` and `GIT_TERMINAL_PROMPT=0`.
-It reads the global config, so the operator's credential helper works.
+Only this fetch uses the operator's credentials. It runs with these settings:
+
+- `GIT_NO_REPLACE_OBJECTS=1`.
+- `GIT_CONFIG_NOSYSTEM=1`. The fetch reads the local and global config only, so a credential helper in the global config works.
+- `-c maintenance.auto=false -c gc.auto=0 -c core.hooksPath=/dev/null`. The fetch runs no automatic maintenance and no hooks.
+- `GIT_TERMINAL_PROMPT=0` and `GCM_INTERACTIVE=never`.
+- `GIT_SSH_COMMAND="ssh -o BatchMode=yes"` when the operator has set neither `GIT_SSH_COMMAND` nor `core.sshCommand`. SSH then cannot wait for a passphrase or a host-key answer. A command that the operator set stays unchanged.
+
+A credential helper in the system config only (for example the Apple git `osxkeychain` default) is not used. The fetch then fails, and the check gives `unknown` for a missing object. The clone usually holds every object already.
 
 Each protection from #1456 stays for the computation:
 
@@ -86,7 +99,7 @@ The public-repository path with no registered clone keeps the anonymous fetch wi
 - A clean update keeps the Rex and human approvals. A conflict-fixed update still gives `false`, and the gate blocks.
 - A registered public repository also reads its clone. The result is the same, because the forge data and the isolated computation decide it.
 - Each check parses the registry once more. The cost is small next to the forge call.
-- A clone whose `origin` points somewhere else now blocks carry-over. The operator must fix the clone or update the branch for a new review.
+- A clone whose `origin` points somewhere else gives the result from before #2195. For a private repository that is `unknown`. The operator must fix the clone or request a new review.
 
 ## Artifacts
 
