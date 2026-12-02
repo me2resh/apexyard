@@ -631,9 +631,9 @@ Which harness(es) do you run ApexYard with?
 
   | Harness | Install | Precondition | Tier |
   |---------|---------|---------------|------|
-  | opencode | `bash bin/install-opencode-adapter.sh` | run opencode headless with `--auto` | ✅ live-proven |
-  | pi | `bash bin/install-pi-adapter.sh` | run pi headless with `-a` / `--approve` | ✅ live-proven |
-  | Codex | `bash bin/sync-codex-adapter.sh` | grant hook-trust: `/hooks` interactively, `--dangerously-bypass-hook-trust` for a one-off headless run, or a user-level `~/.codex/hooks.json` | ✅ live-proven |
+  | opencode | `bash bin/install-opencode-adapter.sh` | run opencode headless with `--auto` | ✅ tested in a real run |
+  | pi | `bash bin/install-pi-adapter.sh` | run pi headless with `-a` / `--approve` | ✅ tested in a real run |
+  | Codex | `bash bin/sync-codex-adapter.sh` | grant hook-trust: `/hooks` interactively, `--dangerously-bypass-hook-trust` for a one-off headless run, or a user-level `~/.codex/hooks.json` | ✅ tested in a real run |
   | Cursor | `bash bin/install-cursor-adapter.sh` | enable third-party configs; leftover full adapter must be replaced | ✅ native in the IDE (2026-09-16). CLI ignores hooks. Not in conformance CI |
 
   **Honesty is load-bearing here. Never round a harness's tier up.** Print the current row from `docs/harnesses/README.md`. For Cursor, say native in the IDE, the `cursor-agent` CLI ignores hooks, a leftover full adapter can lock the session, and conformance CI has no headless path. Do not restore the retired failClosed-only claim.

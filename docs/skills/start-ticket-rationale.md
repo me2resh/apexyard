@@ -58,6 +58,8 @@ Interactive sessions retain the pending-file Write fallback.
 
 `active_ticket_write` writes `repo`, `number`, `title`, `url`, `suggested_branch`, `session_id`, `branch`, and `started_at` with `printf '%s\n'` (reject `\n`/`\r`; title one line; first-match reads; AgDR-0257). `APEXYARD_START_TICKET_TAKEOVER=1` is a cooperative signal: set it inline on the single write after take over -- never export or inherit. Headless and `/fan-out` must not set it. Residual: an agent can still set it, spoof session id, or edit the marker (as before this PR). Legacy writer writes the same keys.
 
+When the fields file has no `suggested_branch`, `active_ticket_write_from_file` builds one with `branch_suggest`, so the agent never renders a name by hand. The record is written from the title in the fields file, which never reaches a command line. `active_ticket_id_prefix` resolves the ID prefix for both routes, so the headless route and the fallback cannot disagree. It sets `LC_ALL=C` for its own check, so a UTF-8 session locale cannot accept a prefix that the headless route refuses.
+
 `active_ticket_write` refuses a tree that is not the ops fork or a registered clone. It also refuses a symlink in the path, a repo owned by another user, and a malformed `.git` file. It prints the reason to stderr. If it prints a hint about the sandbox, the session may not write into the git dir. Tell the user. The old-layout marker still covers the tree. See AgDR-0222 for the allowlist the user can add.
 
 `active_ticket_write_legacy` prints a one-line note and writes nothing when the old-layout path is blocked. An example is a `tickets/<project>` file where the per-worktree marker needs a directory. Report the note to the user. Do not delete the file.
