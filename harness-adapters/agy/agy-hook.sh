@@ -1472,12 +1472,16 @@ run_subagent_tool() { # <tool>
   if [ "${CALLER_IS_REVIEWER:-0}" = 1 ] && [ "$tool" != "send_message" ]; then
     deny "ApexYard agy adapter: a review-class subagent cannot call $tool. Report findings to the parent with send_message."
   fi
-  # Nested spawns (#2168). Any child conversation, review-class or not, gets
-  # deny on define_subagent and invoke_subagent, and on every manage_subagents
-  # Action except list. A grandchild has no parent binding that the wrapper
-  # can check, so the reviewer locks could not follow it. A child starts no
-  # children, so kill and kill_all have no target of its own.
-  if [ -n "${CALLER_AGENT_ID:-}" ]; then
+  # Nested spawns and child messaging (#2168). Any child conversation,
+  # review-class or not, gets deny on define_subagent and invoke_subagent, on
+  # every manage_subagents Action except list, and on send_message to any
+  # conversation other than its own parent. A grandchild has no parent binding
+  # that the wrapper can check, so the reviewer locks could not follow it. A
+  # child starts no children, so kill and kill_all have no target of its own.
+  # A sibling message could steer a running review. A review-class caller is
+  # always checked here too, so the reviewer limit on send_message does not
+  # depend on every identity path also setting CALLER_AGENT_ID.
+  if [ -n "${CALLER_AGENT_ID:-}" ] || [ "${CALLER_IS_REVIEWER:-0}" = 1 ]; then
     case "$tool" in
       define_subagent|invoke_subagent)
         deny "ApexYard agy adapter: a subagent cannot call $tool. Nested spawns are denied for every child conversation, because the reviewer locks cannot follow a grandchild."
@@ -1489,6 +1493,17 @@ run_subagent_tool() { # <tool>
           | if type == "object" and .Action == "list" then "list" else "other" end' "$WORK/input" 2>/dev/null) || action="other"
         [ "$action" = "list" ] \
           || deny "ApexYard agy adapter: a subagent can call manage_subagents only with Action list. Nested spawns are denied for every child conversation, so a child has no subagents to kill."
+        ;;
+      send_message)
+        # jq compares the exact Recipient string. A shell substitution would
+        # drop a trailing newline, so "<parent>\n" must not become "<parent>".
+        if [ -z "${CALLER_PARENT_SESSION_ID:-}" ]; then
+          deny "ApexYard agy adapter: a subagent can send messages only to its parent conversation."
+        fi
+        recipient=$(jq -r --arg pid "$CALLER_PARENT_SESSION_ID" '(.toolCall.args // {}) | (if type == "string" then fromjson else . end)
+          | if type == "object" and .Recipient == $pid then "parent" else "other" end' "$WORK/input" 2>/dev/null) || recipient="other"
+        [ "$recipient" = "parent" ] \
+          || deny "ApexYard agy adapter: a subagent can send messages only to its parent conversation."
         ;;
     esac
   fi
@@ -1564,11 +1579,6 @@ run_subagent_tool() { # <tool>
       check_reviewer_definition "$name"
     fi
     record_pending_spawn
-  elif [ "$tool" = "send_message" ] && [ "${CALLER_IS_REVIEWER:-0}" = 1 ]; then
-    recipient=$(jq -r '(.toolCall.args // {}) | (if type == "string" then fromjson else . end) | .Recipient // ""' "$WORK/input" 2>/dev/null) || recipient=""
-    if [ -z "${CALLER_PARENT_SESSION_ID:-}" ] || [ "$recipient" != "$CALLER_PARENT_SESSION_ID" ]; then
-      deny "ApexYard agy adapter: a review-class subagent can call send_message only to its parent conversation."
-    fi
   fi
   ask
 }
