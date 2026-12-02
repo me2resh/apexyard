@@ -109,6 +109,10 @@ lrw_roots() {
   local cwd ops=""
   [ -n "$HOOK_ROOT" ] && printf '%s\n' "$HOOK_ROOT"
   cwd=$(printf '%s' "$INPUT" | jq -r '.cwd // empty' 2>/dev/null || true)
+  # A Windows cwd (C:/... or C:\...) becomes the Git Bash form (#2179).
+  if [ -n "$cwd" ] && command -v _windows_path_to_posix >/dev/null 2>&1; then
+    cwd=$(_windows_path_to_posix "$cwd")
+  fi
   [ -n "$cwd" ] && [ -d "$cwd" ] || cwd="$PWD"
   if [ -f "$HOOK_DIR/_lib-ops-root.sh" ]; then
     ops=$(
@@ -129,6 +133,13 @@ BODY_HINT="<ops-root>/.claude/session/reviews/bodies/"
 DENY="a review-class agent may use ${TOOL:-this tool} only to write its review body under $BODY_HINT. Do not change repository files, hooks, settings or review markers. Report findings to the orchestrator."
 
 [ -n "$TARGET" ] || lrw_block "the edit has no target path. $DENY"
+# A Windows drive-letter path (C:/... or C:\...) is absolute. Convert it to
+# the Git Bash form (/c/...) first, so that the checks below run on the same
+# form as the pwd -P roots (#2179). A drive-relative path such as C:foo is
+# not converted, and the next check blocks it as a relative path.
+if command -v _windows_path_to_posix >/dev/null 2>&1; then
+  TARGET=$(_windows_path_to_posix "$TARGET")
+fi
 case "$TARGET" in
   /*) ;;
   *) lrw_block "use an absolute path. $DENY" ;;
