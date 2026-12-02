@@ -126,7 +126,9 @@ is_pr_behind_base() {
 #       <old_sha> and <new_sha> must be
 #       40 lowercase hex characters or the function returns "unknown"
 #       without making any git or forge call. Requires a local git checkout
-#       plus `gh` and `jq` on PATH.
+#       plus `gh` and `jq` on PATH. The checkout is the one
+#       rex_carry_repo_dir picks: the registered workspace clone of a
+#       managed project, else the current directory (#2195).
 #
 #   merge_refresh_required <owner/repo> <base_branch> <pr_number> <merge_base_sha> <shared_patterns> [<dependents_json>]
 #       Echoes one of: required | skippable
@@ -171,9 +173,9 @@ _rex_carry_git() {
 # ID from merge-tree is on stdout; callers must not merge stderr into it.
 _rex_carry_git_isolated() {
   local objects_dir empty_git gd rc
-  objects_dir=$(git rev-parse --path-format=absolute --git-path objects 2>/dev/null)
+  objects_dir=$(_rex_carry_local_git rev-parse --path-format=absolute --git-path objects 2>/dev/null)
   if [ -z "$objects_dir" ]; then
-    gd=$(git rev-parse --absolute-git-dir 2>/dev/null) || return 128
+    gd=$(_rex_carry_local_git rev-parse --absolute-git-dir 2>/dev/null) || return 128
     objects_dir="${gd}/objects"
   fi
   if [ ! -d "$objects_dir" ]; then
@@ -274,6 +276,186 @@ _rex_carry_parse_owner_name() {
       ;;
   esac
   [ -n "$_rex_carry_owner" ] && [ -n "$_rex_carry_name" ]
+}
+
+# ---------------------------------------------------------------------------
+# CHECKOUT FOR THE CARRY-OVER CHECK (me2resh/apexyard#2195, AgDR-0331)
+# ---------------------------------------------------------------------------
+# The merge gate and /approve-merge run from the ops fork. In split-portfolio
+# mode the ops fork has none of a managed project's objects, and an anonymous
+# fetch from a private repository fails. rex_carry_repo_dir picks the
+# registered workspace clone instead. Both call sites reach it through
+# rex_approval_carries_over, so they share one resolution path.
+# Every computation (merge-base, merge-tree, diff, patch-id) still runs in
+# _rex_carry_git_isolated. The forge stays the source of parents, trees and
+# the base tip.
+
+# Absolute path of the checkout to read objects from. Empty means the
+# current directory, as before #2195.
+_REX_CARRY_DIR=
+
+# _rex_carry_local_git <git-args...> — git in the checkout the check reads.
+# For a workspace clone, drop the caller's GIT_* location variables so they
+# cannot point git at a different repository.
+_rex_carry_local_git() {
+  if [ -n "${_REX_CARRY_DIR:-}" ]; then
+    env -u GIT_DIR -u GIT_WORK_TREE -u GIT_COMMON_DIR -u GIT_INDEX_FILE \
+      -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES -u GIT_NAMESPACE \
+      git -C "$_REX_CARRY_DIR" "$@"
+  else
+    git "$@"
+  fi
+}
+
+# _rex_carry_fetch_commit <sha> — best-effort fetch of one commit object.
+# Needs _rex_carry_owner/_rex_carry_name. Current directory: anonymous HTTPS
+# fetch with system and global config ignored, as before. Workspace clone:
+# fetch through the clone's own validated origin with the operator's normal
+# credentials, so a private repository works. Both forms use
+# GIT_NO_REPLACE_OBJECTS=1 and no prompt. A fetch only adds objects. It
+# decides nothing: the verdict comes from the forge data and the isolated
+# computation.
+_rex_carry_fetch_commit() {
+  local sha="$1"
+  if [ -n "${_REX_CARRY_DIR:-}" ]; then
+    GIT_NO_REPLACE_OBJECTS=1 GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never \
+      _rex_carry_local_git fetch -q --no-tags --no-recurse-submodules origin "$sha" >/dev/null 2>&1
+  else
+    _rex_carry_git fetch -q "https://github.com/${_rex_carry_owner}/${_rex_carry_name}.git" "$sha" >/dev/null 2>&1
+  fi
+}
+
+# _rex_carry_url_slug <url-or-slug> — echoes the lowercase OWNER/REPO of a
+# github.com remote URL (HTTPS, SSH, or scp form) or of an OWNER/REPO or
+# github.com/OWNER/REPO slug. Returns 1 for any other host or shape.
+_rex_carry_url_slug() {
+  local u host path
+  u=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')
+  u="${u%/}"
+  u="${u%.git}"
+  case "$u" in
+    https://*|http://*|ssh://*|git://*)
+      u="${u#*://}"
+      host="${u%%/*}"
+      path="${u#*/}"
+      host="${host##*@}"
+      host="${host%%:*}"
+      ;;
+    *@*:*)
+      host="${u#*@}"
+      host="${host%%:*}"
+      path="${u#*:}"
+      ;;
+    github.com/*)
+      host=github.com
+      path="${u#github.com/}"
+      ;;
+    */*)
+      host=github.com
+      path="$u"
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+  [ "$host" = "github.com" ] || return 1
+  case "$path" in
+    */*/*|/*|*/) return 1 ;;
+    ?*/?*) printf '%s\n' "$path" ;;
+    *) return 1 ;;
+  esac
+}
+
+# _rex_carry_registered_workspace <owner/repo> — echoes the workspace clone
+# path of the registered project that declares <owner/repo> (any entry of
+# repo: or repos:). Returns 1 when no project declares it, the libraries
+# cannot load, or the clone directory does not exist. Runs in a subshell, so
+# the libraries it loads stay out of the caller's shell.
+_rex_carry_registered_workspace() {
+  local want="$1"
+  (
+    lib="${_REX_CARRY_LIB_DIR:-}"
+    for f in _lib-read-config.sh _lib-portfolio-paths.sh _lib-multi-repo-trace.sh; do
+      [ -n "$lib" ] && [ -r "$lib/$f" ] || exit 1
+    done
+    if ! command -v config_get_or >/dev/null 2>&1; then
+      # shellcheck source=/dev/null
+      . "$lib/_lib-read-config.sh" >/dev/null 2>&1 || exit 1
+    fi
+    if ! command -v portfolio_registry >/dev/null 2>&1; then
+      # shellcheck source=/dev/null
+      . "$lib/_lib-portfolio-paths.sh" >/dev/null 2>&1 || exit 1
+    fi
+    if ! command -v mrt_workspace_for >/dev/null 2>&1; then
+      # shellcheck source=/dev/null
+      . "$lib/_lib-multi-repo-trace.sh" >/dev/null 2>&1 || exit 1
+    fi
+    command -v _mrt_parse_registry >/dev/null 2>&1 || exit 1
+    entries=$(_mrt_parse_registry 2>/dev/null) || exit 1
+    while IFS='|' read -r name _repo ws _hosts _topics all_repos; do
+      [ -n "$name" ] || continue
+      old_ifs="$IFS"
+      IFS=','
+      for r in $all_repos; do
+        if [ "$(_rex_carry_url_slug "$r")" = "$want" ]; then
+          IFS="$old_ifs"
+          # mrt_workspace_for resolves a relative workspace: value against
+          # the ops fork. In split-portfolio mode the value is usually
+          # relative to the registry's own folder, so try that next, then
+          # <workspace_dir>/<name>. The first folder that exists wins.
+          if mrt_workspace_for "$name" 2>/dev/null; then
+            exit 0
+          fi
+          case "$ws" in
+            ''|/*) ;;
+            *)
+              reg_dir=$(dirname "$(portfolio_registry)")
+              if [ -d "$reg_dir/$ws" ]; then
+                printf '%s\n' "$reg_dir/$ws"
+                exit 0
+              fi
+              ;;
+          esac
+          ws_dir=$(portfolio_workspace_dir 2>/dev/null)
+          if [ -n "$ws_dir" ] && [ -d "$ws_dir/$name" ]; then
+            printf '%s\n' "$ws_dir/$name"
+            exit 0
+          fi
+          exit 1
+        fi
+      done
+      IFS="$old_ifs"
+    done <<ENTRIES
+$entries
+ENTRIES
+    exit 1
+  )
+}
+
+# rex_carry_repo_dir <owner/repo>
+# Echoes the absolute path of the checkout the carry-over check must read
+# objects from, or nothing for the current directory.
+#   - The current checkout's origin is <owner/repo>: nothing (as before).
+#   - A registered project declares <owner/repo> and its workspace clone
+#     exists: the clone's top-level path, after validation. The clone must be
+#     a git work tree whose top level is that directory and whose origin URL
+#     is <owner/repo> on github.com. Failed validation returns 1 (fail
+#     closed: the caller gives "unknown").
+#   - Anything else: nothing (as before).
+rex_carry_repo_dir() {
+  local repo="$1" want ws top real
+  _rex_carry_parse_owner_name "$repo" || return 0
+  want=$(printf '%s/%s' "$_rex_carry_owner" "$_rex_carry_name" | tr '[:upper:]' '[:lower:]')
+  if [ "$(_rex_carry_url_slug "$(git config --get remote.origin.url 2>/dev/null)" 2>/dev/null)" = "$want" ]; then
+    return 0
+  fi
+  ws=$(_rex_carry_registered_workspace "$want") || return 0
+  [ -n "$ws" ] || return 0
+  real=$(cd "$ws" 2>/dev/null && pwd -P) || return 1
+  top=$(_REX_CARRY_DIR="$real" _rex_carry_local_git rev-parse --show-toplevel 2>/dev/null) || return 1
+  [ "$top" = "$real" ] || return 1
+  [ "$(_rex_carry_url_slug "$(_REX_CARRY_DIR="$real" _rex_carry_local_git config --get remote.origin.url 2>/dev/null)" 2>/dev/null)" = "$want" ] || return 1
+  printf '%s\n' "$real"
 }
 
 # _rex_carry_fetch_chain <repo> <new_sha> <base_branch>
@@ -411,7 +593,16 @@ rex_approval_carries_over() {
     return 0
   fi
 
-  if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  # Pick the checkout that holds this repository's objects (#2195). A
+  # registered workspace clone that fails validation gives "unknown".
+  _REX_CARRY_DIR=
+  if ! _REX_CARRY_DIR=$(rex_carry_repo_dir "$repo"); then
+    _REX_CARRY_DIR=
+    _rex_carry_emit "unknown"
+    return 0
+  fi
+
+  if ! _rex_carry_local_git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     _rex_carry_emit "unknown"
     return 0
   fi
@@ -489,10 +680,7 @@ rex_approval_carries_over() {
       return 0
     fi
     for sha in "$forge_parent0" "$forge_parent1" "$base_tip"; do
-      if ! git cat-file -e "${sha}^{commit}" 2>/dev/null; then
-        _rex_carry_git fetch -q "https://github.com/${_rex_carry_owner}/${_rex_carry_name}.git" "$sha" >/dev/null 2>&1
-      fi
-      if ! git cat-file -e "${sha}^{commit}" 2>/dev/null; then
+      if ! _rex_carry_have_commit "$sha"; then
         _rex_carry_emit "unknown"
         return 0
       fi
@@ -613,13 +801,14 @@ _rex_carry_rebase_enabled() {
 }
 
 # _rex_carry_have_commit <sha> — 0 when the commit object is local, after a
-# best-effort fetch from the forge. Needs _rex_carry_owner/_rex_carry_name.
+# best-effort fetch (_rex_carry_fetch_commit). Needs
+# _rex_carry_owner/_rex_carry_name. Reads the checkout in _REX_CARRY_DIR.
 _rex_carry_have_commit() {
   local sha="$1"
-  if ! git cat-file -e "${sha}^{commit}" 2>/dev/null; then
-    _rex_carry_git fetch -q "https://github.com/${_rex_carry_owner}/${_rex_carry_name}.git" "$sha" >/dev/null 2>&1
+  if ! _rex_carry_local_git cat-file -e "${sha}^{commit}" 2>/dev/null; then
+    _rex_carry_fetch_commit "$sha"
   fi
-  git cat-file -e "${sha}^{commit}" 2>/dev/null
+  _rex_carry_local_git cat-file -e "${sha}^{commit}" 2>/dev/null
 }
 
 # _rex_carry_fingerprint <sha> <base_tip> — echoes the stable patch id of

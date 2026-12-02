@@ -219,6 +219,15 @@ for a Rex delta re-review.
 Repeated clean base merges qualify only when every step passes the checks above.
 A chain longer than 10 steps requires new Rex and CEO approvals.
 
+##### Private managed repositories (me2resh/apexyard#2195)
+
+The merge gate and `/approve-merge` run the check from the ops fork.
+For a registered project with a workspace clone, the check reads objects from that clone (AgDR-0331).
+A missing object comes from the clone's own `origin` with your normal credentials.
+Thus a private repository in split-portfolio mode gives the same result as a check in its clone.
+A clone that is not its own work tree, or whose `origin` is a different repository, gives `unknown`.
+The isolated computation and the forge data do not change.
+
 This check adds no new blocking condition to `block-unreviewed-merge.sh`. The
 gate's marker and SHA checks stay unchanged. The stop happens inside
 `/approve-merge`, before the merge command runs.
