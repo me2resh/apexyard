@@ -71,11 +71,14 @@ _secrets_rows() {
 
 # Map diff rows ($2) to new-file locations in a diff ($1) without printing
 # source content. A "+++ " row is a file header only before the file's first
-# hunk; inside a hunk it is an added line that starts with "++ ". LC_ALL=C and
-# the stderr redirect stop awk from echoing row text in an encoding error.
+# hunk; inside a hunk it is an added line that starts with "++ ". Inside a
+# hunk (after "@@ " and before the next "diff --git "), an empty row counts as
+# a context row, just like a space-prefixed row, so diff.suppressBlankEmpty
+# with GIT_DIFF_OPTS or inter-hunk context cannot shift line numbers. LC_ALL=C
+# and the stderr redirect stop awk from echoing row text in an encoding error.
 _secrets_locations() {
   printf '%s\n' "$1" | LC_ALL=C awk -v rows="$(printf '%s\n' "$2" | tr '\n' ',')" '
-    BEGIN { split(rows, selected, ","); for (i in selected) wanted[selected[i]] = 1 }
+    BEGIN { split(rows, selected, ","); for (i in selected) wanted[selected[i]] = 1; header = 1 }
     /^diff --git / { file = "(diff header)"; line = 0; header = 1 }
     header && /^\+\+\+ / { file = substr($0, 5); sub(/\t$/, "", file); sub(/^b\//, "", file); next }
     /^@@ / {
@@ -90,6 +93,7 @@ _secrets_locations() {
     wanted[NR] { printf "%s:%d: hardcoded-secret-assignment\n", file, line }
     /^\+/ { line++ }
     /^ / { line++ }
+    /^$/ { line++ }
   ' 2>/dev/null
 }
 
@@ -105,8 +109,9 @@ _secrets_locations() {
 # commit runs from a subdirectory. The prefixes pin the "+++ b/" header that
 # _secrets_locations reads, whatever diff.noprefix or diff.mnemonicPrefix say.
 # --inter-hunk-context=0 keeps -U0 free of context rows when
-# diff.interHunkContext is set. With diff.suppressBlankEmpty=true, a blank
-# context row has no leading space, so _secrets_locations would not count it.
+# diff.interHunkContext is set. _secrets_locations also counts empty hunk
+# rows as context for cases where context rows still appear (such as
+# GIT_DIFF_OPTS with diff.suppressBlankEmpty=true).
 # The brace group silences the shell's warning about NUL bytes from a binary
 # file. Git's own exit code still reaches the caller.
 _secrets_diff() {

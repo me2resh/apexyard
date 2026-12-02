@@ -486,6 +486,25 @@ git -C "$tmp/c7" config diff.suppressBlankEmpty true
 git -C "$tmp/c7" config diff.interHunkContext 1
 expect "C7 diff.suppressBlankEmpty and diff.interHunkContext do not hide a secret typed during a merge" 2 "$tmp/c7"
 expect_line "C7 diff.suppressBlankEmpty and diff.interHunkContext keep the reported location" 'conf:3: hardcoded-secret-assignment'
+# C8: GIT_DIFF_OPTS=-u1 with diff.suppressBlankEmpty=true adds context rows
+# and prints a blank context row as an empty line. If _secrets_locations skips
+# empty rows inside a hunk, the parent diff shifts line numbers and drops a
+# secret typed during a merge.
+new_repo "$tmp/c8"
+printf 'one\n\nthree\n' > "$tmp/c8/conf"
+git -C "$tmp/c8" add conf
+git -C "$tmp/c8" commit -q -m "add conf"
+git -C "$tmp/c8" update-ref refs/remotes/origin/main main
+git -C "$tmp/c8" checkout -q feature
+printf 'feature work\n' > "$tmp/c8/feature.txt"
+git -C "$tmp/c8" add feature.txt
+git -C "$tmp/c8" commit -q -m "feature work"
+git -C "$tmp/c8" merge -q --no-ff --no-commit main >/dev/null 2>&1
+{ printf 'one\n\n'; line gitdiffopts-value-x; } > "$tmp/c8/conf"
+git -C "$tmp/c8" add conf
+git -C "$tmp/c8" config diff.suppressBlankEmpty true
+GIT_DIFF_OPTS=-u1 expect "C8 GIT_DIFF_OPTS=-u1 and diff.suppressBlankEmpty do not hide a secret typed during a merge" 2 "$tmp/c8"
+expect_line "C8 GIT_DIFF_OPTS=-u1 and diff.suppressBlankEmpty keep the reported location" 'conf:3: hardcoded-secret-assignment'
 
 echo
 echo "check-secrets merge (#2169): $pass passed, $fail failed"
