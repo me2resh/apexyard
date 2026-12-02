@@ -37,6 +37,7 @@ Chosen: **one helper with an optional template key**, because it is the only opt
 
 - `.claude/hooks/_lib-branch-suggest.sh` holds `branch_suggest <id> <title> [type]`.
 - `bin/apexyard-start-ticket` calls it with the title it already holds. The title never goes on a command line.
+- The Write fallback leaves `suggested_branch` out of the fields file, and `active_ticket_write_from_file` calls the same helper with the title from that file, so no caller renders a name by hand.
 - `.branch.suggested_template` is empty by default. An empty key returns `<type>/<TICKET-ID>-<slug>` with a 40-character slug cap.
 - Tokens are `{type}`, `{id}` and `{title_slug}`. `{title_slug}` has no length cap, because the point of a tracker-native name is to match the tracker's own slug.
 - An unknown token, or a rendered name that is not a valid git ref, writes a warning to stderr and returns the built-in shape. The suggestion is not a gate, so a typo must not stop a ticket from starting.

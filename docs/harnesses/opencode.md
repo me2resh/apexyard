@@ -1,6 +1,6 @@
 # Harness support: opencode
 
-**Status:** ✅ **Live-proven on opencode 2.1.4.** 2026-07-09: the delegated `block-git-add-all.sh` blocked a real `opencode run --auto` model turn's `git add -A` (verbatim hook output, nothing staged), on the then-current 1.x plugin API. 2026-11-04: on opencode 2.1.4 the V2 path blocked a real agent turn's fabricated `gh pr merge` through `block-unreviewed-merge.sh` (#1956). `server()` serves the V1 path again. Unit tests and a smoke script cover it, not a fresh live 1.x run. Adapter merged (#821 → PR #839, [AgDR-0092](../agdr/AgDR-0092-opencode-gate-adapter.md)). Install shape hardened in #845.
+**Status:** ✅ tested in a real run (9 July 2026), and again on opencode 2.1.4 (4 November 2026). On 9 July 2026, the delegated `block-git-add-all.sh` blocked `git add -A` in a real `opencode run --auto` model turn. The hook output was verbatim, and Git staged no files. That run used the then-current 1.x plugin API. On 4 November 2026, on opencode 2.1.4, the V2 path blocked a fabricated `gh pr merge` in a real agent turn through `block-unreviewed-merge.sh` (#1956). `server()` serves the V1 path again. Unit tests and a smoke script cover it, not a fresh live 1.x run. Adapter merged (#821 → PR #839, [AgDR-0092](../agdr/AgDR-0092-opencode-gate-adapter.md)). Install shape hardened in #845.
 
 ## Supported plugin APIs
 

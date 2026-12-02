@@ -465,6 +465,10 @@ REX_SHA=$(tr -d '[:space:]' < "$REX_APPROVAL")
 # merge-tree mismatch all fall through to the ordinary stale-marker block
 # below. No agent writes a marker for this. The gate decides on its own,
 # from state a local file write cannot fabricate.
+# #2192: a conflict-free rebase also carries over when the new head descends from
+# the base tip and its tree equals an isolated merge-tree of REX_SHA and
+# that tip (off with merge.rebase_carry_over: false). Every carry-over also
+# needs equal change fingerprints and prints an EVIDENCE line. AgDR-0330.
 _CARRY_OVER="false"
 if [ -n "$REX_SHA" ] && [ -n "$CURRENT_SHA" ] && [ "$REX_SHA" != "$CURRENT_SHA" ] \
    && command -v rex_approval_carries_over >/dev/null 2>&1; then
@@ -472,6 +476,12 @@ if [ -n "$REX_SHA" ] && [ -n "$CURRENT_SHA" ] && [ "$REX_SHA" != "$CURRENT_SHA" 
   # the CEO check below (#1796).
   rex_approval_carries_over "${CMD_REPO:-}" "$REX_SHA" "$CURRENT_SHA" "${BASE_REF_NAME:-}" >/dev/null
   _CARRY_OVER="${_REX_CARRY_LAST:-unknown}"
+  # Evidence line (#2192): the update kind and both change fingerprints.
+  if [ "$_CARRY_OVER" = "true" ]; then
+    # EVIDENCE, not NOTE: a NOTE on a pass reads as "not verified" to
+    # apexyard-pr-status, and this line is verified evidence.
+    printf 'EVIDENCE: Rex approval carries over (%s).\n' "${_REX_CARRY_EVIDENCE:-no evidence recorded}" >&2
+  fi
 fi
 if [ "$_CARRY_OVER" = "timeout" ]; then
   # apexyard_gh already printed the BLOCKED timeout line (#1796).
@@ -807,6 +817,9 @@ if [ -n "$CEO_SHA" ] && [ -n "$CURRENT_SHA" ] && [ "$CEO_SHA" != "$CURRENT_SHA" 
   # and base match (#1796).
   rex_approval_carries_over "${CMD_REPO:-}" "$CEO_SHA" "$CURRENT_SHA" "${BASE_REF_NAME:-}" >/dev/null
   _CEO_CARRY_OVER="${_REX_CARRY_LAST:-unknown}"
+  if [ "$_CEO_CARRY_OVER" = "true" ]; then
+    printf 'EVIDENCE: %s approval carries over (%s).\n' "$APPROVER_TITLE" "${_REX_CARRY_EVIDENCE:-no evidence recorded}" >&2
+  fi
 fi
 if [ "$_CEO_CARRY_OVER" = "timeout" ]; then
   # apexyard_gh already printed the BLOCKED timeout line (#1796).
