@@ -308,6 +308,13 @@ MARKER_HOME="${OPS_ROOT:-${REPO_ROOT:-.}}"
 REX_APPROVAL=$(review_marker_path "${CMD_REPO:-unknown}" "$PR_NUMBER" rex "$MARKER_HOME")
 CEO_APPROVAL=$(review_marker_path "${CMD_REPO:-unknown}" "$PR_NUMBER" ceo "$MARKER_HOME")
 
+# Resolve the review forge once, in this shell. resolve_pr_head, the base-ref,
+# behind and carry-over checks below each ask for it inside $(...), and every
+# uncached lookup re-reads the registry and config.
+if command -v tracker_review_kind_prime >/dev/null 2>&1; then
+  tracker_review_kind_prime "$CMD_REPO" 2>/dev/null || true
+fi
+
 # Resolve the PR's real HEAD via GitHub, not local git (see #55). The local
 # HEAD is rarely the PR's HEAD — usually main or an unrelated feature
 # branch. Asking gh directly removes the need for `gh pr checkout <N>`

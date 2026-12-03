@@ -242,7 +242,17 @@ fi
 CHANGED_RC=0
 TOTAL_FILES=""
 CHANGED=""
-if [ "$(_forge_kind_for "$CMD_REPO")" = az ]; then
+# Only the tracker_pr_merge wrapper can complete an Azure PR (dispatch-bash.sh
+# blocks raw az PR writes), so only that shape pays for the registry lookup.
+# gh and glab command text keeps the unchanged path below.
+CMD_FORGE=gh
+if printf '%s' "$COMMAND" | grep -qE 'tracker_pr_merge'; then
+  if command -v tracker_review_kind_prime >/dev/null 2>&1; then
+    tracker_review_kind_prime "$CMD_REPO" 2>/dev/null || true
+  fi
+  CMD_FORGE=$(_forge_kind_for "$CMD_REPO")
+fi
+if [ "$CMD_FORGE" = az ]; then
   AZURE_FILES=$(_tracker_azure files "$CMD_REPO" "$PR_NUMBER") || CHANGED_RC=1
   CHANGED=$(printf '%s' "$AZURE_FILES" | jq -r '.files[]') || CHANGED_RC=1
   TOTAL_FILES=$(printf '%s' "$AZURE_FILES" | jq -er .count) || CHANGED_RC=1
@@ -271,7 +281,7 @@ BASE_CONFIG=""
 if printf '%s\n' "$CHANGED" | grep -qxF '.claude/project-config.json'; then
   CONFIG_IN_PR=1
   BASE_CONFIG=$(resolve_pr_base_config "$PR_NUMBER" "$CMD_REPO")
-  if [ "$(_forge_kind_for "$CMD_REPO")" = az ] && [ -z "$BASE_CONFIG" ]; then
+  if [ "$CMD_FORGE" = az ] && [ -z "$BASE_CONFIG" ]; then
     echo 'BLOCKED: Azure base configuration is unavailable. Cannot evaluate changed gate configuration safely.' >&2
     exit 2
   fi

@@ -320,7 +320,6 @@ prefetch_pr_metadata() {
   if ! repo=$(extract_explicit_repo_from_command "$cmd") || [ -z "$repo" ]; then
     return 1
   fi
-  [ "$(_forge_kind_for "$repo")" != az ] || return 1
   if ! merge_repo_is_valid "$repo"; then
     return 1
   fi

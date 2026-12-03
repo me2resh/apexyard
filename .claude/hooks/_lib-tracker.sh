@@ -332,7 +332,33 @@ _tracker_axis_kind() {
 _TRACKER_ISSUE_KIND_CACHE=""
 _TRACKER_REVIEW_KIND_CACHE=""
 tracker_issue_kind() { _tracker_axis_kind issue "${1:-}"; }
-tracker_review_kind() { _tracker_axis_kind review "${1:-}"; }
+
+# Per-process memo for the review axis. A repo lookup reads the registry and
+# the config each time, which costs several jq/yq processes. A merge gate asks
+# for the same repo many times, mostly inside $(...) subshells, which cannot
+# fill a cache for the parent. So a gate primes the value once in its own
+# shell; subshells inherit it. Unprimed callers resolve exactly as before.
+# Sourcing the library resets the memo, so an inherited environment variable
+# cannot pre-select a forge.
+_TRACKER_REVIEW_KIND_PRIMED=""
+_TRACKER_REVIEW_KIND_PRIMED_REPO=""
+_TRACKER_REVIEW_KIND_PRIMED_VALUE=""
+tracker_review_kind_prime() {
+  local repo="${1:-}" value
+  _TRACKER_REVIEW_KIND_PRIMED=""
+  value=$(_tracker_axis_kind review "$repo") || return 1
+  [ -n "$value" ] || return 1
+  _TRACKER_REVIEW_KIND_PRIMED_REPO="$repo"
+  _TRACKER_REVIEW_KIND_PRIMED_VALUE="$value"
+  _TRACKER_REVIEW_KIND_PRIMED=1
+}
+tracker_review_kind() {
+  if [ "$_TRACKER_REVIEW_KIND_PRIMED" = 1 ] && [ "${1:-}" = "$_TRACKER_REVIEW_KIND_PRIMED_REPO" ]; then
+    echo "$_TRACKER_REVIEW_KIND_PRIMED_VALUE"
+    return 0
+  fi
+  _tracker_axis_kind review "${1:-}"
+}
 _TRACKER_KIND_CACHE=""
 tracker_kind() {
   local repo="${1:-}" value
