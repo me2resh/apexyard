@@ -22,11 +22,19 @@ telemetry_install_id() (
 telemetry_notice_once() (
   telemetry_enabled || return 0
   local config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/apexyard"
-  [ ! -e "$config_dir/telemetry-notice-shown" ] || return 0
+  # Each mode has its own marker. The dry-run marker keeps the old name, so an
+  # existing install still sees the endpoint notice once when an endpoint is set.
+  local marker="$config_dir/telemetry-notice-shown"
+  [ -z "${APEXYARD_TELEMETRY_URL:-}" ] || marker="$config_dir/telemetry-notice-endpoint-shown"
+  [ ! -e "$marker" ] || return 0
   umask 077
   mkdir -p "$config_dir" || return 0
-  printf '%s\n' "ApexYard sends one anonymous install event when you run 'apexyard init'. It holds four fields: a random install id, the CLI version, your operating system, and the agent tool you chose. It never holds a repository, organisation, user name, path or code. To turn it off, set APEXYARD_TELEMETRY=0." >&2
-  : > "$config_dir/telemetry-notice-shown"
+  if [ -z "${APEXYARD_TELEMETRY_URL:-}" ]; then
+    printf '%s\n' "ApexYard install ping: this release sends nothing. The ping is a dry run. When you run 'apexyard init', it prints the install event and does not send it. To switch the ping off, set APEXYARD_TELEMETRY=0." >&2
+  else
+    printf '%s\n' "ApexYard sends one anonymous install event to $APEXYARD_TELEMETRY_URL when you run 'apexyard init'. It holds four fields: a random install id, the CLI version, your operating system, and the agent tool you chose. It never holds a repository, organisation, user name, path or code. To switch the ping off, set APEXYARD_TELEMETRY=0." >&2
+  fi
+  : > "$marker"
 )
 telemetry_payload() {
   local id os

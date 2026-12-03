@@ -27,9 +27,16 @@ id=$(cat "$XDG_CONFIG_HOME/apexyard/install-id")
 check 'id format' /bin/bash -c '[[ "$1" =~ ^[0-9a-f]{32}$ ]]' _ "$id"
 mode=$(stat -c '%a' "$XDG_CONFIG_HOME/apexyard/install-id" 2>/dev/null || stat -f '%Lp' "$XDG_CONFIG_HOME/apexyard/install-id")
 check 'id permissions' test "$mode" = 600
-check 'first notice' grep -q 'ApexYard sends one anonymous' "$sb/default.out"
+check 'dry-run notice' grep -q 'this release sends nothing. The ping is a dry run.' "$sb/default.out"
+check 'dry-run notice off switch' grep -q 'set APEXYARD_TELEMETRY=0' "$sb/default.out"
+check 'dry-run notice has no send claim' /bin/bash -c '! grep -q "sends one anonymous" "$1"' _ "$sb/default.out"
 export APEXYARD_TELEMETRY_URL=http://test.invalid/x
+# The dry-run notice marker from the default run must not hide the endpoint notice.
+check 'dry-run marker exists before endpoint' test -e "$XDG_CONFIG_HOME/apexyard/telemetry-notice-shown"
 check 'stub init succeeds' run_init sent --agent codex
+check 'endpoint notice' grep -q 'ApexYard sends one anonymous install event to http://test.invalid/x when you run' "$sb/sent.out"
+check 'endpoint notice fields' grep -q 'a random install id, the CLI version, your operating system, and the agent tool' "$sb/sent.out"
+check 'endpoint notice off switch' grep -q 'set APEXYARD_TELEMETRY=0' "$sb/sent.out"
 check 'one request' test "$(wc -l < "$CURL_LOG" | tr -d ' ')" = 1
 check 'curl options' grep -q -- '-fsS --max-time 3 -H Content-Type: application/json --data-binary @- -- http://test.invalid/x' "$CURL_LOG"
 check 'exact fields' test "$(jq -c keys "$CURL_BODY")" = '["agent","cli_version","install_id","os"]'
@@ -40,14 +47,17 @@ for secret in private-org private-repo "$sb" "$(id -un)"; do
   check 'no private value' /bin/bash -c '! grep -Fq -- "$1" "$2"' _ "$secret" "$CURL_BODY"
 done
 check 'stable id' test "$(cat "$XDG_CONFIG_HOME/apexyard/install-id")" = "$id"
-check 'notice only once' /bin/bash -c '! grep -q "ApexYard sends one anonymous" "$1"' _ "$sb/sent.out"
+run_init sent2 --agent codex
+check 'notice only once' /bin/bash -c '! grep -q "ApexYard sends one anonymous" "$1"' _ "$sb/sent2.out"
 rm -f "$CURL_LOG"
 export XDG_CONFIG_HOME="$sb/disabled" APEXYARD_TELEMETRY=0
 check 'disabled init succeeds' run_init disabled
-check 'disabled no notice or ping' /bin/bash -c '! grep -Eq "ApexYard sends|Install ping" "$1"' _ "$sb/disabled.out"
+check 'disabled no notice or ping' /bin/bash -c '! grep -Eq "ApexYard sends|ApexYard install ping|Install ping" "$1"' _ "$sb/disabled.out"
 check 'disabled no id' test ! -e "$XDG_CONFIG_HOME/apexyard/install-id"
 check 'disabled no marker' test ! -e "$XDG_CONFIG_HOME/apexyard/telemetry-notice-shown"
+check 'disabled no endpoint marker' test ! -e "$XDG_CONFIG_HOME/apexyard/telemetry-notice-endpoint-shown"
 check 'disabled no request' test ! -e "$CURL_LOG"
+check 'disabled endpoint no notice' /bin/bash -c '! grep -q "ApexYard sends" "$1"' _ "$sb/disabled.out"
 export APEXYARD_TELEMETRY=1 XDG_CONFIG_HOME="$sb/config"
 if run_init invalid --agent invalid; then rc=0; else rc=$?; fi
 check 'invalid agent rejected' test "$rc" = 2
@@ -68,7 +78,7 @@ check 'failed curl called once' test "$(wc -l < "$CURL_LOG" | tr -d ' ')" = 1
 # Test the notice on a command that does not send an event.
 export XDG_CONFIG_HOME="$sb/help-config"
 /bin/bash "$CLI" --help > "$sb/help.out" 2>&1
-check 'help notice' grep -q 'ApexYard sends one anonymous' "$sb/help.out"
+check 'help notice' grep -q 'ApexYard sends one anonymous install event to http://test.invalid/x' "$sb/help.out"
 check 'help creates no id' test ! -e "$XDG_CONFIG_HOME/apexyard/install-id"
 # Test all documented disable values directly.
 # shellcheck source=bin/_lib-telemetry.sh
