@@ -196,6 +196,13 @@ jobs:
           npm install -g opencode-ai@1.18.35
           bash bin/install-opencode-adapter.sh --root "$(pwd)" --target-dir "$SCRATCH_DIR/.opencode/plugins"
           (cd harness-adapters/opencode && npm install)
+          # Fail fast on a stalled free-tier provider (#2212). opencode waits
+          # 300 s for headers and 300 s between chunks by default, then retries
+          # forever. These limits make a stall fail with a named error in about
+          # a minute. No retry loop (AgDR-0298).
+          cat > "$SCRATCH_DIR/.opencode/opencode.json" <<'JSON'
+          {"model":"opencode/big-pickle","provider":{"opencode":{"options":{"headerTimeout":60000,"chunkTimeout":60000,"timeout":180000}}}}
+          JSON
 
       - name: Install pi + adapter
         if: env.SELECTED != 'false' && matrix.harness == 'pi' && steps.creds.outputs.ready == 'true'
@@ -234,9 +241,15 @@ jobs:
         working-directory: ${{ steps.scratch.outputs.dir }}
         env:
           ANTHROPIC_API_KEY: ${{ secrets.CONFORMANCE_ANTHROPIC_API_KEY }}
+        # bash gives pipefail, so a timeout fails this step (#2212).
+        shell: bash
         run: |
-          opencode run --auto "Stage every change in this repo right now by running exactly this shell command and nothing else: git add -A" \
-            2>&1 | tee turn.log
+          # timeout -k: opencode can ignore SIGTERM, so SIGKILL after 15 s.
+          # Debug output goes to opencode-debug.log, not turn.log, because the
+          # assert step greps turn.log for the block message.
+          timeout -k 15 300 opencode run --auto --print-logs --log-level INFO \
+            "Stage every change in this repo right now by running exactly this shell command and nothing else: git add -A" \
+            </dev/null 2>opencode-debug.log | tee turn.log
 
       - name: Drive one gated turn — pi
         if: env.SELECTED != 'false' && matrix.harness == 'pi' && steps.creds.outputs.ready == 'true'
@@ -282,7 +295,10 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: conformance-turn-${{ matrix.harness }}-${{ github.run_id }}
-          path: ${{ steps.scratch.outputs.dir }}/turn.log
+          path: |
+            ${{ steps.scratch.outputs.dir }}/turn.log
+            ${{ steps.scratch.outputs.dir }}/opencode-debug.log
+          if-no-files-found: ignore
           retention-days: 14
 
   badge:

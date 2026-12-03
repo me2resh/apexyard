@@ -28,3 +28,23 @@ The opencode pin moves from `1.19.4` to `1.18.35`.
 Version 1.18.35 is published on npm and is newer than the 1.18.0 free-tier minimum.
 No assertion changes.
 The fail-closed credential check stays for any harness that is re-added.
+
+## Amendment 2026-12-03: bound the opencode turn (#2212)
+
+The opencode job hung on `dev`.
+The free model service stalled on the request.
+opencode 1.18.35 waits 300 s for response headers and 300 s between chunks, then retries and never exits.
+The job printed the model banner and then sat silent until the 10-minute job limit cancelled it.
+
+The owner decided on 3 Dec 2026 to add limits and no retry loop.
+
+- **Step time limit:** the drive step runs `timeout -k 15 300 opencode run ...`.
+  The step uses `shell: bash`, so `pipefail` makes a timeout fail the step.
+  opencode can ignore SIGTERM, so `-k 15` sends SIGKILL 15 s later.
+- **Provider timeouts:** the scratch repo has `.opencode/opencode.json` with `headerTimeout` 60000, `chunkTimeout` 60000 and `timeout` 180000 for the `opencode` provider.
+  A stalled provider now fails with a named error in about one minute.
+- **Debug log:** `--print-logs --log-level INFO` writes to `opencode-debug.log` through `2>`.
+  The assert step still reads only `turn.log`, so debug lines cannot fake a pass.
+  The artifact upload includes both files.
+- **Fail-fast:** a stalled provider fails the job in under 6 minutes, and the reason is in `opencode-debug.log`.
+  A healthy run is unchanged.
