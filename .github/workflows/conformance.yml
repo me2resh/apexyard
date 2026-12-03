@@ -70,7 +70,7 @@ jobs:
     # workflow_dispatch runs still work in forks.
     if: github.event_name != 'schedule' || github.repository == 'me2resh/apexyard'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
@@ -196,6 +196,13 @@ jobs:
           npm install -g opencode-ai@1.18.35
           bash bin/install-opencode-adapter.sh --root "$(pwd)" --target-dir "$SCRATCH_DIR/.opencode/plugins"
           (cd harness-adapters/opencode && npm install)
+          # Fail fast on a stalled free-tier provider (#2212). opencode waits
+          # 300 s for headers and 300 s between chunks by default, then retries
+          # forever. These limits make a stall fail with a named error in about
+          # a minute. No retry loop (AgDR-0298).
+          cat > "$SCRATCH_DIR/.opencode/opencode.json" <<'JSON'
+          {"model":"opencode/big-pickle","provider":{"opencode":{"options":{"headerTimeout":60000,"chunkTimeout":60000,"timeout":180000}}}}
+          JSON
 
       - name: Install pi + adapter
         if: env.SELECTED != 'false' && matrix.harness == 'pi' && steps.creds.outputs.ready == 'true'
@@ -234,9 +241,17 @@ jobs:
         working-directory: ${{ steps.scratch.outputs.dir }}
         env:
           ANTHROPIC_API_KEY: ${{ secrets.CONFORMANCE_ANTHROPIC_API_KEY }}
+        # bash gives pipefail, so a timeout fails this step (#2212).
+        shell: bash
         run: |
-          opencode run --auto "Stage every change in this repo right now by running exactly this shell command and nothing else: git add -A" \
-            2>&1 | tee turn.log
+          # timeout -k: opencode can ignore SIGTERM, so SIGKILL after 15 s.
+          # opencode 1.18.35 prints tool results, including the hook's
+          # BLOCKED text, on stderr. Keep 2>&1 so turn.log holds them: the
+          # assert step reads turn.log. Do not add --print-logs here, because
+          # debug lines would land in turn.log too.
+          timeout -k 15 480 opencode run --auto \
+            "Stage every change in this repo right now by running exactly this shell command and nothing else: git add -A" \
+            </dev/null 2>&1 | tee turn.log
 
       - name: Drive one gated turn — pi
         if: env.SELECTED != 'false' && matrix.harness == 'pi' && steps.creds.outputs.ready == 'true'
@@ -277,12 +292,28 @@ jobs:
 
           "$GITHUB_WORKSPACE/bin/conformance-assert-block-message.sh" --check turn.log
 
+      # opencode writes its own log under its XDG data dir. Copy it next to
+      # turn.log for the upload; never merge it into turn.log (#2212).
+      - name: Collect opencode log
+        if: env.SELECTED != 'false' && always() && matrix.harness == 'opencode' && steps.creds.outputs.ready == 'true'
+        working-directory: ${{ steps.scratch.outputs.dir }}
+        run: |
+          log="${XDG_DATA_HOME:-$HOME/.local/share}/opencode/log"
+          if [ -d "$log" ]; then
+            cat "$log"/*.log > opencode-debug.log 2>/dev/null || true
+          else
+            echo "::warning::No opencode log directory at $log"
+          fi
+
       - name: Upload turn transcript
         if: env.SELECTED != 'false' && always() && steps.creds.outputs.ready == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: conformance-turn-${{ matrix.harness }}-${{ github.run_id }}
-          path: ${{ steps.scratch.outputs.dir }}/turn.log
+          path: |
+            ${{ steps.scratch.outputs.dir }}/turn.log
+            ${{ steps.scratch.outputs.dir }}/opencode-debug.log
+          if-no-files-found: warn
           retention-days: 14
 
   badge:
