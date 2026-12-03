@@ -129,7 +129,7 @@ D="$SB/gh"
 # base_data <head>: everything green and approved at <head>.
 base_data() {
   local h="$1"
-  rm -f "$D"/*
+  rm -f "${D:?}"/*
   jq -n --arg h "$h" --arg b "$B1" '{number:7,state:"OPEN",isDraft:false,headRefOid:$h,
     headRefName:"feature/GH-12-thing",baseRefName:"main",baseRefOid:$b,changedFiles:1,
     body:"## Summary\nCloses #12\n",url:"https://github.com/acme/widget/pull/7",
@@ -154,7 +154,7 @@ base_data() {
 }
 # approve_at <sha>: Rex and human records at <sha>.
 approve_at() {
-  rm -f "$REVIEWS_DIR"/*
+  rm -f "${REVIEWS_DIR:?}"/*
   printf '%s\n' "$1" > "$REVIEWS_DIR/acme__widget__7-rex.approved"
   printf 'sha=%s\napproved_by=user\nskill_version=2\napproved_at=2026-11-10T00:00:00Z\napproval_summary=test\n' "$1" \
     > "$REVIEWS_DIR/acme__widget__7-ceo.approved"

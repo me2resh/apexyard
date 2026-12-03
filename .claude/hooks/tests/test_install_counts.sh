@@ -37,7 +37,8 @@ echo 'ok: latest cumulative downloads and weekly clones without duplicate weeks'
 TAP_TRAFFIC_TOKEN='' bash "$root/bin/install-counts-collect.sh" > "$work/skipped" 2> "$work/notice"
 jq -e '.tap == null' "$work/skipped" >/dev/null
 grep -q '^::notice::' "$work/notice"
-bash "$root/bin/install-counts-report.sh" "$work/skipped" | grep -q 'Tap traffic unavailable'
+report_out=$(bash "$root/bin/install-counts-report.sh" "$work/skipped") || { echo 'FAIL: install-counts-report.sh exited non-zero' >&2; exit 1; }
+grep -q 'Tap traffic unavailable' <<<"$report_out"
 echo 'ok: absent tap token records unavailable traffic and emits notice'
 if FAIL_API=true bash "$root/bin/install-counts-collect.sh" > "$work/failed" 2>/dev/null; then
   echo 'FAIL: API failure accepted' >&2

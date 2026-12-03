@@ -693,7 +693,7 @@ unreadable_lib_dir="$(mktemp -d)"
 missing_lib_dir="$(mktemp -d)"
 trap 'rm -rf "$TMP" "$broken_jq" "$unreadable_lib_dir" "$missing_lib_dir"' EXIT
 
-cp -r "$TMP/hooks" "$unreadable_lib_dir/hooks"
+cp -R "$TMP/hooks" "$unreadable_lib_dir/hooks"
 chmod 000 "$unreadable_lib_dir/hooks/_lib-extract-pr.sh"
 
 set +e
@@ -724,7 +724,7 @@ fi
 # fail-closed "run the merge gates" path still returns 0 here. In a real
 # install the same missing file makes each gate's `_require_lib` block
 # every Bash command (AgDR-0169 Consequences). That is not a no-op.
-cp -r "$TMP/hooks" "$missing_lib_dir/hooks"
+cp -R "$TMP/hooks" "$missing_lib_dir/hooks"
 rm -f "$missing_lib_dir/hooks/_lib-extract-pr.sh"
 
 set +e

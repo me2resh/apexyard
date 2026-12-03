@@ -27,11 +27,12 @@ The per-clone `claudeMdExcludes` setting in `.claude/settings.local.json` keeps 
 
 See `docs/getting-started.md` for the integration model and for how to install the `.claude/` layer.
 
-### Available skills (75)
+### Available skills (76)
 
 Each row gives one line for a skill. The full text for each skill is in `.claude/skills/<name>/SKILL.md`.
-The count includes 3 deprecated aliases: `/spike-close`, `/prototype-close`, and `/tickets-batch` (me2resh/apexyard#2028).
-Each alias passes its arguments to the new mode. The aliases ship deprecated in v5.11.0, and v5.12.0 removes them. The new commands run `/spike`, `/prototype`, and `/task`, so they need `Skill(spike)`, `Skill(prototype)`, or `Skill(task)`.
+The count includes 4 deprecated aliases: `/spike-close`, `/prototype-close`, `/tickets-batch` (me2resh/apexyard#2028), and `/approach` (me2resh/apexyard#2208).
+Each of the first 3 aliases passes its arguments to the new mode. The aliases ship deprecated in v5.11.0, and v5.12.0 removes them. The new commands run `/spike`, `/prototype`, and `/task`, so they need `Skill(spike)`, `Skill(prototype)`, or `Skill(task)`.
+The `/approach` alias reads the `/tech-design` skill file. The next minor release removes it. The new command needs `Skill(tech-design)`.
 
 | Skill | Purpose |
 |-------|---------|
@@ -93,7 +94,8 @@ Each alias passes its arguments to the new mode. The aliases ship deprecated in 
 | `/process` | Extracts a business process from registered repos and writes lint-clean BPMN 2.0. |
 | `/c4` | Generates C4 L1 and L2 Mermaid diagrams from the codebase of a project. |
 | `/dfd` | Extracts a Data Flow Diagram with trust boundaries, as Mermaid and optional Threat Dragon JSON. |
-| `/approach` | Guide a Heavy change design from standards, record decisions through `/decide`, and transfer it to `/design-review`. |
+| `/tech-design` | Guide a Heavy change design from standards, record decisions through `/decide`, and transfer it to `/design-review`. |
+| `/approach` | Deprecated alias for `/tech-design`. |
 | `/tech-vision` | Interactive author for the architecture vision template: one-page drivers, NFRs, principles, reuse, and what we will not build. |
 | `/journey` | One self-contained user-journey HTML page with boxes, arrows, and a modal for each page. |
 | `/pdf` | Converts markdown, HTML, or BPMN to PDF. Asks for the destination. |
