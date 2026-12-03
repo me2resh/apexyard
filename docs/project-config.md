@@ -139,7 +139,9 @@ See [AgDR-0315](agdr/AgDR-0315-overlay-tighten-only.md).
   },
 
   "branch": {
-    "type_whitelist": ["feature", "fix", "refactor", "chore", "docs", "test", "spike", "ci", "build", "perf"]
+    "type_whitelist": ["feature", "fix", "refactor", "chore", "docs", "test", "spike", "ci", "build", "perf"],
+    "extra_patterns": [],
+    "suggested_template": ""
   },
 
   "commit": {
@@ -163,6 +165,8 @@ See [AgDR-0315](agdr/AgDR-0315-overlay-tighten-only.md).
 | `ticket.prefix_whitelist` | `/feature`, `/task`, `/bug`, (future) validate-issue-structure.sh | Bracketed title prefixes accepted for tickets (`[Feature]`, `[Chore]`, …). |
 | `ticket.label_priority_scheme` | `/feature`, `/bug`, `/task`, (future) batch skill | Comma-separated priority label scheme. Teams using `P0/P1/P2/P3` vs. `priority-p0/priority-p1/…` configure here. |
 | `branch.type_whitelist` | `validate-branch-name.sh` | Acceptable branch-name prefixes (`feature/`, `fix/`, …). |
+| `branch.extra_patterns` | `validate-branch-name.sh` | Extra whole-name shapes accepted on top of `{type}/{TICKET-ID}-{description}`: extended regexes, empty by default. For tracker-native names such as Jira's "Create branch" output. See [Tracker-native branch names](#tracker-native-branch-names-branchextra_patterns). |
+| `branch.suggested_template` | `/start-ticket` (`_lib-branch-suggest.sh`) | Template for the branch name `/start-ticket` suggests. Empty by default (today's `<type>/<TICKET-ID>-<slug>` shape). Tokens: `{type}`, `{id}`, `{title_slug}`. See [Suggested branch template](#suggested-branch-template-branchsuggested_template). |
 | `commit.type_whitelist` | `validate-commit-format.sh` | Conventional-commit types for commit subjects. |
 | `pr.title_type_whitelist` | `validate-pr-create.sh`, `pr-title-check.yml` (CI) | Conventional-commit types for PR titles. |
 | `external_contributions` | `validate-pr-create.sh` | Repositories you contribute to but do **not** govern. See below. |
@@ -170,9 +174,96 @@ See [AgDR-0315](agdr/AgDR-0315-overlay-tighten-only.md).
 | `review_identity` | `tracker_review_submit` in `_lib-tracker.sh` | Opt-in GitHub App identity for `gh` reviews. Default `kind` is `operator`. See [Reviewer GitHub App](#reviewer-github-app-review_identity) and [AgDR-0235](agdr/AgDR-0235-reviewer-github-app.md). |
 | `review_markers.extra_review_agents` | `_lib-review-markers.sh` (`review_caller_class`), `block-reviewer-repo-mutation.sh`, `block-reviewer-ci-wait.sh`, `warn-review-marker-write.sh`, `require-active-ticket.sh`, `auto-code-review.sh`, `limit-reviewer-writes.sh` | Adds exact review types. See [Add your own review agent types](hooks-fail-closed.md#add-your-own-review-agent-types). |
 | `qa.pre_merge_offer` | `/code-review` | Controls the advisory pre-merge QA offer after Rex approves. Default: `ask`. |
+| `merge.rebase_carry_over` | `block-unreviewed-merge.sh`, `/approve-merge` (`rex_approval_carries_over`) | When `true`, a clean rebase carries the Rex and human approval markers over. Default: `true`. Set `false` to accept only base-merge carry-over. See [AgDR-0330](agdr/AgDR-0330-rebase-carry-over-and-change-fingerprint.md). |
+| `merge.dependents` | `/approve-merge` (`merge_refresh_required`) | Optional map from a path glob to the globs that depend on it. A base change on one side of a pair, with a PR file on the other side, requires the branch update. Default: `{}`. |
 | `merge.approval_quiz` | `/approve-merge` | When `true`, runs the opt-in comprehension check before the CEO marker write. Default: `false`. Pass `--quiz` for one run. See [Approval quiz](#approval-quiz-mergeapproval_quiz). |
 | `leak_protection.public_framework_repos` | `check-private-refs-*.sh`, `block-private-refs-in-public-repos.sh` | Known-public `owner/repo` slugs. Origin identity is exempt when origin matches an entry. |
 | `leak_protection.origin_verified_public` | `check-private-refs-staged.sh`, `check-private-refs-runtime.sh` | Exact origin `owner/repo` slug recorded by `/setup` or `/update` after `gh` confirms visibility is PUBLIC. Hooks stay offline and fail closed when this key is missing or does not match origin. See AgDR-0190. |
+
+### Tracker-native branch names (`branch.extra_patterns`)
+
+Some trackers name branches themselves. Jira's **Create branch** action
+produces `<KEY>-<number>-<summary-slug>` with no `type/` prefix. Jira uses
+that exact name to link the branch (and its PR) back to the ticket. Renaming
+it to `{type}/{TICKET-ID}-{description}` breaks the link, so the adopter either
+loses the integration or works around the hook.
+
+`branch.extra_patterns` holds extra shapes the gate accepts:
+
+```json
+{
+  "branch": {
+    "extra_patterns": ["^(ABC|JIRA)-[0-9]+-[a-z0-9]+(-[a-z0-9]+)*$"]
+  }
+}
+```
+
+- Each entry is an extended regex (ERE) matched against the **whole** branch
+  name, not a substring.
+- A match passes the gate. No match falls through to the normal
+  `type/` rule, unchanged.
+- The list is empty by default, so an adopter who does not set it keeps
+  today's behaviour exactly.
+- The hook checks every entry before it matches any. A bad entry fails
+  **closed**: the hook blocks and names it. An entry is bad when it is an
+  invalid regex, is not a string, or holds a newline. A value that is not an
+  array is bad too. A malformed list never widens the gate by accident.
+- Write portable POSIX ERE, such as `[0-9]`. Do not use `\d` or backreferences.
+  The hook uses the grep on the machine, and BSD grep (macOS) and GNU grep
+  (Linux) differ on those. A backreference pattern can also run for a long
+  time on BSD grep. The hook ignores an empty-string entry.
+- A broad pattern such as `.*` turns off the branch-name check for every branch
+  that reaches this key. That choice belongs to the adopter. Protected-branch
+  rules, trunk names and `orbit/` records checks still apply first.
+- The gate reads this key only from the ops fork's `.claude/project-config.json`.
+  It applies to every managed project that session pushes to. A pattern for one
+  project's tracker also accepts that shape in the others.
+- The array replaces the default array (standard merge rule), so copy any
+  entries you want to keep.
+
+This key relaxes the branch-**name** check only. Every other gate still
+applies: ticket first, secrets, commit format, PR title, review and merge
+approval. See me2resh/apexyard#2083.
+
+### Suggested branch template (`branch.suggested_template`)
+
+`/start-ticket` writes a `suggested_branch` into the ticket marker. By default
+it is `<type>/<TICKET-ID>-<slug>`, with the slug capped at 40 characters.
+Some trackers name branches themselves: Jira's **Create branch** action
+produces `<KEY>-<number>-<summary-slug>`, and that exact name is what keeps the
+branch linked to the ticket. Set a template to suggest that shape instead:
+
+```json
+{
+  "branch": {
+    "suggested_template": "{id}-{title_slug}"
+  }
+}
+```
+
+Tokens:
+
+| Token | Value |
+| --- | --- |
+| `{type}` | Branch type, guessed from the title prefix. `[Feature]` and `[Feat]` give `feature`. `[Bug]` and `[Fix]` give `fix`. `[Test]` and `[Testing]` give `test`. `[Docs]`, `[Chore]`, `[Refactor]`, `[CI]`, `[Spike]`, `[Prototype]` and `[Perf]` give the lowercase word. Any other prefix gives `feature`. |
+| `{id}` | The TICKET-ID the skill resolved (`GH-123`, `ABC-123`, …). |
+| `{title_slug}` | Kebab-case slug of the **full** title, stopwords trimmed from the edges, no length cap. |
+
+- The key is empty by default, so the built-in shape stays the same.
+- Both routes use the same builder. `bin/apexyard-start-ticket` builds the
+  suggestion on the headless route. `active_ticket_write_from_file` builds it
+  on the Write fallback when the fields file leaves `suggested_branch` out.
+- `{title_slug}` has no length cap. The 40-character cap belongs to the built-in
+  default only, because the point of a tracker-native name is to match the
+  tracker's own slug.
+- An unknown token, or a rendered name that is not a valid git ref, makes the
+  helper write a warning to stderr. The helper then returns the built-in shape.
+  `suggested_branch` is a suggestion, not a gate, so a template typo must not
+  stop a ticket from starting.
+- A template that produces a tracker-native shape also needs a matching
+  `.branch.extra_patterns` entry, or `validate-branch-name.sh` blocks the push.
+
+See me2resh/apexyard#2083.
 
 ### `external_contributions`: repos you contribute to but do not govern
 
@@ -223,9 +314,9 @@ A Rex re-review after a branch update offers QA again according to this setting.
 The offer does not grant merge approval or create a merge gate. Only the human-invoked `/approve-merge` records approval and merges.
 Salim posts a SHA-stamped result on the PR with evidence for every acceptance criterion.
 
-Reuse a complete pre-merge QA PASS only when its stamped SHA matches the merged PR's final head SHA.
+Reuse a complete pre-merge QA PASS only when its stamped SHA matches the merged PR's final head SHA, or carries over to it.
 This is the PR head commit when it merged (the MR head SHA on GitLab).
-A PASS stamped with an earlier head does not count.
+A PASS stamped with an earlier head counts only when `rex_approval_carries_over` returns `true` from that head to the final head (AgDR-0330).
 Accept reports only from the repository owner, a member or a collaborator, or the account that posted the Rex review.
 On GitHub, verify `author_association` of `OWNER`, `MEMBER` or `COLLABORATOR`, or the Rex account match.
 Otherwise, run post-merge QA as usual.

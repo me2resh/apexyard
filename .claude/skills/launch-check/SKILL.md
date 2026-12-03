@@ -32,7 +32,7 @@ Run a 10-dimension audit of a project to produce a one-page verdict. Use it at m
 
 ## Deep-dive companions
 
-Each dimension has a dedicated expert skill for investigation beyond the one-line summary. The launch check gives an overview. The expert skills investigate details.
+Each dimension has an expert skill to investigate beyond the one-line summary. The launch check gives an overview. The expert skills investigate details.
 
 | Dimension | Quick check | Deep dive |
 |-----------|------------|-----------|
@@ -220,6 +220,7 @@ Next steps. Pick any, for example "1 3 7", or "8" for none:
 
 - `llms.txt` and `llms-full.txt` at the site root
 - `AGENTS.md` at the repo root
+- The harness map: run `bin/harness-map-check --root <repo>` from the ops fork. Report a missing or stale map as WARN, and recommend `/harness-map map` or `/harness-map refresh`.
 - AI-crawler directives in `robots.txt`, including names such as `GPTBot`, `ClaudeBot`, and `PerplexityBot`
 - JSON-LD citation metadata on article-shaped pages (`author`, `dateModified`, `datePublished`, `publisher`)
 - Estimate the token count of the largest docs page with `char_count / 4`. Flag pages over 25K.

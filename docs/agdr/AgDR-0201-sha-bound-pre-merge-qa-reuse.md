@@ -1,6 +1,8 @@
 # SHA-bound pre-merge QA reuse
 
 > Post-merge QA reuses a complete PASS from a trusted author when its stamp matches the merged PR's final head SHA. A later push invalidates an earlier PASS.
+>
+> Amended by [AgDR-0330](AgDR-0330-rebase-carry-over-and-change-fingerprint.md) (#2192): a PASS at an earlier head also counts when `rex_approval_carries_over` returns `true` from that head to the final head.
 
 ## Context
 

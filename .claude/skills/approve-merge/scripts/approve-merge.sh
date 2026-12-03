@@ -30,9 +30,10 @@ if [ "$REQUIRE_UP_TO_DATE" != false ]; then
     true)
       BASE_MERGE_COMMIT_SHA=$(gh api "repos/${REPO}/compare/${BASE}...${HEAD_SHA}" -q '.merge_base_commit.sha') || fail 10 'Cannot verify base changes. Refresh required.'
       SHARED_PATTERNS=$(config_get '.merge.shared_file_patterns[]') || fail 10 'Cannot read shared file patterns. Refresh required.'
-      REFRESH=$(merge_refresh_required "$REPO" "$BASE" "$PR" "$BASE_MERGE_COMMIT_SHA" "$SHARED_PATTERNS") || fail 10 'Cannot verify refresh requirements.'
+      DEPENDENTS=$(config_get '.merge.dependents // {} | tojson') || fail 10 'Cannot read merge dependents. Refresh required.'
+      REFRESH=$(merge_refresh_required "$REPO" "$BASE" "$PR" "$BASE_MERGE_COMMIT_SHA" "$SHARED_PATTERNS" "$DEPENDENTS") || fail 10 'Cannot verify refresh requirements.'
       if [ "$REFRESH" = skippable ]; then
-        printf '%s\n' 'Refresh skipped: base changes overlap neither PR files nor shared file patterns.' >&2
+        printf '%s\n' 'Refresh skipped: base changes overlap no PR file, shared file pattern or mapped dependent.' >&2
       else
         fail 10 "PR #$PR is behind its base branch ($BASE) and the base's new commits touch a file this PR shares.
 Before this can merge:

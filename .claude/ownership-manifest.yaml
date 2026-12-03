@@ -132,6 +132,8 @@ paths:
     owner: shared
   - glob: "AGENTS.md"
     owner: shared
+  - glob: "GEMINI.md"
+    owner: shared
   - glob: "README.md"
     owner: shared
   - glob: ".gitignore"
