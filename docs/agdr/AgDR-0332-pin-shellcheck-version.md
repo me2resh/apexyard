@@ -37,5 +37,5 @@ Chosen: **pin `version: v0.11.0`**, because a lint tool must not change under op
 ## Consequences
 
 - The ShellCheck job runs v0.11.0 until a PR moves the pin.
-- Step 2 of #2206 fixes the 7 warnings and moves the pin to v0.12.0.
+- Step 2 of #2206 fixes the warnings and moves the pin to v0.12.0. Step 2 is done: the pin is v0.12.0 and the job reports 0 warnings.
 - Dependabot does not track the binary version. A person moves the pin.
