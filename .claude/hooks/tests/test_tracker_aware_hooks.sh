@@ -618,7 +618,7 @@ got_state=$(echo "$out" | jq -r '.state')
 got_labels=$(echo "$out" | jq -r '.labels | join(",")')
 got_body=$(echo "$out" | jq -r '.body')
 # body must survive (#761) — the migration gate reads .description for the AgDR link.
-if [ "$got_state" = "In Progress" ] && [ "$got_labels" = "a,b" ] && echo "$got_body" | grep -q "AgDR-0001-schema-migration.md"; then
+if [ "$got_state" = "In Progress" ] && [ "$got_labels" = "a,b" ] && grep -q "AgDR-0001-schema-migration.md" <<<"$got_body"; then
   record_pass "lib: tracker_view (linear) flattens state.name + label objects, maps description→body"
 else
   record_fail "lib: tracker_view (linear) flattens state.name + label objects, maps description→body" "got state='$got_state' labels='$got_labels' body='$got_body'"
@@ -654,7 +654,7 @@ got_state=$(echo "$out" | jq -r '.state')
 got_title=$(echo "$out" | jq -r '.title')
 got_labels=$(echo "$out" | jq -r '.labels | join(",")')
 got_body=$(echo "$out" | jq -r '.body')
-if [ "$got_state" = "To Do" ] && [ "$got_title" = "S1" ] && [ "$got_labels" = "x,y" ] && echo "$got_body" | grep -q "AgDR-0002-schema-migration.md"; then
+if [ "$got_state" = "To Do" ] && [ "$got_title" = "S1" ] && [ "$got_labels" = "x,y" ] && grep -q "AgDR-0002-schema-migration.md" <<<"$got_body"; then
   record_pass "lib: tracker_view (jira) reads status/summary/labels + flattens ADF description→body"
 else
   record_fail "lib: tracker_view (jira) reads status/summary/labels + flattens ADF description→body" "got state='$got_state' title='$got_title' labels='$got_labels' body='$got_body'"
@@ -674,7 +674,7 @@ got_body=$(
   tracker_clear_cache
   tracker_view JIRA-2 | jq -r '.body'
 )
-if echo "$got_body" | grep -q "AgDR-0003-data-migration.md"; then
+if grep -q "AgDR-0003-data-migration.md" <<<"$got_body"; then
   record_pass "lib: tracker_view (jira) passes through a plain-string (Server/DC) description→body"
 else
   record_fail "lib: tracker_view (jira) passes through a plain-string (Server/DC) description→body" "got body='$got_body'"
@@ -708,7 +708,7 @@ out=$(
 got_state=$(echo "$out" | jq -r '.state')
 got_labels=$(echo "$out" | jq -r '.labels | join(",")')
 got_body=$(echo "$out" | jq -r '.body')
-if [ "$got_state" = "Open" ] && [ "$got_labels" = "backend" ] && echo "$got_body" | grep -q "AgDR-0004-schema-migration.md"; then
+if [ "$got_state" = "Open" ] && [ "$got_labels" = "backend" ] && grep -q "AgDR-0004-schema-migration.md" <<<"$got_body"; then
   record_pass "lib: tracker_view (asana) derives Open from completed + maps notes→body"
 else
   record_fail "lib: tracker_view (asana) derives Open from completed + maps notes→body" "got state='$got_state' labels='$got_labels' body='$got_body'"
@@ -743,7 +743,7 @@ got_state=$(echo "$out" | jq -r '.state')
 got_url=$(echo "$out" | jq -r '.url')
 got_body=$(echo "$out" | jq -r '.body')
 got_labels=$(echo "$out" | jq -r '.labels | join(",")')
-if [ "$got_state" = "OPEN" ] && [ "$got_url" = "https://gitlab/g/p/-/issues/1" ] && [ "$got_labels" = "migration,backend" ] && echo "$got_body" | grep -q "AgDR-0001-schema-migration.md"; then
+if [ "$got_state" = "OPEN" ] && [ "$got_url" = "https://gitlab/g/p/-/issues/1" ] && [ "$got_labels" = "migration,backend" ] && grep -q "AgDR-0001-schema-migration.md" <<<"$got_body"; then
   record_pass "lib: tracker_view (glab) normalises opened→OPEN, web_url→url, description→body"
 else
   record_fail "lib: tracker_view (glab) normalises opened→OPEN, web_url→url, description→body" "got state='$got_state' url='$got_url' body='$got_body' labels='$got_labels'"
