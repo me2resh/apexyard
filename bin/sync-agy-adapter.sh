@@ -21,24 +21,100 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
 CHECK=0
+CHECK_SUBAGENT_LAYOUT=0
+LAYOUT_DIR=""
 
 usage() {
   cat <<'USAGE'
 Usage: bin/sync-agy-adapter.sh [--check] [--root <path>]
+       bin/sync-agy-adapter.sh --check-subagent-layout [<brain-dir>]
 
 Generate .agents/hooks.json for agy from .claude/settings.json. Every entry
 runs harness-adapters/agy/agy-hook.sh, which runs the unmodified gates.
 
 Options:
-  --check      Do not write. Exit non-zero when .agents/hooks.json is missing
-               or differs from the generated output.
-  --root PATH  Fork root to use instead of this script's parent.
+  --check                        Do not write. Exit non-zero when .agents/hooks.json
+                                 is missing or differs from the generated output.
+  --check-subagent-layout [DIR]  Read-only probe of agy brain transcripts and
+                                 messages under DIR (default: ~/.gemini/antigravity-cli/brain).
+                                 Prints OK or NO_DATA (exit 0), or DRIFT (exit 1).
+  --root PATH                    Fork root to use instead of this script's parent.
 USAGE
+}
+
+check_subagent_layout() {
+  local dir="$1" conv logs_dir tp mdir mf
+  local spawn_transcripts=0 spawn_matched=0 msg_files=0 parent_msg_matched=0
+  command -v jq >/dev/null 2>&1 || { echo "ERROR: jq is required" >&2; exit 1; }
+  if [ ! -d "$dir" ]; then
+    echo "NO_DATA: brain directory $dir does not exist; no agy subagent transcripts found."
+    exit 0
+  fi
+  for conv in "$dir"/*; do
+    [ -d "$conv" ] && [ ! -L "$conv" ] || continue
+    logs_dir="$conv/.system_generated/logs"
+    if [ -d "$logs_dir" ] && [ ! -L "$logs_dir" ]; then
+      for tp in "$logs_dir/transcript_full.jsonl" "$logs_dir/transcript.jsonl"; do
+        [ -f "$tp" ] && [ ! -L "$tp" ] || continue
+        if grep -qE 'Created the following subagent:|"invoke_subagent"|invoke_subagent' "$tp" 2>/dev/null; then
+          spawn_transcripts=$((spawn_transcripts + 1))
+          if jq -e '
+            select(type == "object" and (.step_index | type == "number") and (.content | type == "string")
+                   and (.content | test("Created the following subagent:[\\s\\S]*?\"conversationId\"[[:space:]]*:[[:space:]]*\"[A-Za-z0-9_-]+\"")))
+          ' "$tp" >/dev/null 2>&1; then
+            spawn_matched=$((spawn_matched + 1))
+          fi
+        fi
+        break
+      done
+    fi
+    mdir="$conv/.system_generated/messages"
+    if [ -d "$mdir" ] && [ ! -L "$mdir" ]; then
+      for mf in "$mdir"/*.json; do
+        [ -f "$mf" ] && [ ! -L "$mf" ] || continue
+        msg_files=$((msg_files + 1))
+        if jq -e '
+          type == "object"
+          and (.renderDetails? | type == "object")
+          and .renderDetails.messageTitle == "Message from Parent Agent"
+          and (.sender | type == "string" and test("\\A[A-Za-z0-9_-]+\\z"))
+        ' "$mf" >/dev/null 2>&1; then
+          parent_msg_matched=$((parent_msg_matched + 1))
+        fi
+      done
+    fi
+  done
+
+  if [ "$spawn_transcripts" -eq 0 ] && [ "$msg_files" -eq 0 ]; then
+    echo "NO_DATA: no agy subagent transcripts or message files found under $dir."
+    exit 0
+  fi
+  if [ "$spawn_matched" -gt 0 ] && [ "$parent_msg_matched" -gt 0 ]; then
+    echo "OK: matched $spawn_matched subagent transcript layout(s) and $parent_msg_matched parent-message file(s) under $dir."
+    exit 0
+  fi
+  if [ "$spawn_transcripts" -gt 0 ] && [ "$spawn_matched" -eq 0 ]; then
+    echo "DRIFT: found $spawn_transcripts transcript(s) mentioning subagent spawns under $dir, but none matched step_index + 'Created the following subagent:' + conversationId." >&2
+    exit 1
+  fi
+  if [ "$parent_msg_matched" -eq 0 ]; then
+    echo "DRIFT: found $spawn_matched subagent spawn transcript(s) and $msg_files message file(s) under $dir, but none matched renderDetails.messageTitle == 'Message from Parent Agent' with a valid sender." >&2
+    exit 1
+  fi
+  echo "DRIFT: found $parent_msg_matched parent-message file(s) under $dir, but no matching parent transcript spawn layout." >&2
+  exit 1
 }
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --check) CHECK=1 ;;
+    --check-subagent-layout)
+      CHECK_SUBAGENT_LAYOUT=1
+      if [ "$#" -ge 2 ] && [ "${2#-}" = "$2" ]; then
+        LAYOUT_DIR="$2"
+        shift
+      fi
+      ;;
     --root)
       [ "$#" -ge 2 ] || { echo "ERROR: --root requires a path" >&2; exit 2; }
       ROOT="$2"
@@ -49,6 +125,10 @@ while [ "$#" -gt 0 ]; do
   esac
   shift
 done
+
+if [ "$CHECK_SUBAGENT_LAYOUT" = 1 ]; then
+  check_subagent_layout "${LAYOUT_DIR:-${HOME:-/nonexistent}/.gemini/antigravity-cli/brain}"
+fi
 
 ROOT="$(cd "$ROOT" && pwd -P)"
 SETTINGS="$ROOT/.claude/settings.json"
@@ -126,11 +206,13 @@ budget() { bash "$WRAPPER" --budget "$@"; }
 # The catch-all entry must outlast the slowest gated tool. A tool with no
 # gates still needs the wrapper, so the floor is the agy default.
 MIN_PRETOOLUSE_TIMEOUT=30
+POSTTOOLUSE_TIMEOUT=15
 
 generate() {
-  local claude secs max_secs="$MIN_PRETOOLUSE_TIMEOUT" session_secs command_pre command_session
+  local claude secs max_secs="$MIN_PRETOOLUSE_TIMEOUT" session_secs command_pre command_session command_post
   command_pre="bash $(printf '%s' "$WRAPPER" | jq -Rr @sh) PreToolUse"
   command_session="bash $(printf '%s' "$WRAPPER" | jq -Rr @sh) SessionStart"
+  command_post="bash $(printf '%s' "$WRAPPER" | jq -Rr @sh) PostToolUse"
   for claude in "${CLAUDE_TOOLS[@]}"; do
     secs=$(budget PreToolUse "$claude")
     case "$secs" in ''|*[!0-9]*) echo "ERROR: cannot compute the hook budget for $claude" >&2; return 1 ;; esac
@@ -139,9 +221,11 @@ generate() {
   session_secs=$(budget SessionStart)
   case "$session_secs" in ''|*[!0-9]*) echo "ERROR: cannot compute the SessionStart hook budget" >&2; return 1 ;; esac
   jq -n --arg name "$HOOK_NAME" --arg cp "$command_pre" --argjson tp "$max_secs" \
-    --arg cs "$command_session" --argjson ts "$session_secs" '
+    --arg cs "$command_session" --argjson ts "$session_secs" \
+    --arg cpost "$command_post" --argjson tpost "$POSTTOOLUSE_TIMEOUT" '
     { ($name): (
-        {PreToolUse: [{matcher: ".*", hooks: [{type: "command", command: $cp, timeout: $tp}]}]}
+        {PreToolUse: [{matcher: ".*", hooks: [{type: "command", command: $cp, timeout: $tp}]}],
+         PostToolUse: [{matcher: "invoke_subagent", hooks: [{type: "command", command: $cpost, timeout: $tpost}]}]}
         + (if $ts > 0 then {SessionStart: [{type: "command", command: $cs, timeout: $ts}]} else {} end)
       ) }'
 }

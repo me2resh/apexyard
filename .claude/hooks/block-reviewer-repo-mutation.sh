@@ -318,7 +318,7 @@ _brrm_has_marker() {
 # stderr. It does not gate on the legacy file -- the session-scoped check
 # above and below remains the only thing that blocks.
 LEGACY_ACTIVE="$ROOT/.claude/session/active-reviewer"
-SID="${CLAUDE_CODE_SESSION_ID:-}"
+SID="${CLAUDE_CODE_SESSION_ID:-${APEXYARD_SESSION_ID:-}}"
 
 # Remove confirmed heredoc bodies before inspecting command text. Review prose
 # often mentions git verbs; only the command portion should be classified.

@@ -172,7 +172,7 @@ review_body_path() {
 # Output (stdout): the absolute marker path.
 active_reviewer_marker_path() {
   local marker_home="${1:-.}"
-  local sid="${2:-${CLAUDE_CODE_SESSION_ID:-}}"
+  local sid="${2:-${CLAUDE_CODE_SESSION_ID:-${APEXYARD_SESSION_ID:-}}}"
   local repo="${3:-}" pr="${4:-}" kind="${5:-}"
   local base="${marker_home}/.claude/session/active-reviewer"
 
@@ -204,7 +204,7 @@ active_reviewer_marker_path() {
 # The directory that holds this session's per-review markers.
 active_reviewers_dir() {
   local marker_home="${1:-.}"
-  local sid="${2:-${CLAUDE_CODE_SESSION_ID:-}}"
+  local sid="${2:-${CLAUDE_CODE_SESSION_ID:-${APEXYARD_SESSION_ID:-}}}"
   local safe_sid
   safe_sid=$(printf '%s' "${sid:-nosession}" | tr -c 'A-Za-z0-9._-' '_')
   printf '%s/.claude/session/active-reviewers/%s' "$marker_home" "$safe_sid"
@@ -214,7 +214,7 @@ active_reviewers_dir() {
 # Prints every active-reviewer marker file for this session, one per line:
 # the per-review files first, then the legacy single file when it exists.
 active_reviewer_marker_files() {
-  local marker_home="${1:-.}" sid="${2:-${CLAUDE_CODE_SESSION_ID:-}}"
+  local marker_home="${1:-.}" sid="${2:-${CLAUDE_CODE_SESSION_ID:-${APEXYARD_SESSION_ID:-}}}"
   local d f legacy
   d=$(active_reviewers_dir "$marker_home" "$sid")
   if [ -d "$d" ]; then
@@ -314,7 +314,7 @@ review_caller_class() {
     return 0
   fi
   if [ -n "$aid" ]; then
-    sid="${CLAUDE_CODE_SESSION_ID:-}"
+    sid="${CLAUDE_CODE_SESSION_ID:-${APEXYARD_SESSION_ID:-}}"
     [ -n "$sid" ] || sid=$(printf '%s' "$input" | jq -r '.session_id // empty' 2>/dev/null || true)
     if [ -n "$home" ] && active_reviewer_any_marker "$home" "$sid"; then
       printf 'reviewer'

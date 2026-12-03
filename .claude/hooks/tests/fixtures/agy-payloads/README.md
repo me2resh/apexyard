@@ -43,5 +43,9 @@ Every file carries the common fields of agy's bundled contract:
 | `manage_task-kill.json` | `manage_task` | live: `Action`, `TaskId` | `ask` |
 | `manage_task-status.json` | `manage_task` | binary json tags: `Action`, `TaskId` | `ask` |
 | `manage_task-send_input.json` | `manage_task` | live: `Action`, `TaskId`, `Input` | `deny`, keystroke reason |
-| `unknown-tool.json` | `invoke_subagent` | name from the agy binary, no args | `deny`, not routed |
+| `unknown-tool.json` | `browser_subagent` | name from the agy binary, no args | `deny`, not routed |
+| `define_subagent.json` | `define_subagent` | live: `Name`, `Description`, `SystemPrompt`, `EnableWriteTools`, `EnableMCPTools`, `EnableSubagentTools` | `ask` (a non-review `Name`) |
+| `invoke_subagent.json` | `invoke_subagent` | live: `TypeName`, `Role`, `Prompt`, `Workspace` | `deny`: a `code-reviewer` spawn with no verified `define_subagent` in the conversation |
+| `send_message.json` | `send_message` | live: `Recipient`, `Message` | `ask` |
+| `manage_subagents.json` | `manage_subagents` | tool list: `Action` | `ask` |
 | `session_start.json` | SessionStart | bundled contract | nested `systemMessage` step |

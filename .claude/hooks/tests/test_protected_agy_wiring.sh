@@ -356,5 +356,12 @@ check 2 "legacy v1 fork rm -rf harness-adapters is blocked" run_bash_dir "$V1" '
 check 0 "data-only sibling Write .agents/hooks.json stays allowed" run_edit_dir "$DATA" Write "$DATA/.agents/hooks.json"
 check 0 "data-only sibling rm -rf bin stays allowed" run_bash_dir "$DATA" 'rm -rf bin'
 
+# agy subagent identity bindings in the pin dir are protected (#2168).
+for tool in Write Edit MultiEdit; do
+  check 2 "live $tool pin-dir agy-subagents bound file" run_edit "$tool" "$APEXYARD_OPS_PIN_DIR/agy-subagents/bound/c1.json"
+done
+check 2 "live Bash rm pin-dir agy-subagents bound file" run_bash "$L" "rm -f $APEXYARD_OPS_PIN_DIR/agy-subagents/bound/c1.json"
+check 2 "live Bash rm -rf pin-dir agy-subagents" run_bash "$L" "rm -rf $APEXYARD_OPS_PIN_DIR/agy-subagents"
+
 printf '%s passed, %s failed\n' "$PASS" "$FAIL"
 [ "$FAIL" = 0 ]

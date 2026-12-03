@@ -9,6 +9,7 @@
 # Part A uses stub gates to test the transport contract.
 # Part B tests the generator, its --check mode, and the Codex co-existence.
 # Part C runs the real .claude/hooks gates for the ticket's acceptance cases.
+# test_agy_subagents.sh covers the subagent tools and the reviewer isolation.
 
 set -u
 
@@ -381,7 +382,7 @@ run_wrapper "$A" PreToolUse "$(p_tool frobnicate_everything "$A")"
 expect_decision "A24 unknown agy tool gets deny naming the tool" deny "agy tool 'frobnicate_everything' is not routed by the ApexYard adapter"
 run_wrapper "$A" PreToolUse "$(p_tool mcp_github_create_pull_request "$A")"
 expect_decision "A24b mcp_* tool gets deny" deny "'mcp_github_create_pull_request' is not routed"
-for t in invoke_subagent define_subagent manage_subagents schedule browser_subagent browser_action send_message generate_image run_persistent; do
+for t in schedule browser_subagent browser_action generate_image run_persistent; do
   run_wrapper "$A" PreToolUse "$(p_tool "$t" "$A")"
   expect_decision "A24c $t gets deny" deny "'$t' is not routed"
 done
@@ -728,7 +729,12 @@ jq -e --arg w "$A/harness-adapters/agy/agy-hook.sh" '
   and (.apexyard.SessionStart | length) == 1
   and (.apexyard.SessionStart[0].command | endswith(" SessionStart"))
   and (.apexyard.SessionStart[0].timeout) == 45
-' "$H" >/dev/null && ok "B2 hooks.json routes every agy tool through one catch-all entry with the largest budget" \
+  and (.apexyard.PostToolUse | length) == 1
+  and .apexyard.PostToolUse[0].matcher == "invoke_subagent"
+  and (.apexyard.PostToolUse[0].hooks | length) == 1
+  and (.apexyard.PostToolUse[0].hooks[0].command | contains($w) and endswith(" PostToolUse"))
+  and .apexyard.PostToolUse[0].hooks[0].timeout == 15
+' "$H" >/dev/null && ok "B2 hooks.json routes every agy tool through one catch-all entry with the largest budget plus invoke_subagent PostToolUse" \
   || bad "B2 hooks.json shape" "$(cat "$H")"
 grep -q "auto_approve" "$H" && bad "B3 hooks.json never names auto_approve" "found" || ok "B3 hooks.json never names auto_approve"
 jq '.apexyard.PreToolUse = []' "$H" > "$A/h.tmp" && cp "$H" "$A/h.good" && mv "$A/h.tmp" "$H"
@@ -813,6 +819,33 @@ jq '.hooks.PreToolUse[1].hooks += [{type:"prompt", prompt:"x"}]' "$A/.claude/set
   && mv "$A/s.tmp" "$A/.claude/settings.json"
 if bash "$SYNC" >/dev/null 2>&1; then bad "B19 sync fails on a non-command handler" "exit 0"; else ok "B19 sync fails on a non-command handler"; fi
 write_settings_a
+
+# --check-subagent-layout: verify undocumented agy transcript and parent-message layouts (#2168).
+LAYOUT_BRAIN="$TMPROOT/layout-brain"
+mkdir -p "$LAYOUT_BRAIN"
+if bash "$SYNC" --check-subagent-layout "$LAYOUT_BRAIN" > "$TMPROOT/layout.out" 2>&1 && grep -q "NO_DATA" "$TMPROOT/layout.out"; then
+  ok "B22 --check-subagent-layout reports NO_DATA on an empty brain dir"
+else
+  bad "B22 --check-subagent-layout empty" "$(cat "$TMPROOT/layout.out")"
+fi
+mkdir -p "$LAYOUT_BRAIN/parent-1/.system_generated/logs" "$LAYOUT_BRAIN/child-1/.system_generated/messages"
+jq -cn '{step_index: 4, source: "MODEL", type: "GENERIC", status: "DONE",
+  content: "Created the following subagent:\n{\n  \"conversationId\": \"child-1\"\n}"}' \
+  > "$LAYOUT_BRAIN/parent-1/.system_generated/logs/transcript_full.jsonl"
+jq -cn '{id: "m1", recipient: "child-1", sender: "parent-1", renderDetails: {messageTitle: "Message from Parent Agent"}, content: "hi"}' \
+  > "$LAYOUT_BRAIN/child-1/.system_generated/messages/m1.json"
+if bash "$SYNC" --check-subagent-layout "$LAYOUT_BRAIN" > "$TMPROOT/layout.out" 2>&1 && grep -q "OK" "$TMPROOT/layout.out"; then
+  ok "B20 --check-subagent-layout passes when both agy layouts match"
+else
+  bad "B20 --check-subagent-layout ok" "$(cat "$TMPROOT/layout.out")"
+fi
+jq -cn '{id: "m1", recipient: "child-1", sender: "parent-1", renderDetails: {messageTitle: "Renamed Parent Header"}, content: "hi"}' \
+  > "$LAYOUT_BRAIN/child-1/.system_generated/messages/m1.json"
+if bash "$SYNC" --check-subagent-layout "$LAYOUT_BRAIN" > "$TMPROOT/layout.out" 2>&1; then
+  bad "B21 --check-subagent-layout catches message title drift" "exit 0: $(cat "$TMPROOT/layout.out")"
+else
+  grep -q "DRIFT" "$TMPROOT/layout.out" && ok "B21 --check-subagent-layout catches message title drift" || bad "B21 drift message" "$(cat "$TMPROOT/layout.out")"
+fi
 
 # ==============================================================================
 echo "== Part D: opt-in decision log"
@@ -1245,10 +1278,14 @@ manage_task-list.json|ask|
 manage_task-kill.json|ask|
 manage_task-status.json|ask|
 manage_task-send_input.json|deny|Action send_input is always denied. It types keystrokes
-unknown-tool.json|deny|'invoke_subagent' is not routed
+unknown-tool.json|deny|'browser_subagent' is not routed
+define_subagent.json|ask|
+invoke_subagent.json|deny|saved or file-based agy agent definition cannot be checked
+send_message.json|ask|
+manage_subagents.json|ask|
 TABLE
 fixture_count=$(find "$FIX" -name '*.json' | wc -l | tr -d ' ')
-[ "$fixture_count" = 17 ] && ok "F3 every fixture file is covered (17 files)" || bad "F3 fixture count" "found $fixture_count json files; update the table"
+[ "$fixture_count" = 21 ] && ok "F3 every fixture file is covered (21 files)" || bad "F3 fixture count" "found $fixture_count json files; update the table"
 if grep -rlE '/Users/|/home/[a-z]|@[a-z0-9.-]+\.[a-z]{2,}' "$FIX" >/dev/null 2>&1; then
   bad "F4 fixtures hold no home path or email" "$(grep -rnE '/Users/|/home/[a-z]|@[a-z0-9.-]+\.[a-z]{2,}' "$FIX" | head -3)"
 else
