@@ -76,7 +76,7 @@ The CLI sends the event only when you set `APEXYARD_TELEMETRY_URL` to an endpoin
 The event has four fields: a random install id, the CLI version, your operating system, and the agent tool.
 It never holds a repo, organisation, user name, path or code.
 Set `APEXYARD_TELEMETRY=0` to switch the ping off. The CLI prints a notice on first run.
-The notice says what happens in your setup: nothing is sent, or the four fields go to your endpoint.
+The notice says what happens in your setup: the CLI sends nothing, or it sends the four fields to your endpoint.
 
 Go to Step 2.
 
