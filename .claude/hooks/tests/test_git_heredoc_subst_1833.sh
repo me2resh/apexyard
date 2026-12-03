@@ -120,6 +120,10 @@ def make_tree(src, label, stub_gates):
 
 (tmp / "bin").mkdir()
 (tmp / "bin" / "bash").symlink_to("/bin/bash")
+# The commit gates run with cwd=tmp. check-secrets.sh blocks when its staged
+# scan fails (#2169), so tmp must be a repository. The branch is not an
+# integration branch, so the commit gates allow it.
+subprocess.run(["git", "init", "-q", "-b", "fixture", str(tmp)], check=True)
 time_tree = make_tree(hooks, "new-time", stub_gates=False)
 route_tree = make_tree(hooks, "new-route", stub_gates=True)
 
