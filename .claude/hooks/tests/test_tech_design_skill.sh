@@ -9,11 +9,11 @@ from pathlib import Path
 import re
 import sys
 root = Path(sys.argv[1])
-p = root / '.claude/skills/approach/SKILL.md'
+p = root / '.claude/skills/tech-design/SKILL.md'
 s = p.read_text() if p.exists() else ''
 t = (root / '.github/PULL_REQUEST_TEMPLATE.md').read_text()
 checks = {
-    'Heavy-only refusal': 'Lean or Standard: use the PR-body Approach section. /approach runs only for Heavy changes.' in s,
+    'Heavy-only refusal': 'Lean or Standard: use the PR-body Approach section. /tech-design runs only for Heavy changes.' in s,
     'writing rule first': bool(re.search(r'## Step 1:.*\n\nRead `.claude/rules/writing-standard.md`', s)),
     'writing checklist last': s.rstrip().endswith('Fix each failure before you report completion.'),
     'framework profile': 'controlled technical writing profile' in s,

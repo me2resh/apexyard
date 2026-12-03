@@ -32,6 +32,7 @@
   },
   "skills": {
     "approach":             "planning",
+    "tech-design":          "planning",
     "split-portfolio":      "planning",
     "accessibility-audit":  "review",
     "compliance-check":     "review",
