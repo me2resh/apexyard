@@ -25,7 +25,11 @@ telemetry_notice_once() (
   [ ! -e "$config_dir/telemetry-notice-shown" ] || return 0
   umask 077
   mkdir -p "$config_dir" || return 0
-  printf '%s\n' "ApexYard sends one anonymous install event when you run 'apexyard init'. It holds four fields: a random install id, the CLI version, your operating system, and the agent tool you chose. It never holds a repository, organisation, user name, path or code. To turn it off, set APEXYARD_TELEMETRY=0." >&2
+  if [ -z "${APEXYARD_TELEMETRY_URL:-}" ]; then
+    printf '%s\n' "ApexYard install ping: this release sends nothing. The ping is a dry run. When you run 'apexyard init', it prints the install event and does not send it. To switch the ping off, set APEXYARD_TELEMETRY=0." >&2
+  else
+    printf '%s\n' "ApexYard sends one anonymous install event to $APEXYARD_TELEMETRY_URL when you run 'apexyard init'. It holds four fields: a random install id, the CLI version, your operating system, and the agent tool you chose. It never holds a repository, organisation, user name, path or code. To switch the ping off, set APEXYARD_TELEMETRY=0." >&2
+  fi
   : > "$config_dir/telemetry-notice-shown"
 )
 telemetry_payload() {

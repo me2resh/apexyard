@@ -71,11 +71,12 @@ to record your agent tool. Add `--dry-run` to see the plan only.
 To update later, run `apexyard update`. It shows which files change and who
 owns them, then starts `/update`. Use `apexyard update --check` to preview only.
 
-When the CLI has an install endpoint, `apexyard init` sends one anonymous install event.
-The event contains a random install id, the CLI version, your operating system, and the agent tool.
+The install ping is a dry run in this release. `apexyard init` prints the install event and sends nothing.
+The CLI sends the event only when you set `APEXYARD_TELEMETRY_URL` to an endpoint.
+The event has four fields: a random install id, the CLI version, your operating system, and the agent tool.
 It never holds a repo, organisation, user name, path or code.
-Today the CLI has no endpoint. The CLI prints the event and sends
-nothing. Set `APEXYARD_TELEMETRY=0` to stop these events. The CLI prints a notice on first run.
+Set `APEXYARD_TELEMETRY=0` to switch the ping off. The CLI prints a notice on first run.
+The notice says what happens in your setup: nothing is sent, or the four fields go to your endpoint.
 
 Go to Step 2.
 
