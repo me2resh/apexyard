@@ -31,7 +31,8 @@ check 'dry-run notice' grep -q 'this release sends nothing. The ping is a dry ru
 check 'dry-run notice off switch' grep -q 'set APEXYARD_TELEMETRY=0' "$sb/default.out"
 check 'dry-run notice has no send claim' /bin/bash -c '! grep -q "sends one anonymous" "$1"' _ "$sb/default.out"
 export APEXYARD_TELEMETRY_URL=http://test.invalid/x
-check 'reset notice marker' rm -f "$XDG_CONFIG_HOME/apexyard/telemetry-notice-shown"
+# The dry-run notice marker from the default run must not hide the endpoint notice.
+check 'dry-run marker exists before endpoint' test -e "$XDG_CONFIG_HOME/apexyard/telemetry-notice-shown"
 check 'stub init succeeds' run_init sent --agent codex
 check 'endpoint notice' grep -q 'ApexYard sends one anonymous install event to http://test.invalid/x when you run' "$sb/sent.out"
 check 'endpoint notice fields' grep -q 'a random install id, the CLI version, your operating system, and the agent tool' "$sb/sent.out"
@@ -54,7 +55,9 @@ check 'disabled init succeeds' run_init disabled
 check 'disabled no notice or ping' /bin/bash -c '! grep -Eq "ApexYard sends|ApexYard install ping|Install ping" "$1"' _ "$sb/disabled.out"
 check 'disabled no id' test ! -e "$XDG_CONFIG_HOME/apexyard/install-id"
 check 'disabled no marker' test ! -e "$XDG_CONFIG_HOME/apexyard/telemetry-notice-shown"
+check 'disabled no endpoint marker' test ! -e "$XDG_CONFIG_HOME/apexyard/telemetry-notice-endpoint-shown"
 check 'disabled no request' test ! -e "$CURL_LOG"
+check 'disabled endpoint no notice' /bin/bash -c '! grep -q "ApexYard sends" "$1"' _ "$sb/disabled.out"
 export APEXYARD_TELEMETRY=1 XDG_CONFIG_HOME="$sb/config"
 if run_init invalid --agent invalid; then rc=0; else rc=$?; fi
 check 'invalid agent rejected' test "$rc" = 2
