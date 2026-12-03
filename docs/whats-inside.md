@@ -209,7 +209,7 @@ The full skill list, with one line for each skill, is in [`docs/claude-md-refere
 - **Planning & tickets**: `/scaffold`, `/write-spec`, `/plan-initiative`, `/feature`, `/bug`, `/task` (and `/task --batch`), `/spike` (and `/spike --close`), `/prototype` (and `/prototype --close`), `/walking-skeleton`, `/migration`, `/investigation`, `/idea`
 - **Review & decisions**: `/decide`, `/agdr`, `/code-review`, `/security-review`, `/design-review`, `/challenge`, `/approve-merge`, `/explain-pr`, `/approve-design`, `/approve-architecture`
 - **Audits**: `/launch-check`, `/threat-model`, `/accessibility-audit`, `/compliance-check`, `/analytics-audit`, `/seo-audit`, `/geo-audit`, `/performance-audit`, `/monitoring-audit`, `/docs-audit`, `/mutation-test`, `/audit-deps`
-- **Architecture & diagrams**: `/c4`, `/dfd`, `/approach`, `/tech-vision`, `/journey`, `/feature-diagram`, `/extract-features`, `/process`
+- **Architecture & diagrams**: `/c4`, `/dfd`, `/tech-design`, `/tech-vision`, `/journey`, `/feature-diagram`, `/extract-features`, `/process`
 - **Portfolio**: `/projects`, `/inbox`, `/status`, `/tasks`, `/roadmap`, `/stakeholder-update`, `/fan-out`
 
 ## CI/CD pipelines

@@ -25,7 +25,7 @@ The sections below are REQUIRED — the validate-pr-create hook + Rex check for 
 
 <!-- Optional for Standard changes. Remove this section when it does not apply.
      This section creates no file and triggers no gate.
-     Heavy changes use /approach for a full technical design. -->
+     Heavy changes use /tech-design for a full technical design. -->
 
 ### Delta
 
