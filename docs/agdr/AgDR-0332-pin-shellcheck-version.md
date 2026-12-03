@@ -13,12 +13,12 @@ category: patterns
 
 # Pin the ShellCheck binary version in CI
 
-> In the context of the ShellCheck workflow, facing a new ShellCheck release that failed every PR on 3 Dec 2026, I decided to pin the ShellCheck binary to v0.11.0 through the action's `version` input to achieve a CI result that changes only when the code changes, accepting that CI misses the new 0.12.0 checks until a follow-up PR fixes the 7 new warnings and moves the pin.
+> In the context of the ShellCheck workflow, facing a new ShellCheck release that failed every PR on 3 Dec 2026, I decided to pin the ShellCheck binary to v0.11.0 through the action's `version` input to achieve a CI result that changes only when the code changes, accepting that CI misses the new 0.12.0 checks until a follow-up PR fixes the new warnings (7 in the ticket, 12 in the full scan) and moves the pin.
 
 ## Context
 
 - `.github/workflows/shellcheck.yml` pins the action by commit SHA (`ludeeus/action-shellcheck` 2.0.0), but not the ShellCheck binary. With no `version` input, the action downloads the latest stable release.
-- On 3 Dec 2026 the latest release moved from 0.11.0 to 0.12.0. It reports 7 new warnings (SC2336, SC2337, SC2115, SC2209) in hook files that no open PR changes.
+- On 3 Dec 2026 the latest release moved from 0.11.0 to 0.12.0. It reports new warnings (7 in the ticket, 12 in the full scan) (SC2336, SC2337, SC2115, SC2209) in hook files that no open PR changes.
 - Every PR then failed the "shellcheck .claude/hooks" job, including me2resh/apexyard#2205, which changes none of those files.
 - The owner chose the pin on 3 Dec 2026 (ticket me2resh/apexyard#2206).
 
@@ -37,5 +37,5 @@ Chosen: **pin `version: v0.11.0`**, because a lint tool must not change under op
 ## Consequences
 
 - The ShellCheck job runs v0.11.0 until a PR moves the pin.
-- Step 2 of #2206 fixes the 7 warnings and moves the pin to v0.12.0.
+- Step 2 of #2206 fixes the warnings and moves the pin to v0.12.0. Step 2 is done: the pin is v0.12.0 and the job reports 0 warnings.
 - Dependabot does not track the binary version. A person moves the pin.

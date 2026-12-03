@@ -178,7 +178,7 @@ run_cost_guard_hook() {
 }
 
 # Text-match backstop for direct calls to the menu record writers (AgDR-0104).
-if printf '%s' "$COMMAND" | grep -qE 'record-menu-approval|_lib-menu-approval|menu_approval_write_record'; then
+if grep -qE 'record-menu-approval|_lib-menu-approval|menu_approval_write_record' <<<"$COMMAND"; then
   echo "BLOCKED: model Bash calls must not invoke menu approval writers." >&2
   exit 2
 fi

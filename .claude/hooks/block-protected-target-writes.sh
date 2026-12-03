@@ -592,7 +592,7 @@ pt_simple() {
     fi
     case "$word" in
       env|command|exec|sudo|nice|nohup|time|timeout|gtimeout|stdbuf|ionice)
-        prefix=$word; [ "$prefix" != gtimeout ] || prefix=timeout
+        prefix=$word; [ "$prefix" != gtimeout ] || prefix="timeout"
         [ "$prefix" != timeout ] || need_duration=1
         start=$((start+1)); continue ;;
     esac
