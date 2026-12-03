@@ -38,13 +38,18 @@ The job printed the model banner and then sat silent until the 10-minute job lim
 
 The owner decided on 3 Dec 2026 to add limits and no retry loop.
 
-- **Step time limit:** the drive step runs `timeout -k 15 300 opencode run ...`.
+- **Step time limit:** the drive step runs `timeout -k 15 480 opencode run ...`.
+  The job limit is 12 minutes, so the step limit stays inside it.
+  A first run showed opencode needs up to 256 s to start, so 300 s was too tight.
   The step uses `shell: bash`, so `pipefail` makes a timeout fail the step.
   opencode can ignore SIGTERM, so `-k 15` sends SIGKILL 15 s later.
 - **Provider timeouts:** the scratch repo has `.opencode/opencode.json` with `headerTimeout` 60000, `chunkTimeout` 60000 and `timeout` 180000 for the `opencode` provider.
-  A stalled provider now fails with a named error in about one minute.
-- **Debug log:** `--print-logs --log-level INFO` writes to `opencode-debug.log` through `2>`.
-  The assert step still reads only `turn.log`, so debug lines cannot fake a pass.
-  The artifact upload includes both files.
-- **Fail-fast:** a stalled provider fails the job in under 6 minutes, and the reason is in `opencode-debug.log`.
-  A healthy run is unchanged.
+  A stalled provider now fails with a named error in about one minute after startup.
+- **Output routing:** the turn keeps `2>&1 | tee turn.log`.
+  opencode 1.18.35 prints tool results, including the hook's BLOCKED text, on stderr.
+  The assert step reads `turn.log`, so stderr must stay in it.
+  The turn does not use `--print-logs`, so no debug lines enter `turn.log`.
+- **Debug log:** a step copies opencode's own log from its XDG data directory to `opencode-debug.log`.
+  The artifact upload includes it with `turn.log`.
+- **Fail-fast:** a stalled provider fails the job inside the step limit, and the reason is in `opencode-debug.log`.
+  A healthy run keeps the same routing, so the assert step sees the same text as before.
