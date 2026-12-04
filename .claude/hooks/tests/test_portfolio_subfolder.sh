@@ -2,7 +2,7 @@
 # Test root selection and explicit in-fork portfolio paths.
 set -u
 
-HERE=$(cd "$(dirname "$0")" && pwd)
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
 # shellcheck source=/dev/null
 . "$HERE/_test-session-isolation.sh"
 LIB_DIR=${PORTFOLIO_TEST_LIB_DIR:-$(cd "$HERE/.." && pwd)}
