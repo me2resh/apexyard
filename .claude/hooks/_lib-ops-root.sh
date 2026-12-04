@@ -136,6 +136,12 @@ resolve_ops_root_walk() {
   # normalize the starting point before looking for ops-root anchors.
   start=$(_ops_root_main_worktree "$start")
 
+  # The start directory marker takes priority over child anchors.
+  if [ -f "$start/.apexyard-fork" ]; then
+    printf '%s' "$start"
+    return 0
+  fi
+
   # A caller can start one level above the fork when that enclosing directory
   # is itself a Git repository. The upward walk cannot descend into the fork,
   # so inspect immediate child directories for a single anchored fork before
