@@ -506,6 +506,30 @@ git -C "$tmp/c8" config diff.suppressBlankEmpty true
 GIT_DIFF_OPTS=-u1 expect "C8 GIT_DIFF_OPTS=-u1 and diff.suppressBlankEmpty do not hide a secret typed during a merge" 2 "$tmp/c8"
 expect_line "C8 GIT_DIFF_OPTS=-u1 and diff.suppressBlankEmpty keep the reported location" 'conf:3: hardcoded-secret-assignment'
 
+# P1-P4: comments and file moves do not clear a match.
+# The message must give a remedy that clears a fake fixture match.
+new_repo "$tmp/p1"
+{ printf '// Safe: fake test password.\n'; line comment-fixture-value-x; } > "$tmp/p1/conf"
+git -C "$tmp/p1" add conf
+expect "P1 a comment above a fake fixture does not clear the block" 2 "$tmp/p1" \
+  'conf:2: hardcoded-secret-assignment'
+if grep -qF 'Add a one-line comment above the line' "$tmp/stderr"; then
+  bad "P1 message" "the message gives the comment remedy"
+else
+  ok "P1 message does not give the comment remedy"
+fi
+expect "P2 the message gives the fixture reference remedy" 2 "$tmp/p1" \
+  'Use an unquoted reference on the assignment line.'
+git -C "$tmp/p1" mv conf fixture
+expect "P3 a file move does not clear the block" 2 "$tmp/p1" \
+  'fixture:2: hardcoded-secret-assignment'
+{
+  printf 'fixture_value = "comment-fixture-value-x"\n'
+  printf '%s = fixture_value\n' "$key"
+} > "$tmp/p1/fixture"
+git -C "$tmp/p1" add fixture
+expect "P4 a separate fake value and an unquoted reference clear the block" 0 "$tmp/p1"
+
 echo
 echo "check-secrets merge (#2169): $pass passed, $fail failed"
 [ "$fail" = 0 ]

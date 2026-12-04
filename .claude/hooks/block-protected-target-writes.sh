@@ -26,6 +26,18 @@ if [ "$tool" = apply_patch ]; then
 fi
 if ! hook_is_shell_call "$INPUT"; then
   target=$(jq -er '.tool_input.file_path // .tool_input.notebook_path // empty' <<<"$INPUT") || pt_block "missing edit target (tool_name: $tool)."
+  # Cursor resolves relative StrReplace targets against its workspace.
+  # Keep the current directory for unclear workspace values and other tools.
+  if [ "$tool" = StrReplace ]; then
+    case "$target" in
+      /*) ;;
+      *)
+        workspace=$(jq -er '.workspace_roots | select(type == "array" and length == 1) | .[0] | select(type == "string" and startswith("/"))' <<<"$INPUT" 2>/dev/null) || workspace=""
+        if [ -n "$workspace" ] && [ -d "$workspace" ]; then
+          PT_CWD=$(pt_physical "$workspace") || pt_block 'cannot resolve the effective directory.'
+        fi ;;
+    esac
+  fi
   pt_protected "$target" && pt_block 'the edit target is live hook state. Use an isolated worktree.'
   exit 0
 fi
