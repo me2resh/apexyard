@@ -66,7 +66,7 @@ grep -Fq -- '--paginate --slurp' "$API_CALL"
 HEAD_BRANCH=feature/docs-update check 'branch with a slash' docs
 grep -Fxq 'api --paginate --slurp repos/owner/repo/actions/workflows/tests.yml/runs?event=pull_request&status=success&per_page=100&branch=feature%2Fdocs-update' "$API_CALL"
 rm "$API_CALL"
-HEAD_BRANCH= check 'empty head branch' light
+HEAD_BRANCH='' check 'empty head branch' light
 [ ! -e "$API_CALL" ]
 HEAD_SHA=$docs_head check 'docs directory after a script change' docs
 HEAD_SHA=$green check 'empty delta' light
