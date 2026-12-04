@@ -83,3 +83,7 @@ The schedule becomes active when this workflow reaches the default branch.
 ### 2026-10-19 — No macOS CI runners (#1814, AgDR-0259)
 
 The CEO decision in #1814 removes every macOS matrix leg from `tests.yml`. Light, heavy, and release tiers stay. They now use Linux only (jq-1.7 on light PRs; jq-1.7 and jq-1.8 on heavy, release, merge, nightly, and manual runs). `refresh-ready-prs.yml` no longer runs on push or PR synchronize; it runs on `workflow_dispatch` only. Bash 3.2 and macOS system awk run locally before push, not in CI. See [AgDR-0259](AgDR-0259-no-macos-ci-runners.md).
+
+### 2026-12-04 — Docs tier after a green run (#2161)
+
+A push to a PR selects the docs tier when only docs changed since the last successful `tests` run of the same PR. `bin/select-pr-test-tier.sh` looks up that run through the GitHub API, with the same PR number, PR branch, base branch and base commit. It picks the docs tier only when the run's head is an ancestor of the current head, no merge commit lies between them, and every changed file passes `bin/select-affected-tests.sh --docs-only`. Every unclear case keeps the tier from the whole PR diff: an API error, an incomplete response, a fork PR, a force-push, a rebase or a merge from base. Only the `tier` job gets `actions: read`. Push, schedule and dispatch runs do not change. Reason: review-fix pushes that change only docs ran the 45-minute hook tests again.
