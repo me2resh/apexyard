@@ -350,6 +350,22 @@ fi
 APPROVAL=$(review_marker_path "${CMD_REPO:-unknown}" "$PR_NUMBER" architecture "$MARKER_HOME")
 
 if [ ! -f "$APPROVAL" ]; then
+  # Resolve the head for the message only. The missing marker still blocks.
+  MENU_HEAD=$(resolve_pr_head "$PR_NUMBER" "$CMD_REPO")
+  if ! printf '%s' "$MENU_HEAD" | grep -Eq '^[0-9a-f]{40}$'; then
+    MENU_HEAD='<40-hex head SHA unavailable>'
+  fi
+  DESIGN_APPROVAL=$(review_marker_path "${CMD_REPO:-unknown}" "$PR_NUMBER" design "$MARKER_HOME")
+  if [ -f "$DESIGN_APPROVAL" ] && [ -r "$HOOK_DIR/_lib-menu-approval.sh" ]; then
+    DESIGN_SHA=$(
+      # shellcheck source=/dev/null
+      . "$HOOK_DIR/_lib-menu-approval.sh"
+      menu_approval_record_sha "$DESIGN_APPROVAL"
+    )
+    if [ -n "$DESIGN_SHA" ] && [ "$DESIGN_SHA" = "$MENU_HEAD" ]; then
+      echo "The design menu was used for this head. Use the architecture question below." >&2
+    fi
+  fi
   cat >&2 <<MSG
 BLOCKED: PR #${PR_NUMBER} carries a design artifact but has no architecture-review approval marker.
 
@@ -371,9 +387,11 @@ To unblock:
      AgDR linkage, risk, trade-offs, traceability, migration safety).
   2. On an APPROVED verdict, Tariq writes the marker automatically. A human
      architect can instead record it with /approve-architecture ${PR_NUMBER}.
-     Or show the approval menu. The question must name the repo, the PR,
-     and the full head SHA. record-menu-approval.sh writes the marker
-     when the operator selects the approve option. Do not write it yourself.
+     Or show the approval menu with this exact question:
+       Approve architecture review for ${CMD_REPO}#${PR_NUMBER} at ${MENU_HEAD}?
+     Use this option: Approve architecture review
+     record-menu-approval.sh writes the marker when the operator selects this option.
+     Do not write the marker yourself.
   3. Retry the merge.
 
 To customize which file patterns count as a "design artifact":

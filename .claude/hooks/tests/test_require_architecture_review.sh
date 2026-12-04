@@ -162,7 +162,7 @@ run_gate() {
   local sb="$1" command="$2"
   local input
   input=$(jq -nc --arg c "$command" '{tool_input:{command:$c}}')
-  ( cd "$sb" && APEXYARD_OPS_DISABLE_PIN=1 PATH="$sb/bin:$PATH" bash "$HOOK_SRC" >/dev/null 2>&1 <<< "$input" )
+  ( cd "$sb" && APEXYARD_OPS_DISABLE_PIN=1 PATH="$sb/bin:$PATH" bash "$HOOK_SRC" >"$sb/gate-output" 2>&1 <<< "$input" )
   echo $?
 }
 
@@ -194,7 +194,38 @@ sb=$(make_sandbox)
 install_mock_gh "$sb" '"projects/foo/docs/technical-design-x.md"' "$SHA"
 code=$(run_gate "$sb" "gh pr merge 77 --repo o/r --squash")
 assert_eq "blocks without marker" "2" "$code"
+assert_eq "message names the exact architecture question" \
+  "       Approve architecture review for o/r#77 at $SHA?" \
+  "$(grep -F "Approve architecture review for" "$sb/gate-output")"
+assert_eq "message names the architecture option" \
+  "     Use this option: Approve architecture review" \
+  "$(grep -F "Use this option:" "$sb/gate-output")"
+assert_eq "no design marker gives no diagnostic" "0" \
+  "$(grep -cF 'The design menu was used' "$sb/gate-output")"
 rm -rf "$sb"
+
+# A design menu record changes the message, but it cannot approve architecture.
+for design_head in "$SHA" bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb; do
+  sb=$(make_sandbox)
+  install_mock_gh "$sb" '"projects/foo/docs/technical-design-x.md"' "$SHA"
+  (
+    # shellcheck source=/dev/null
+    . "$SRC_ROOT/.claude/hooks/_lib-menu-approval.sh"
+    menu_approval_write_record "$(review_marker_path o/r 77 design "$sb")" "$design_head" "Design review approved."
+  )
+  code=$(run_gate "$sb" "gh pr merge 77 --repo o/r --squash")
+  assert_eq "design marker at $design_head still blocks" "2" "$code"
+  expected_hint=0
+  [ "$design_head" != "$SHA" ] || expected_hint=1
+  assert_eq "design diagnostic at $design_head" "$expected_hint" \
+    "$(grep -cF 'The design menu was used for this head. Use the architecture question below.' "$sb/gate-output")"
+  printf '%s\n' "$SHA" > "$(review_marker_path o/r 77 architecture "$sb")"
+  code=$(run_gate "$sb" "gh pr merge 77 --repo o/r --squash")
+  assert_eq "architecture marker allows with design marker at $design_head" "0" "$code"
+  assert_eq "architecture marker gives no design diagnostic" "0" \
+    "$(grep -cF 'The design menu was used' "$sb/gate-output")"
+  rm -rf "$sb"
+done
 
 echo ""
 echo "B) design-artifact PR + matching marker -> ALLOW (exit 0)"
