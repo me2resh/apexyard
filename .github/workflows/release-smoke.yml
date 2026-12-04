@@ -1,0 +1,50 @@
+name: Release smoke
+on:
+  # A release PR (dev to main) runs the smoke on the candidate.
+  # Any other PR runs it only with the release-smoke label.
+  # The job condition below skips every other PR, so they use no runner time.
+  pull_request:
+    types: [opened, reopened, synchronize, labeled]
+  workflow_dispatch:
+    inputs:
+      base_ref:
+        description: 'Base ref (empty selects the latest release tag on main)'
+        required: false
+        default: ''
+permissions:
+  contents: read
+jobs:
+  smoke:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.base_ref == 'main' ||
+      contains(github.event.pull_request.labels.*.name, 'release-smoke')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set the local main ref
+        run: |
+          if [ "$(git branch --show-current)" != main ]; then
+            git branch -f main origin/main
+          fi
+      - name: Run release smoke
+        env:
+          BASE_REF: ${{ inputs.base_ref }}
+        shell: bash
+        run: |
+          set -o pipefail
+          if [ -n "$BASE_REF" ]; then
+            bash bin/release-smoke.sh all --base-ref "$BASE_REF" 2>&1 | tee release-smoke.log
+          else
+            bash bin/release-smoke.sh all 2>&1 | tee release-smoke.log
+          fi
+      - name: Upload smoke log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-smoke
+          path: release-smoke.log
