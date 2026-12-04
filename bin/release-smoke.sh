@@ -46,7 +46,14 @@ install_stage() {
   check 'install: expected files' expected_files || return 1
   check 'install: version stamp' test "$(cat "$sb/ops/.claude/framework-version")" = "$(git -C "$sb/candidate" describe --tags --always)" || return 1
   check 'install: hook wiring' wiring "$sb/ops" || return 1
-  check 'install: health' bash "$APEXYARD_PREFIX/bin/apexyard" doctor --dependencies
+  check 'install: health' health "$sb/ops"
+}
+# Run the full doctor inside the installed project. Exit 1 means warnings
+# only. Exit 2 means a failed check, so the smoke fails.
+health() {
+  local rc=0
+  (cd "$1" && bash "$APEXYARD_PREFIX/bin/apexyard" doctor) || rc=$?
+  [ "$rc" -eq 0 ] || [ "$rc" -eq 1 ]
 }
 pack() { (cd "$sb/dist/create-apexyard" && npm pack --offline --ignore-scripts --pack-destination ..); }
 expected_files() {
