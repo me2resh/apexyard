@@ -123,10 +123,12 @@ Ask conversationally. Do NOT batch questions. Wait for each answer.
 
 ### 4. Show the formatted issue for confirmation
 
+Use the scenario format in `docs/skills/shared/scenarios.md`. Write the expected behaviour in the `Then` line.
+
 Substitute into this body and display it for `yes / edit / cancel`. **Re-scan the
 rendered body for any private project name before showing it.**
 
-```
+````markdown
 Here's the framework bug I'll file to <UPSTREAM>:
 
 ---
@@ -135,10 +137,15 @@ Here's the framework bug I'll file to <UPSTREAM>:
 ## Affected
 {hook / skill / rule / agent / doc}
 
-## Given / When / Then
-**Given** {state}
-**When** {action}
-**Then** {observed} — expected {expected}
+## Scenarios
+```gherkin
+Scenario: {short name}
+  Given {state}
+  When {action}
+  Then {expected behaviour}
+```
+
+Actual: {observed behaviour}
 
 ## Repro
 1. {step 1}
@@ -163,7 +170,7 @@ Labels: bug
 Repo: <UPSTREAM>
 
 File this upstream? (yes / edit / cancel)
-```
+````
 
 ### 5. Handle response
 
