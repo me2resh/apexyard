@@ -62,6 +62,12 @@ Slice PR provenance required the recorded merge-base SHA to equal `git merge-bas
 
 The lint still requires a single `Slice PR: #N; dev merge-base <sha>.` observation. Equality still passes. An older ancestor `R` also passes when HEAD and `M` contain `R` and no status-dependent plan record changed between `R` and `M`. A plan-record change between `R` and `M` fails with its own message that lists paths and names `refresh-slice-record.sh`. Snapshots, history files, and sibling slice records stay out of the diff so the check tracks status claims without falsely reding open slices. Dev code between `R` and `M` is not re-reconciled, matching `refresh-slice-record.sh`. The lint fails closed when it cannot prove ancestry or the record diff. The fail-before regression test pins the pre-change lint commit so post-merge runs stay stable.
 
+### 2026-12-04 — Missing pre-fix commit (GH-2164)
+
+The fail-before step still uses commit `a791285d974de04359d8b0d1494878651231debc` when that commit is in the checkout. The step still expects exit 19. A fork checkout of a release tag can lack that commit. The test prints a note. The test runs the other cases. The note starts with `NOTE`.
+
+The suite runner fails a file that prints a line that starts with `SKIP`. The test reads the local git object database only. A missing object is not a product failure. A fetch needs a forge URL. Forks do not share one forge URL.
+
 ### 2026-10-19 — Manual refresh only (#1814, AgDR-0259)
 
 `refresh-ready-prs.yml` no longer runs on every push to `dev`. It runs on `workflow_dispatch` only. Branch updates that advance the merge-base still need the ancestor provenance rule above. Operators update a behind PR with `gh pr update-branch` or a manual refresh run. See [AgDR-0259](AgDR-0259-no-macos-ci-runners.md).

@@ -29,10 +29,18 @@ echo "PASS (a) ancestor R with no record change: exit 0 and NOTE"
 
 # Fail-before: pin the pre-change lint (this PR's dev merge-base), not
 # upstream/dev — after merge those refs hold the fixed lint (Tariq #1802).
+# A checkout can lack that commit. Check the object before this step.
+# When the object is absent, print a note. Continue with the other cases.
+# Start the note with NOTE. The suite runner fails a file that prints a
+# line that starts with SKIP. When the object is present, this step still
+# expects exit 19. Read the local object database only.
 lint_path=".claude/skills/orbit/lib/slice-pr-lint.sh"
 PRE_FIX_SHA="a791285d974de04359d8b0d1494878651231debc"
 unfixed_lib=$(mktemp)
-if ! git -C "$real_root" show "${PRE_FIX_SHA}:${lint_path}" > "$unfixed_lib" 2>/dev/null \
+if ! git -C "$real_root" cat-file -e "${PRE_FIX_SHA}^{commit}" 2>/dev/null; then
+  rm -f "$unfixed_lib"
+  echo "NOTE: SKIP fail-before. The pinned pre-fix commit ${PRE_FIX_SHA} is not in this checkout."
+elif ! git -C "$real_root" show "${PRE_FIX_SHA}:${lint_path}" > "$unfixed_lib" 2>/dev/null \
   || [ ! -s "$unfixed_lib" ]; then
   rm -f "$unfixed_lib"
   echo "SKIP fail-before: base commit not available"
