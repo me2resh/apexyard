@@ -239,13 +239,10 @@ To unblock:
   4. Edit the file to use the env var, then re-stage: git add <file>
   5. Retry the commit
 
-If the match is a false positive (e.g. a test fixture, a literal in a
-markdown code block, or a public-by-design API key constant):
-  - Refactor so the value isn't on a line matching the secret-pattern
-    regex (rename the variable, or move to a fixtures file), OR
-  - Add a one-line comment above the line explaining why it's safe and
-    retry. The hook only matches actual secret-shape lines; comments
-    don't trip it.
+For a false positive, put the fake value on a separate line with a neutral
+fixture name. Use an unquoted reference on the assignment line.
+Comments and file moves do not exempt a matching line.
+Stage the changed file and retry the commit.
 
 Pattern source: .claude/hooks/check-secrets.sh (the regex is
 intentionally noisy on the false-positive side — secret leaks are
