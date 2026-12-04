@@ -44,7 +44,7 @@ Run `bash bin/release-smoke.sh all` once on macOS at the same candidate.
 Link the workflow log and the macOS log in the release PR.
 Stop the release if either run fails.
 The upgrade stage uses `bin/update-files.sh`, the file update engine used by `/update`.
-The GitHub CLI uses local test data. No GitHub repository is created.
+The GitHub CLI uses local test data. The smoke creates no GitHub repository.
 
 ## Cutting a release: happy path (automated)
 

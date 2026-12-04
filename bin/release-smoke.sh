@@ -30,9 +30,12 @@ unset CLAUDE_CODE_SESSION_ID APEXYARD_SESSION_ID
 export PATH="$sb/tools:$PATH"
 setup_candidate() {
   git clone -q --no-hardlinks "$root" "$sb/candidate" || return 1
+  # CI checks out a detached commit. A clone copies only refs, so fetch the
+  # exact HEAD commit and give it a fixed branch name for apexyard init.
+  git -C "$sb/candidate" fetch -q "$root" HEAD || return 1
+  git -C "$sb/candidate" checkout -q -B smoke-candidate FETCH_HEAD || return 1
   export APEXYARD_FRAMEWORK_URL="$sb/candidate"
-  export APEXYARD_FRAMEWORK_REF
-  APEXYARD_FRAMEWORK_REF=$(git -C "$sb/candidate" branch --show-current)
+  export APEXYARD_FRAMEWORK_REF=smoke-candidate
 }
 install_stage() {
   check 'install: build assets' bash "$root/bin/build-release-assets.sh" v0.0.0-smoke "$sb/dist" || return 1
