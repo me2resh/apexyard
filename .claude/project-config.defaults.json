@@ -59,7 +59,7 @@
       "Testing": ["Driver", "Scope", "Acceptance Criteria"],
       "CI": ["Driver", "Scope", "Acceptance Criteria"],
       "Docs": ["Driver", "Acceptance Criteria"],
-      "Bug": ["Given / When / Then", "Repro"],
+      "Bug": ["Scenarios|Given / When / Then", "Repro"],
       "Spike": ["Hypothesis", "Budget", "Kill Criteria", "Disposition"],
       "Prototype": ["Direction Question", "Fidelity", "Budget", "Disposition"],
       "Investigation": ["Trigger", "Hypothesis being tested", "Method", "Findings", "Conclusion", "Follow-up actions"]

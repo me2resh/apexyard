@@ -195,12 +195,12 @@ Loop until non-empty. From the type + purpose, infer a draft body that **conform
 | Testing | Driver, Scope, Acceptance Criteria | Same as Chore. |
 | CI | Driver, Scope, Acceptance Criteria | Same as Chore. |
 | Docs | Driver, Acceptance Criteria | Driver = the purpose. Acceptance Criteria = one checkbox + `- [ ] TBD`. |
-| Bug | Given / When / Then, Repro | Given/When/Then inferred from the purpose: Given = current state, When = trigger, Then = correct behaviour, Actual = broken behaviour. If can't infer, set placeholder lines. Repro = `- [ ] TBD: add repro steps`. |
+| Bug | Scenarios, Repro | Given/When/Then inferred from the purpose: Given = current state, When = trigger, Then = correct behaviour, Actual = broken behaviour. If can't infer, set placeholder lines. Repro = `- [ ] TBD: add repro steps`. |
 
-Every Feature, Chore, Refactor, Testing, CI, and Docs body also gets a `## Scenarios` section. Follow `docs/skills/shared/scenarios.md`.
+Every Feature, Bug, Chore, Refactor, Testing, CI, and Docs body also gets a `## Scenarios` section. Follow `docs/skills/shared/scenarios.md`.
 Write one scenario for each acceptance criterion. Use a `TBD` scenario for the `TBD` criterion.
 A ticket with no behaviour change writes `none (no behaviour change)` and the reason. A Docs ticket usually has no behaviour change.
-A Bug body keeps the `## Given / When / Then` heading, because `.ticket.required_sections` requires that heading. Put the scenario in the same gherkin format under it.
+A Bug body uses the `## Scenarios` heading. The `Then` line states the correct behaviour that the fix must deliver.
 
 Every section must be **non-empty** — empty sections fail `validate-issue-structure.sh`. Always emit a placeholder (`TBD: <hint>`) rather than an empty header.
 
@@ -415,7 +415,7 @@ none (no behaviour change). Reason: {the ticket changes documentation only}
 ### Bug
 
 ````markdown
-## Given / When / Then
+## Scenarios
 ```gherkin
 Scenario: {short name}
   Given {precondition derived from purpose, or "TBD"}
