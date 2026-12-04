@@ -34,6 +34,18 @@ Before cutting a release, run and review the cross-harness regression: `bin/qual
 
 If `dev` is ahead and nothing has broken, you can wait. Adopters stay on the previous tag, and the drift banner tells them about the new tag after release.
 
+## Release smoke before the cut
+
+The [Release smoke workflow](../.github/workflows/release-smoke.yml) runs on every release PR into `main`.
+It uses the latest release tag on `main` as the upgrade base.
+To run it on another PR, add the `release-smoke` label.
+To choose another base, run the workflow by hand and set `base_ref`.
+Run `bash bin/release-smoke.sh all` once on macOS at the same candidate.
+Link the workflow log and the macOS log in the release PR.
+Stop the release if either run fails.
+The upgrade stage uses `bin/update-files.sh`, the file update engine used by `/update`.
+The GitHub CLI uses local test data. No GitHub repository is created.
+
 ## Cutting a release: happy path (automated)
 
 Run `/release` for the full guided, automated flow:
