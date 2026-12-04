@@ -129,27 +129,29 @@ See [AgDR-0315](agdr/AgDR-0315-overlay-tighten-only.md).
 
 ## Schema (v1)
 
+This example shows selected defaults. Later examples show overrides.
+
 ```json
 {
   "_schema_version": 1,
 
   "ticket": {
-    "prefix_whitelist": ["Feature", "Bug", "Chore", "Refactor", "Testing", "CI", "Docs"],
+    "prefix_whitelist": ["Feature", "Slice", "Bug", "Chore", "Refactor", "Testing", "CI", "Docs", "Spike", "Prototype", "Investigation", "Migration", "Idea"],
     "label_priority_scheme": "P0,P1,P2,P3"
   },
 
   "branch": {
-    "type_whitelist": ["feature", "fix", "refactor", "chore", "docs", "test", "spike", "ci", "build", "perf"],
+    "type_whitelist": ["feature", "fix", "refactor", "chore", "docs", "test", "spike", "prototype", "ci", "build", "perf", "sync"],
     "extra_patterns": [],
     "suggested_template": ""
   },
 
   "commit": {
-    "type_whitelist": ["feat", "fix", "refactor", "test", "docs", "chore", "style", "perf", "build", "ci", "revert"]
+    "type_whitelist": ["feat", "fix", "refactor", "test", "docs", "chore", "style", "perf", "build", "ci", "revert", "spike", "prototype", "sync"]
   },
 
   "pr": {
-    "title_type_whitelist": ["feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "ci", "chore", "revert"]
+    "title_type_whitelist": ["feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "ci", "chore", "revert", "release", "spike", "prototype", "sync"]
   },
 
   "qa": {
@@ -438,7 +440,7 @@ Decision record: [AgDR-0306](agdr/AgDR-0306-disk-budget-at-session-start.md).
 ```json
 {
   "ticket": {
-    "prefix_whitelist": ["Feature", "Bug", "Chore", "Refactor", "Testing", "CI", "Docs", "Security"],
+    "prefix_whitelist": ["Feature", "Slice", "Bug", "Chore", "Refactor", "Testing", "CI", "Docs", "Spike", "Prototype", "Investigation", "Migration", "Idea", "Security"],
     "label_priority_scheme": "P0,P1,P2,P3"
   }
 }
@@ -451,7 +453,7 @@ Every consumer (skills + validator) picks this up on next invocation: no framewo
 ```json
 {
   "ticket": {
-    "prefix_whitelist": ["Feature", "Bug", "Chore", "Refactor", "Testing", "CI", "Docs"],
+    "prefix_whitelist": ["Feature", "Slice", "Bug", "Chore", "Refactor", "Testing", "CI", "Docs", "Spike", "Prototype", "Investigation", "Migration", "Idea"],
     "label_priority_scheme": "priority-p0,priority-p1,priority-p2"
   }
 }
