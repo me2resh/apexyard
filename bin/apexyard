@@ -176,7 +176,7 @@ launch_skill() {
 
 ticket_skill() {
   local root=$1 target="" repo number parsed clone="" current=$PWD
-  local worktree="" line candidate="" title type slug branch="" base helper
+  local worktree="" line candidate="" title prefix slug branch="" base helper
   local selector="" dry=0 json=0 agent=claude style arg resolved_repo resolved_clone
   local APEXYARD_DISABLE_RESOLUTION_CACHE=1
   export APEXYARD_DISABLE_RESOLUTION_CACHE
@@ -220,14 +220,19 @@ ticket_skill() {
   done <<< "$parsed"
   if [ -z "$worktree" ]; then
     title=$("${APEXYARD_GH:-gh}" issue view "$number" --repo "$repo" --json title -q .title) || return 2
-    case "$title" in
-      '[Feature]'*) type=feature ;; '[Bug]'*) type=fix ;;
-      '[Docs]'*) type=docs ;; '[Refactor]'*) type=refactor ;;
-      '[CI]'*) type=ci ;; '[Testing]'*) type="test" ;; *) type=chore ;;
-    esac
-    slug=$(printf '%s' "$title" | sed 's/^\[[^]]*\]//' | LC_ALL=C tr '[:upper:]' '[:lower:]' | LC_ALL=C sed 's/[^a-z0-9]/-/g; s/-\{1,\}/-/g; s/^-//; s/-$//' | cut -c1-40 | sed 's/-$//')
+    # Use the same project context and branch builder as the headless command.
+    # shellcheck source=/dev/null
+    source "$root/.claude/hooks/_lib-active-ticket.sh"
+    # shellcheck source=/dev/null
+    source "$root/.claude/hooks/_lib-branch-suggest.sh"
+    active_ticket_init "$clone" || return 2
+    active_ticket_gitdir "$clone" || return 2
+    active_ticket_id_prefix || { echo 'apexyard: invalid configured ticket prefix' >&2; return 2; }
+    prefix=$REPLY
+    branch=$(branch_suggest "$prefix-$number" "$title") || return 2
+    slug=${branch##*/}
+    slug=${slug#"$prefix-$number-"}
     slug=${slug:-ticket}
-    branch="$type/GH-$number-$slug"
     worktree="$clone.worktrees/gh-$number-$slug"
   fi
   if [ "$json" = 1 ]; then

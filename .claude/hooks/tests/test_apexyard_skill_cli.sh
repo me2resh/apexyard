@@ -143,8 +143,9 @@ FAIL_START=1 run ticket org/app#12
 check 'helper failure' test "$rc" = 2
 check 'helper message' grep -Fxq 'start failed' "$sb/out"
 # Exercise every remaining title prefix with the same local origin.
+# The shared branch helper uses feature for an unknown title prefix.
 number=20
-for pair in 'Bug:fix' 'Docs:docs' 'Refactor:refactor' 'CI:ci' 'Testing:test' 'Other:chore'; do
+for pair in 'Bug:fix' 'Docs:docs' 'Refactor:refactor' 'CI:ci' 'Testing:test' 'Other:feature'; do
   prefix=${pair%:*}; expected_type=${pair#*:}
   cat > "$APEXYARD_GH" <<EOF
 #!/bin/bash
