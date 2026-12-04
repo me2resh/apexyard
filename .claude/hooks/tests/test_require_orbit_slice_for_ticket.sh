@@ -357,4 +357,15 @@ set_override true
 check heredoc_governed_bug 0 "$(heredoc_command "'EOF'" demo-org/demo)"
 check heredoc_governed_missing 2 "$(heredoc_command "'EOF'" demo-org/demo | sed 's/\[Bug\]/[Feature]/; s@body.md@absent.md@g')"
 check heredoc_real_duplicate 2 "$(heredoc_command "'EOF'" demo-org/demo) --repo demo-org/demo --repo demo-org/other"
+# Literal repo mentions must not replace the origin repo.
+git -C "$sb" remote add origin https://github.com/demo-org/demo.git
+origin_heredoc_command() {
+  printf "cat > '%s' <<'EOF'\n" "$body_file"
+  printf '%s\n' "$1" '' '--repo demo-org/unregistered' '--repo demo-org/unregistered' EOF
+  printf "gh issue %s --title '[Feature] Demo' --body-file '%s'" "$verb" "$body_file"
+}
+printf '%s\n' 'plain body' '' '--repo demo-org/unregistered' '--repo demo-org/unregistered' > "$body_file"
+check heredoc_origin_missing 2 "$(origin_heredoc_command 'plain body')"
+printf '%s\n' 'ORBIT slice: slice-demo-o1' '' '--repo demo-org/unregistered' '--repo demo-org/unregistered' > "$body_file"
+check heredoc_origin_valid 0 "$(origin_heredoc_command 'ORBIT slice: slice-demo-o1')"
 exit "$fail"

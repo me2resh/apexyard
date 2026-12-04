@@ -136,11 +136,11 @@ api_field() {
     }'
 }
 
-shell_words() {
+strip_literal_heredoc_bodies() {
   printf '%s' "$command" | awk '
     { s=s (NR==1 ? "" : "\n") $0 }
     END {
-      word=""; quote=""; escape=0
+      word=""; quote=""; escape=0; kept=1
       for (i=1; i<=length(s); i++) {
         c=substr(s,i,1)
         if (escape) { word=word c; escape=0; continue }
@@ -177,11 +177,40 @@ shell_words() {
               if (j<=length(s) && substr(s,j,1)!="\n") continue
               line=substr(s,start,j-start)
               if (strip_tabs) sub(/^\t*/,"",line)
-              if (line==delimiter) { i=j; break }
+              if (line==delimiter) {
+                printf "%s",substr(s,kept,i-kept+1)
+                kept=j+1; i=j; break
+              }
               start=j+1
             }
           }
           heredocs=0
+        }
+        if (c=="\047" || c=="\"") { quote=c; continue }
+        if (c ~ /[[:space:];&|()<>]/) {
+          word=""
+          continue
+        }
+        word=word c
+      }
+      printf "%s",substr(s,kept)
+    }'
+}
+
+flag_command=$(strip_literal_heredoc_bodies)
+
+shell_words() {
+  printf '%s' "$flag_command" | awk '
+    { s=s (NR==1 ? "" : "\n") $0 }
+    END {
+      word=""; quote=""; escape=0
+      for (i=1; i<=length(s); i++) {
+        c=substr(s,i,1)
+        if (escape) { word=word c; escape=0; continue }
+        if (c=="\\" && quote!="\047") { escape=1; continue }
+        if (quote!="") {
+          if (c==quote) quote=""; else word=word c
+          continue
         }
         if (c=="\047" || c=="\"") { quote=c; continue }
         if (c ~ /[[:space:];&|()<>]/) {
@@ -221,8 +250,8 @@ if [ "$repo_flags" -gt 1 ]; then
   echo 'BLOCKED: ORBIT ticket has ambiguous repo flags.' >&2
   exit 2
 fi
-repo=$(extract_flag_value '--repo|-R' "$command" sub either)
-title=$(extract_flag_value '--title|-t' "$command" sub either)
+repo=$(extract_flag_value '--repo|-R' "$flag_command" sub either)
+title=$(extract_flag_value '--title|-t' "$flag_command" sub either)
 if [ "$repo_flags" -gt 0 ]; then repo=$repo_from_words; fi
 if [ "$title_flags" -gt 0 ]; then title=$title_from_words; fi
 if [ "$matched" = tracker_create ]; then
@@ -459,8 +488,8 @@ if [ "$body_sources" -gt 1 ]; then
   exit 2
 fi
 
-body=$(extract_flag_value '--body|-b' "$command" sub either)
-body_file=$(extract_flag_value '--body-file' "$command" sub either)
+body=$(extract_flag_value '--body|-b' "$flag_command" sub either)
+body_file=$(extract_flag_value '--body-file' "$flag_command" sub either)
 if [ "$is_issue_create" -eq 1 ]; then
   body=$body_from_words
   body_file=$body_file_from_words
@@ -476,7 +505,7 @@ case "$matched" in
     ;;
 esac
 if [ -z "$body_file" ]; then
-  body_file=$(extract_flag_value '-F' "$command" sub either)
+  body_file=$(extract_flag_value '-F' "$flag_command" sub either)
   case "$body_file" in *=*) body_file="" ;; esac
 fi
 if [ -n "$body_file" ]; then
