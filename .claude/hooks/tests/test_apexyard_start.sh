@@ -8,6 +8,7 @@ root=$(cd "$(dirname "$CLI")/.." && pwd)
 export APEXYARD_DISABLE_RESOLUTION_CACHE=1
 mkdir -p "$sb/ops/.claude/skills" "$sb/ops/bin" "$sb/ops/workspace"
 cp -R "$root/.claude/hooks" "$sb/ops/.claude/"
+cp "$root/.claude/project-config.defaults.json" "$sb/ops/.claude/"
 printf 'company: test\n' > "$sb/ops/onboarding.yaml"
 printf 'projects:\n  - name: app\n    repo: org/app\n  - name: second\n    repo: org/second\n' > "$sb/ops/apexyard.projects.yaml"
 git -C "$sb/ops" init -b main >/dev/null
@@ -45,6 +46,21 @@ check 'no refs changed' test "$(git -C "$clone" for-each-ref)" = "$before"
 check 'no worktree created' test ! -e "$clone.worktrees"
 check 'no helper called' test ! -e "$START_LOG"
 check 'no saved config' test ! -e "$XDG_CONFIG_HOME/apexyard/ops-root"
+run_at "$clone" start 12 --dry-run --json
+check 'default branch JSON' python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["branch"]=="feature/GH-12-small-change"' "$sb/out"
+# Apply the template and project prefix in both output shapes.
+printf '{"branch":{"suggested_template":"{id}-{title_slug}"}}\n' > "$sb/ops/.claude/project-config.json"
+sed 's/repo: org\/app/repo: org\/app\n    ticket_prefix: APP/' "$sb/ops/apexyard.projects.yaml" > "$sb/registry"
+cp "$sb/registry" "$sb/ops/apexyard.projects.yaml"
+run_at "$sb" start 12 --repo app --dry-run
+check 'template plain succeeds' test "$rc" = 0
+check 'template branch plain' grep -Fxq 'Branch: APP-12-small-change' "$sb/out"
+run_at "$sb" start 12 --repo app --dry-run --json
+check 'template JSON succeeds' test "$rc" = 0
+check 'template branch JSON' python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["branch"]=="APP-12-small-change" and set(d)=={"repo","ticket","branch","worktree","clone"}' "$sb/out"
+rm "$sb/ops/.claude/project-config.json"
+sed '/ticket_prefix:/d' "$sb/ops/apexyard.projects.yaml" > "$sb/registry"
+cp "$sb/registry" "$sb/ops/apexyard.projects.yaml"
 git -C "$clone" worktree add -b feature/GH-99-existing "$sb/existing" >/dev/null 2>&1
 git -C "$clone" remote set-url origin git@github.com:org/app.git
 run_at "$sb/existing" start 99 --dry-run --json
