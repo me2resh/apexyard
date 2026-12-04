@@ -149,6 +149,40 @@ shell_words() {
           if (c==quote) quote=""; else word=word c
           continue
         }
+        if (c=="#" && word=="") comment=1
+        # Read only literal delimiters. Keep other forms unchanged.
+        if (!comment && substr(s,i,2)=="<<" && substr(s,i,3)!="<<<" &&
+            (i==1 || substr(s,i-1,1)!="<")) {
+          heredocs+=2
+          rest=substr(s,i+2); tabs=(substr(rest,1,1)=="-")
+          if (tabs) rest=substr(rest,2)
+          sub(/^[ \t]*/,"",rest)
+          q=substr(rest,1,1)
+          if (q=="\047" || q=="\"") {
+            rest=substr(rest,2); end=index(rest,q)
+            delim=substr(rest,1,end-1)
+            tail=substr(rest,end+1,1)
+            if (end && delim ~ /^[A-Za-z_][A-Za-z0-9_]*$/ &&
+                (tail=="" || tail ~ /[[:space:];&|()<>]/)) {
+              heredocs--; delimiter=delim; strip_tabs=tabs
+            }
+          }
+        }
+        if (c=="\n") comment=0
+        if (c=="\n" && heredocs) {
+          # Skip one complete literal body. Keep uncertain forms unchanged.
+          if (heredocs==1) {
+            start=i+1
+            for (j=start; j<=length(s)+1; j++) {
+              if (j<=length(s) && substr(s,j,1)!="\n") continue
+              line=substr(s,start,j-start)
+              if (strip_tabs) sub(/^\t*/,"",line)
+              if (line==delimiter) { i=j; break }
+              start=j+1
+            }
+          }
+          heredocs=0
+        }
         if (c=="\047" || c=="\"") { quote=c; continue }
         if (c ~ /[[:space:];&|()<>]/) {
           if (word!="") { printf "%s%c",word,0; word="" }
