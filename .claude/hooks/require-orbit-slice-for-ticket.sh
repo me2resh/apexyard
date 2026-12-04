@@ -81,7 +81,7 @@ fi
 
 # tracker_create takes repo, title, body_file as positional arguments.
 tracker_arg() {
-  printf '%s' "$command" | awk -v wanted="$1" '
+  printf '%s' "$flag_command" | awk -v wanted="$1" '
     { s = s (NR == 1 ? "" : "\n") $0 }
     END {
       if (!match(s, /tracker_create[[:space:]]+/)) exit
@@ -108,7 +108,7 @@ tracker_arg() {
 }
 
 api_field() {
-  printf '%s' "$command" | awk -v wanted="$1" '
+  printf '%s' "$flag_command" | awk -v wanted="$1" '
     { s = s (NR == 1 ? "" : "\n") $0 }
     END {
       while (match(s, /(^|[[:space:]])(-f|-F|--field|--raw-field)[[:space:]]+/)) {
@@ -260,7 +260,7 @@ if [ "$matched" = tracker_create ]; then
 fi
 case "$matched" in
   'gh api'*)
-    repo=$(printf '%s' "$norm" | sed -nE 's#.*gh api repos/([^/[:space:]]+/[^/[:space:]]+)/issues.*#\1#p' | head -1)
+    repo=$(printf '%s' "$flag_command" | tr -s '[:space:]' ' ' | sed -nE 's#.*gh api repos/([^/[:space:]]+/[^/[:space:]]+)/issues.*#\1#p' | head -1)
     title=$(api_field title)
     ;;
 esac

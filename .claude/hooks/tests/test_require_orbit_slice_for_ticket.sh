@@ -368,4 +368,14 @@ printf '%s\n' 'plain body' '' '--repo demo-org/unregistered' '--repo demo-org/un
 check heredoc_origin_missing 2 "$(origin_heredoc_command 'plain body')"
 printf '%s\n' 'ORBIT slice: slice-demo-o1' '' '--repo demo-org/unregistered' '--repo demo-org/unregistered' > "$body_file"
 check heredoc_origin_valid 0 "$(origin_heredoc_command 'ORBIT slice: slice-demo-o1')"
+# Literal API title examples must not replace the command title.
+api_origin_heredoc_command() {
+  printf "cat > '%s' <<'EOF'\n" "$body_file"
+  printf '%s\n' "$1" '' "-f title='[Bug] Demo'" EOF
+  printf "gh api repos/demo-org/demo/issues -X POST -f title='[Feature] Demo' -F body=@%s" "$body_file"
+}
+printf '%s\n' 'plain body' '' "-f title='[Bug] Demo'" > "$body_file"
+check heredoc_api_origin_missing 2 "$(api_origin_heredoc_command 'plain body')"
+printf '%s\n' 'ORBIT slice: slice-demo-o1' '' "-f title='[Bug] Demo'" > "$body_file"
+check heredoc_api_origin_valid 0 "$(api_origin_heredoc_command 'ORBIT slice: slice-demo-o1')"
 exit "$fail"
