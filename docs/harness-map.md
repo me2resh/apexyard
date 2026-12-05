@@ -29,6 +29,7 @@ The five scan groups are:
 | `AGENTS.md` | The skill writes only the section between `<!-- harness-map:begin -->` and `<!-- harness-map:end -->`. Text outside the markers never changes. |
 | `CLAUDE.md` | The skill writes the line `@AGENTS.md` only when the file does not exist. |
 | `docs/harness-map/architecture.md` | Features and tests, building blocks, rules, the concern index and `Last verified`. |
+| `docs/harness-map/decision-rules.md` | Decision rules and their sources. |
 | `docs/harness-map/areas/<area>.md` | One file for each area of a repo with more than 500 source files. Each has a `paths:` list. |
 | `.claude/rules/harness-map-<area>.md` | Generated from the area `paths:` list, only when the repo has a `.claude/` folder. |
 | `.cursor/rules/harness-map-<area>.mdc` | Generated from the area `paths:` list, only when the repo has a `.cursor/` folder. |
@@ -106,8 +107,9 @@ The workflow has these properties:
 `docs/harness-map/decision-rules.md` contains the decision rules and their sources.
 Search the rule files with grep by rule id, area or keyword.
 Do not read the rule files whole.
-Commands come from workflows with CI, build, test, lint, check or typecheck names.
-The script keeps tool invocations and skips assignments and shell queries.
+The script reads commands from every workflow except release, deploy, publish, stale, labeler and dependabot auto-merge.
+The script strips leading environment assignments, then keeps build, test and lint commands.
+It skips checkout, cache, install-only steps and shell setup.
 Typecheck commands use the Build row.
 
 Record human-rule references in `references.tsv` in the notes directory.

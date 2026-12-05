@@ -108,8 +108,13 @@ Decision rules and their sources use `docs/harness-map/decision-rules.md`.
 The architecture map contains no per-record lines.
 Agents search rule files with grep by rule id, area or keyword.
 They do not read rule files whole.
-The command reader selects CI, build, test, lint, check and typecheck workflow names.
-It keeps tool invocations and skips assignments and queries.
+A name allowlist dropped starter workflows such as Go, Rust and Python application.
+The command reader reads every workflow.
+It skips release, deploy, publish, stale, labeler, dependabot and auto-merge workflows.
+It judges that purpose by the file name and the workflow name.
+It keeps a build, test or lint command from every other workflow.
+It strips leading environment assignments before it classifies a line.
+It skips assignments, install-only steps, checkout, cache and shell setup.
 Typecheck commands use the Build row.
 The notes can record human-rule references and omit the Commands section in `references.tsv`.
 The generated section stores these choices in comments for refresh.
