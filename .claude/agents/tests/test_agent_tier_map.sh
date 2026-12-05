@@ -106,6 +106,31 @@ for n in $(jq -r '.skills | keys[]' "$MAP"); do
 done
 [ -z "$absent" ] && mark_pass "every mapped file exists" || mark_fail "every mapped file exists" "absent:$absent"
 
+# Compare agent identities, tiers, and effective effort with the published table.
+awk -F '|' '
+  /^## Agents$/ { agents = 1; next }
+  agents && /^## / { exit }
+  agents && /^\| / && $2 !~ /^[[:space:]]*(Agent|---)/ {
+    for (i = 2; i <= 4; i++) {
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", $i)
+    }
+    name = tolower($2)
+    sub(/[[:space:]]*\(.*/, "", name)
+    gsub(/[[:space:]]+/, "-", name)
+    print name "\t" $3 "\t" $4
+  }
+' "$ROOT/docs/agents/effort.md" | LC_ALL=C sort > "$TMP_ROOT/docs-agents.tsv"
+jq -r '
+  . as $map | .agents | to_entries[] |
+  (.value.effort // $map.tiers[.value.tier].claude.effort) as $effort |
+  [.key, .value.tier, (if $effort == "inherit" then "unset" else $effort end)] | @tsv
+' "$MAP" | LC_ALL=C sort > "$TMP_ROOT/map-agents.tsv"
+if diff -u "$TMP_ROOT/map-agents.tsv" "$TMP_ROOT/docs-agents.tsv" > "$TMP_ROOT/docs-agents.diff"; then
+  mark_pass "effort documentation matches every mapped agent, tier, and effort"
+else
+  mark_fail "effort documentation matches the tier map" "$(cat "$TMP_ROOT/docs-agents.diff")"
+fi
+
 # ---------------------------------------------------------------------------
 echo "== 3. Schema"
 if jq -e '
