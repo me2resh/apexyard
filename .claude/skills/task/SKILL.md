@@ -149,6 +149,14 @@ Priority?
 Any risks or dependencies? (what could block this, what depends on it, or Enter to skip)
 ```
 
+### Ship plan
+
+Ask: "How does this ship safely on merge?"
+Record the answer in `## Ship plan` as a route and one line of how.
+Use `invisible`, `backward-compatible`, or `complete` from `.claude/rules/workflow-gates.md`.
+For a screen that needs later tickets, record `invisible: behind a flag` when the operator chooses that protection.
+Keep this section in resolved templates, adopter overrides, and inline fallbacks.
+
 ### 4. Resolve the task body template
 
 Resolve the task body template via the portfolio helper so adopter overrides win when present:
@@ -180,6 +188,9 @@ Here's the ticket I'll create:
 
 ## Scope
 {what specifically needs to change}
+
+## Ship plan
+{route}: {one line of how}
 
 ## Acceptance Criteria
 - [ ] {criterion 1}

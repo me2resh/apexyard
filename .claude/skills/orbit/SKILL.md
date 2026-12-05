@@ -485,7 +485,11 @@ Ask:
 3. `Why does the current evidence justify it now?`
 4. `What work is included?`
 5. `What work is excluded?`
-6. Show the complete Execution Slice, run Naqid, and ask: `Save this slice and file its issue after the record merges?`
+6. Ask: "How does this ship safely on merge?"
+   Record the route and one line of how in `docs/orbit/slices/<slice-id>.notes.md` under `## Ship plan`.
+   Use `invisible`, `backward-compatible`, or `complete` from `.claude/rules/workflow-gates.md`.
+   Keep the ORBIT record schema unchanged.
+7. Show the complete Execution Slice, run Naqid, and ask: `Save this slice and file its issue after the record merges?`
 
 The final question authorizes the record and issue handoff. It does not authorize code execution or deployment.
 
