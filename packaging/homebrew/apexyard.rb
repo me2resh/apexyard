@@ -11,7 +11,7 @@ class Apexyard < Formula
 
   def install
     libexec.install "bin", ".claude"
-    bin.write_exec_script libexec/"bin/apexyard"
+    (bin/"apexyard").write_env_script libexec/"bin/apexyard", APEXYARD_INSTALL_CHANNEL: "brew"
   end
 
   test do

@@ -71,12 +71,22 @@ to record your agent tool. Add `--dry-run` to see the plan only.
 To update later, run `apexyard update`. It shows which files change and who
 owns them, then starts `/update`. Use `apexyard update --check` to preview only.
 
-The install ping is a dry run in this release. `apexyard init` prints the install event and sends nothing.
-The CLI sends the event only when you set `APEXYARD_TELEMETRY_URL` to an endpoint.
-The event has four fields: a random install id, the CLI version, your operating system, and the agent tool.
-It never holds a repo, organisation, user name, path or code.
-Set `APEXYARD_TELEMETRY=0` to switch the ping off. The CLI prints a notice on first run.
-The notice says what happens in your setup: the CLI sends nothing, or it sends the four fields to your endpoint.
+An install ping is one anonymous event that `apexyard init` sends.
+The default endpoint is `https://ping.apexyard.ai/v1/install`.
+The ping has five fields.
+The fields are a random install id, the CLI version, your operating system, the agent tool, and the install channel.
+The install channel is `brew`, `npx`, `curl`, or `unknown`.
+Homebrew sets the channel to `brew`.
+The npm launcher sets the channel to `npx`.
+The curl installer sets the channel to `curl`.
+The ping never holds a repository, organisation, user name, path, or code.
+Set `APEXYARD_TELEMETRY_URL` to send the ping to another endpoint.
+Set `APEXYARD_TELEMETRY=0` to switch the ping off.
+On the first run, the CLI prints a notice.
+The notice names the five fields, the endpoint, and the opt-out.
+A set `CI` variable makes the ping a dry run.
+The CLI then prints the event and sends nothing.
+Set `APEXYARD_TELEMETRY_DRY_RUN=1` to force that same dry run.
 
 Go to Step 2.
 
