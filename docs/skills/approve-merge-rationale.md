@@ -163,19 +163,21 @@ evidence the PR is up to date.
     user:
 
     ```
-    PR #<pr> is behind its base branch (<baseRefName>) and the base's new
-    commits touch a file this PR shares. Before this can merge:
-      1. Update the branch: gh pr update-branch <pr> --repo <owner/repo>
-      2. Wait for green CI on the updated branch.
-      3. Run the carry-over check first (rex_approval_carries_over, see
-         .claude/rules/pr-workflow.md "Carry-over check after a refresh").
-         On true, the merge gate carries the existing Rex approval over
-         (forge-verified two-parent merge whose tree matches an isolated
-         `git merge-tree --write-tree` of the parents, me2resh/apexyard#1437,
-         hardened in #1456). Ask for a short Rex delta re-review of the
-         new merge commit only when the check does not return true. Write
-         no marker by hand either way.
-      4. Run /approve-merge <pr> again.
+    PR #<pr> is the merge candidate. It is behind its base branch
+    (<baseRefName>). The base commits touch a shared file.
+    Leave other waiting PRs unchanged.
+    Update only this PR: gh pr update-branch <pr> --repo <owner/repo>
+    Wait for green CI on the updated branch.
+    Run the carry-over check first (rex_approval_carries_over, see
+    .claude/rules/pr-workflow.md "Carry-over check after a refresh").
+    On true, the merge gate carries the existing Rex approval over
+    (forge-verified two-parent merge whose tree matches an isolated
+    `git merge-tree --write-tree` of the parents, me2resh/apexyard#1437,
+    hardened in #1456). Ask for a short reviewer pass at the new head
+    only when the check does not return true. Write no marker by hand.
+    Get the human approval.
+    Merge no other PR between these steps.
+    Run /approve-merge <pr> again.
     ```
 
     Use `AskUserQuestion` to ask who runs step 1. Put `Run it yourself

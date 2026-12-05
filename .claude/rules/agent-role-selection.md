@@ -59,6 +59,13 @@ When the brief fixes a Rex blocker that carries a `Regression check:` field, the
 agent adds the named test or handbook rule in the same fix commit and shows the
 test failing on the old commit, per [`pr-workflow.md`](pr-workflow.md#add-the-regression-test-in-the-fix-commit-me2reshapexyard2091).
 
+## Command text in briefs
+
+Include this note in every build brief and every review brief.
+Use literal paths in commands.
+Do not pipe `git commit`.
+Do not use a shell variable as a redirect target.
+
 ## Verify before a PR
 
 Before opening a PR, run the target project's `.claude/skills/verify/SKILL.md` against the final changes.
