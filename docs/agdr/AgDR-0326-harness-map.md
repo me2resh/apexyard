@@ -64,7 +64,7 @@ category: architecture
    - `docs/harness-map/architecture.md`: features with their tests, building blocks, rules that apply everywhere, the concern index, and `Last verified: <date> at <commit>`.
    - For a repo with more than 500 tracked source files: `docs/harness-map/areas/<area>.md`, one per top-level area, each with a `paths:` list of globs.
 3. **Front matter.** Each map file uses the AgDR-0273 fields. The map default for `stale_after` is `verified_on` plus 30 days, because code drifts faster than handbooks. `sources` lists the files that each fact comes from.
-4. **Rules.** Each AgDR or ADR in the target repo becomes one rule line in the architecture map, with `rule-id: <record path without .md>`.
+4. **Rules.** Each AgDR or ADR in the target repo becomes one rule line in `docs/harness-map/decision-rules.md`, with `rule-id: <record path without .md>`.
 5. **Merge.** When `AGENTS.md` exists, `map` adds or replaces only the marked section. It never changes text outside the markers.
 6. **Facts.** Build, test and lint commands come from the CI configuration that runs. A fact that the skill cannot find in the repo is written as `unknown`.
 7. **Harness-specific rule files.** The `paths:` lists in the area files are the neutral source. The skill generates path-scoped rule files only for the harnesses that the repo already uses, detected by their config folders. All other harnesses read `AGENTS.md`.
@@ -101,3 +101,17 @@ The build made these points exact. Each one keeps the decision above.
 - Supersedes in part: AgDR-0073 (delivery of `AGENTS.md`)
 - Reuses: AgDR-0273 (front matter), `bin/_lib-kb.sh`
 - Files: `.claude/skills/harness-map/`, `bin/harness-map-check`, `.github/workflows/harness-map-check.yml`, `docs/harness-map.md`
+
+## Compact output correction (#2191)
+
+Decision rules and their sources use `docs/harness-map/decision-rules.md`.
+The architecture map contains no per-record lines.
+Agents search rule files with grep by rule id, area or keyword.
+They do not read rule files whole.
+The command reader selects CI, build, test, lint, check and typecheck workflow names.
+It keeps tool invocations and skips assignments and queries.
+Typecheck commands use the Build row.
+The notes can record human-rule references and omit the Commands section in `references.tsv`.
+The generated section stores these choices in comments for refresh.
+An empty references.tsv restores the defaults.
+These choices change map text only. They change no gate.

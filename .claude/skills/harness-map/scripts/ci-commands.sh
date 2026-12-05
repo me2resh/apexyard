@@ -25,6 +25,9 @@ if [ -n "$workflows" ]; then
       [ -n "$wf" ] || continue
       # Skip a symlink or a path that leaves the repo (AgDR-0326).
       hm_safe_read "$repo" "$wf" || continue
+      # Select CI workflows by file name or workflow name.
+      identity="$(basename "$wf") $(sed -n 's/^name:[[:space:]]*//p' "$repo/$wf")"
+      printf '%s\n' "$identity" | grep -Eiq '(^|[^a-z])(ci|build|test|tests|lint|check|checks|typecheck)([^a-z]|$)' || continue
       awk -v src="$wf" -v q="'" '
         function indent(s) { match(s, /^[ \t]*/); return RLENGTH }
         function emit(cmd) {
@@ -60,6 +63,9 @@ classified=$(printf '%s\n' "$commands" | awk -F'\t' '
   NF < 2 { next }
   {
     c = tolower($1)
+    if (c ~ /^[a-z_][a-z0-9_]*=/) next
+    # Accept tool invocations. Do not classify query arguments as tools.
+    if (c !~ /^(npm|npx|pnpm|yarn|bun|make|gmake|cargo|go|python|python3|poetry|uv|pipenv|bundle|bundler|dotnet|mvn|gradle|gradlew|bash|sh|pytest|jest|vitest|rspec|phpunit|tox|ctest|tsc|webpack|eslint|ruff|flake8|pylint|golangci-lint|shellcheck|rubocop|stylelint|markdownlint|markdownlint-cli2|tflint|hadolint|prettier)([ \t]|$)/ && c !~ /^\.\/(gradlew|mvnw|[^ ]*(test|build|lint|check)[^ ]*)([ \t]|$)/) next
     if (c ~ /(^|[^a-z])(install|apt-get|brew|curl|wget|choco|setup)([^a-z]|$)/) next
     # A line that starts with a shell word, such as the "test" builtin, is not a command to run.
     if (c ~ /^(echo|cd|export|set|source|if|fi|then|else|for|do|done|test|\[|git|patch|mkdir|cp|mv|rm|chmod|cat|jq|sed|awk|grep)([^a-z]|$)/) next
@@ -67,7 +73,7 @@ classified=$(printf '%s\n' "$commands" | awk -F'\t' '
     kind = ""
     if (c ~ /(^|[ \t\/:"=-])(lint|eslint|ruff|flake8|pylint|golangci-lint|shellcheck|clippy|rubocop|stylelint|markdownlint|markdownlint-cli2|tflint|hadolint|vet)([^a-z]|$)/ || c ~ /(prettier|fmt|format)[^|;&]*--check/) kind = "lint"
     else if (c ~ /(^|[ \t\/:"=-])(test|tests|pytest|jest|vitest|rspec|phpunit|tox|ctest)([^a-z]|$)/) kind = "test"
-    else if (c ~ /(^|[ \t\/:"=-])(build|compile|tsc|webpack|bundle)([^a-z]|$)/) kind = "build"
+    else if (c ~ /(^|[ \t\/:"=-])(build|compile|typecheck|type-check|tsc|webpack|bundle)([^a-z]|$)/) kind = "build"
     if (kind == "") next
     key = kind SUBSEP $1
     if (key in seen) next
