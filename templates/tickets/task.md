@@ -1,6 +1,6 @@
 <!-- Source: ApexYard · templates/tickets/task.md · github.com/me2resh/apexyard · MIT -->
 <!--
-Required: Driver, Scope, Acceptance Criteria, Scenarios, Glossary.
+Required: Driver, Scope, Acceptance Criteria, Scenarios, Ship plan, Glossary.
 Scenarios: write at least one scenario for each acceptance criterion. Each scenario has one Given, one When, and one Then line. And lines are allowed.
 A task with no behaviour change replaces the scenarios with this line: "none (no behaviour change)", then the reason.
 Conditional: Risks / Dependencies.
@@ -17,6 +17,12 @@ Rule: .claude/rules/writing-standard.md. Use the controlled technical writing pr
 ## Scope
 
 {{scope}}
+
+## Ship plan
+
+{{ship_route}}: {{ship_how}}
+
+<!-- Route: invisible, backward-compatible, or complete. State how in one line. -->
 
 ## Acceptance Criteria
 

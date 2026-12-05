@@ -306,6 +306,17 @@ When, and only when, all five conditions above hold, you may skip the deep line-
 
 If any of conditions 1–5 fails, this section does not apply: run the full review from § 1 onward.
 
+## Safe deployment advisory
+
+Inspect new user-visible entry points, including routes, screens, and navigation links.
+Read the linked ticket's Ship plan.
+Report an advisory `Nit` when users can reach a new entry point with no flag and no Ship plan.
+Cite the entry point and the linked ticket in the finding.
+If the ticket is unavailable, report the check as Unverified.
+Do not infer a missing Ship plan from a failed read.
+This check is never blocking, even when the entry point looks half-built.
+Do not change the verdict, merge eligibility, gates, or approval markers for this Nit alone.
+
 ## Review Checklist
 
 Score a checklist finding against § "Blocking-Severity Bar" above. A finding in §§ 1–5 changes the verdict only when it is a regression, a code-execution or approval-bypass vector, a correctness bug, or a failed acceptance criterion. Every other finding is advisory.

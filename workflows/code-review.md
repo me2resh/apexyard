@@ -113,6 +113,17 @@ QUESTION:   "Why did you choose Map over Object here?"
 
 ---
 
+## Safe deployment advisory
+
+Inspect new user-visible entry points, including routes, screens, and navigation links.
+Read the linked ticket's Ship plan.
+Report an advisory `Nit` when users can reach a new entry point with no flag and no Ship plan.
+Cite the entry point and the linked ticket in the finding.
+If the ticket is unavailable, report the check as Unverified.
+Do not infer a missing Ship plan from a failed read.
+This check is never blocking, even when the entry point looks half-built.
+Do not change the verdict, merge eligibility, gates, or approval markers for this Nit alone.
+
 ## Review Checklist
 
 ### Architecture
