@@ -239,8 +239,10 @@ flowchart TB
     G1 -->|no| OK0["Exit 0"]:::new
     G1 -->|yes| G2{"Registry text has works_check?"}:::new
     G2 -->|no| OK1["Exit 0, no forge call"]:::new
-    G2 -->|yes| G3{"Entry parses, required true for this repo?"}:::new
-    G3 -->|parse error| B0["Block: registry unreadable"]:::new
+    G2 -->|yes| G2b{"This repo's own entry has works_check?"}:::new
+    G2b -->|no| OK1
+    G2b -->|yes| G3{"Own block parses, required true?"}:::new
+    G3 -->|parse error| B0["Block: works_check unreadable"]:::new
     G3 -->|not true| OK2["Exit 0, no forge call"]:::new
     G3 -->|true| G4{"kind"}:::new
     G4 -->|native| OK3["Exit 0 with NOTE"]:::new
@@ -249,7 +251,7 @@ flowchart TB
     G5 -->|no| B2["Block: no stamp lookup on this forge"]:::new
     G5 -->|yes| G6{"Head SHA and stamps read?"}:::new
     G6 -->|no| B3["Block: fail closed"]:::new
-    G6 -->|yes| G7{"Latest trusted stamp at the head is WORKS?"}:::new
+    G6 -->|yes| G7{"Latest trusted, unedited stamp at the head is WORKS?"}:::new
     G7 -->|yes| OK4["Exit 0 with EVIDENCE line"]:::new
     G7 -->|no| B4["Block: names the missing works verdict"]:::new
   end
@@ -345,10 +347,12 @@ projects:
       start: "npm run start:qa"
       ready: "http://127.0.0.1:3000/health"
       env: [QA_DATABASE_URL]   # names only, values come from the operator shell
-      timeout_seconds: 180
-      container:               # desktop-webview only
+      ready_timeout_seconds: 180   # limit for the ready check
+      run_timeout_seconds: 1800    # limit for the whole works run
+      container:               # desktop-webview, and web from slice 4
         dockerfile: ci/works.Dockerfile
-        webdriver_port: 4444
+        webdriver_port: 4444   # desktop-webview
+        app_port: 3000         # web container mode, slice 4
 ```
 
 Rules for the shape:
@@ -359,6 +363,8 @@ Rules for the shape:
 - `required: true` with a missing or unknown `kind` blocks the merge with a configuration message. The operator asked for the check, so the gate does not guess (AgDR-0104).
 - For `desktop-webview`, `ready` is the WebDriver status URL, for example `http://127.0.0.1:4444/status`.
 - The block holds no secret values. `env` lists variable names only.
+- `ready_timeout_seconds` limits the ready check. The default is 180.
+- `run_timeout_seconds` limits the whole works run: build, seed, start, the scenario walk, the sweep and the stop. The default is 1800. When the limit ends the run, the launcher stops the app, the container and the worktree. Salim posts `INCOMPLETE` with the reason `run-timeout`.
 
 ### D2: Where the verdict lives and how it binds to the head SHA
 
@@ -378,7 +384,14 @@ Proposed stamp, one line in the `## Pre-merge QA (Salim)` comment:
 <!-- apexyard-works: sha=<40 lowercase hex> status=INCOMPLETE kind=native reason=native-ui-not-supported -->
 ```
 
-Parse rule: `sha=[0-9a-f]{40}`, then `status=(WORKS|FAIL|INCOMPLETE)`, then optional `kind=` and `reason=` tokens. Any other shape does not count. The gate uses `sha` and `status` only.
+Parse rule:
+
+- The body's first line is `## Pre-merge QA (Salim)`. A stamp in any other body does not count. A Rex review that quotes Salim's stamp therefore does not count.
+- The stamp starts at the start of a line: `^<!-- apexyard-works: `.
+- The stamp has `sha=[0-9a-f]{40}`, then `status=(WORKS|FAIL|INCOMPLETE)`, then optional `kind=` and `reason=` tokens, then ` -->` at the end of the line. Any other shape does not count.
+- A body has at most one works stamp. A body with two or more works stamps counts as no stamp.
+- The gate uses `sha` and `status` only.
+- "Latest" uses the time the forge records when the item first appears: `createdAt` for a PR comment and `submittedAt` for a PR review. The gate compares comments and reviews on that one time scale.
 
 Verdict rules, decided on 5 Dec 2026 (Q10 to Q12):
 
@@ -402,6 +415,8 @@ Why: A matches the QA reuse rule. It gives a separate identity when the adopter 
 Standard: AgDR-0201 Decision, AgDR-0235 Decision, AgDR-0104 point 2
 Reversible: yes
 ```
+
+Edited stamps. A user with write access can edit another user's comment on a PR. The author and `authorAssociation` stay the same after the edit. On an app setup, a build agent on the operator account could change the app's `status=FAIL` to `status=WORKS`. So the gate rejects a stamp whose comment or review has a non-null `lastEditedAt`. GitHub GraphQL gives `lastEditedAt` and `editor` on `IssueComment` and on `PullRequestReview`. Salim's flow posts each verdict once and never edits it. A correction is a new comment. The rule applies in every mode, and it rejects an edit by the app itself too.
 
 `_tracker_review_gh` posts a `comment` verdict with the app token when `review_identity.kind` is `github_app`. So Salim's comment carries the app login on that setup. The `fallback: comment` path posts with the operator login, and option A rejects that stamp on an app setup. Option C forces every adopter to install an app before the check can pass.
 
@@ -440,19 +455,27 @@ Standard: AgDR-0104 control labelling, AgDR-0169 dispatcher fail closed, require
 Reversible: yes. Remove five dispatcher lines.
 ```
 
-Hook steps:
+Hook steps. Steps 1 to 3 are the off path. They load no library except `_lib-extract-pr.sh` and `_lib-portfolio-paths.sh`, and they make no forge call.
 
-1. Exit 0 when the command is not a merge command. Use `is_merge_command` from `_lib-extract-pr.sh`.
-2. Exit 0 when the registry file is absent or its text has no `works_check:` token. This step reads one file and makes no forge call.
-3. Parse the entry for the merge repo. A parse error blocks, because the text names the setting.
-4. Exit 0 when `required` is not true. Exit 0 with a NOTE when `kind` is `native`.
-5. Resolve the head SHA with `resolve_pr_head`. A failure blocks.
-6. Read PR reviews and issue comments with `apexyard_gh`, which has a 20 s limit per call.
-7. Keep stamps from trusted authors (D3) whose `sha` equals the head SHA. Take the latest by time.
-8. Exit 0 with an EVIDENCE line when that stamp says `WORKS`. The line names the author and the comment URL.
-9. Otherwise block. Name the missing works verdict, the latest status found, and the command `/works-check <pr>`.
+1. Exit 0 when the command is not a merge command. Use `is_merge_command` from `_lib-extract-pr.sh`. `block-unreviewed-merge.sh` already requires this library, so a fault in it blocks every merge on dev today.
+2. Resolve the registry path with `portfolio_registry`. Exit 0 when the file is absent, or when a fixed-string search finds no `works_check:` token in it.
+3. Scan the registry text for the entry whose `repo:` value or `repos:` item equals the merge repo. Use a tolerant text scan, as `require-orbit-slice-for-ticket.sh` does. Exit 0 when no entry matches or the matching entry has no `works_check:` key. A malformed entry for another project does not stop this scan.
+4. Load `_lib-works-verdict.sh` and parse the merge repo's own `works_check` block. A parse error blocks, because this repo's own entry names the setting.
+5. Exit 0 when `required` is not true. Exit 0 with a NOTE when `kind` is `native`. A missing or unknown `kind` blocks.
+6. Block when the forge is not GitHub (D7).
+7. Read the head SHA with `resolve_pr_head`. It reads the dispatcher's prefetch snapshot first (AgDR-0256). A snapshot miss makes one forge call. A failure blocks.
+8. Read the PR's last 100 comments and last 100 reviews in one GraphQL call through `apexyard_gh`.
+9. Keep only stamps that pass the D2 parse rule and carry the head SHA. Drop a stamp from an untrusted author (D3). Drop a stamp with a non-null `lastEditedAt` (D3). Take the latest by `createdAt` or `submittedAt`.
+10. Exit 0 with an EVIDENCE line when that stamp says `WORKS`. The line names the author and the comment URL.
+11. Otherwise block. Name the missing works verdict at the head and the latest status found.
 
-Step 2 keeps AC8 exact. A project with no setting causes no parse, no forge call and no new output.
+Wiring. The dispatcher runs the hook as the fifth `run_merge_gate_hook` call in `run_merge_gates`, after `require-architecture-review.sh` and before `recheck_pr_head`. The five `APEXYARD_DISPATCH_GATE` comment lines name the same merge shapes as the other merge gates.
+
+Merge repo. When the merge command names no repo, `resolve_merge_repo` can return an empty value. Step 3 then cannot find an entry. If the registry text has a `works_check:` token, the hook blocks and asks for `--repo`. `/approve-merge` always passes `--repo`, so this case applies only to a merge command typed without it.
+
+Block message by slice. In slice 2, no tool posts a works stamp yet. The slice 2 message says that no works verdict exists at the head. It does not name `/works-check`. Slice 3 adds "Run `/works-check <pr>`" to the message. The slice 2 registry docs state that `required: true` has no supported use until slice 3 ships.
+
+AC8. A merge repo whose own entry has no `works_check` key gets exit 0, no output and no forge call. This holds when another entry sets `works_check`, and when another entry has a syntax fault. The only new block on that off path is a broken install where `_lib-portfolio-paths.sh` cannot load. The leak hooks and `require-orbit-slice-for-ticket.sh` load the same library.
 
 ### D6: How a new commit resets the verdict
 
@@ -489,7 +512,11 @@ Standard: AgDR-0267 threat model, .claude/rules/isolated-builds.md
 Reversible: yes. B is a stricter setting of the same launcher.
 ```
 
-A fork head is a PR whose head repository differs from the base repository. An untrusted author is a PR author outside OWNER, MEMBER and COLLABORATOR. For such a PR, the launcher refuses a host run. Salim reports `INCOMPLETE: untrusted head needs a container` when the project has no container config.
+A fork head is a PR whose head repository differs from the base repository. An untrusted author is a PR author outside OWNER, MEMBER and COLLABORATOR. For such a PR, the launcher refuses a host run.
+
+The launcher reads the head repository and the author association from the forge. When it cannot read either value, it treats the head as untrusted (AgDR-0104). It never runs fork code on the host because of a failed lookup.
+
+Limit until slice 4. Slice 3 has no container mode for `kind: web`. Until slice 4 ships it, a fork or outside-author PR on a web project gets `INCOMPLETE` with the reason `untrusted-needs-container`. With `required: true`, the gate then blocks that PR. Slice 4 adds the web container mode next to the `desktop-webview` container. A `desktop-webview` app always runs in the container, so the limit does not apply to it.
 
 ### D9: Entry point
 
@@ -509,7 +536,7 @@ With option A, step 8 runs the works check without a question when `required` is
 Contracts:
 
 - W3C WebDriver HTTP endpoints on the container port: `/status`, `/session`, element, action, screenshot and execute calls.
-- GitHub REST: `repos/<repo>/pulls/<pr>/reviews` and `repos/<repo>/issues/<pr>/comments`, paginated. `apexyard-pr-status` already reads both.
+- GitHub GraphQL: one query on `repository.pullRequest` for `comments(last: 100)` and `reviews(last: 100)`. Each node gives `body`, `author.login`, `authorAssociation`, `createdAt` or `submittedAt`, `lastEditedAt` and `url`. A stamp outside the last 100 items does not count. The gate then blocks, and a new works run is necessary.
 - The stamp line in D2.
 
 Authentication:
@@ -526,6 +553,8 @@ Failure modes:
 | Docker absent for `desktop-webview` | `INCOMPLETE: no container runtime` |
 | WebDriver session fails | `INCOMPLETE` with the HTTP status and error |
 | The head moves during the run | Salim discards the result, as step 8 does today |
+| The whole run passes `run_timeout_seconds` | The launcher stops everything. `INCOMPLETE` with the reason `run-timeout`. |
+| The trust lookup for the head fails | The launcher treats the head as untrusted (D8) |
 
 Exit plan: remove the five dispatcher lines and the registry blocks. The QA comment keeps its PASS stamp, so post-merge reuse does not change.
 
@@ -533,6 +562,7 @@ Exit plan: remove the five dispatcher lines and the registry blocks. The QA comm
 
 - **Verdict forgery by a build agent.** A build agent with forge access can post a comment that holds a `WORKS` stamp. In single-account mode, that comment has the same author as Salim's comment. Mitigations:
   - The gate accepts only trusted authors, and only the app login on an app setup (D3).
+  - The gate rejects an edited stamp (D3). An agent cannot turn the app's `FAIL` into `WORKS` with an edit.
   - The EVIDENCE line names the author and comment URL, so the approver sees the source at `/approve-merge`.
   - The per-PR human approval stays mandatory.
   - Residual: in single-account mode the gate gives structured self-check plus an audit trail, not separation of duties (AgDR-0104 point 2). AgDR-0267 accepts this guardrail level.
@@ -540,13 +570,14 @@ Exit plan: remove the five dispatcher lines and the registry blocks. The QA comm
 - **Untrusted PR code on the operator machine.** The seed and start commands run code from the PR head. Mitigations:
   - The launcher starts the process with `env -i`, a fixed `PATH`, a scratch `HOME`, and only the names in `env`.
   - The forge token, cloud credentials and Claude credentials stay out of the process environment.
-  - A fork head or untrusted author needs the container (D8).
+  - A fork head or untrusted author needs the container (D8). A failed trust lookup counts as untrusted. Until slice 4, such a PR on a required web project gets `INCOMPLETE` with the reason `untrusted-needs-container`.
   - The container gets no Docker socket and no host mount except the build context copy.
   - Residual: a host run can still read files that the operator user can read. The scrubbed environment does not stop that.
 - **Secrets in seed steps.** The registry holds variable names only. The launcher redacts each declared value from captured logs before Salim reads them. Salim's report does not print variable values. The `check-secrets` hook still scans a registry commit. Seed data must be synthetic, because screenshots go into PR comments.
 - **Flaky apps.** A ready timeout gives `INCOMPLETE`, not `FAIL`. Salim retries a failed step once after a fresh page load (Q12). A failure on both attempts is `FAIL`. A pass on the retry is `WORKS`, and the report names the flaky step.
 - **Prompt injection.** Scenario text and page text are data. `qa-engineer.md` already states this for scenario text. Salim's instructions extend the same sentence to page content.
-- **Availability and performance.** With the setting off, the gate reads one file and makes no forge call. With the setting on, the gate adds at most two paginated forge reads, each with a 20 s limit.
+- **Availability and performance.** With the setting off, the gate reads one file and makes no forge call. With the setting on, the gate makes at most two forge calls: the head SHA on a snapshot miss, and one GraphQL read. The hook sets `APEXYARD_GH_CALL_TIMEOUT` to 10 s for its own calls.
+- **Gate time budget.** The settings entry for the dispatcher has a 75 s timeout. The new hook's worst case is 20 s, or 10 s when the prefetch snapshot holds the head. This design did not measure the worst case of the four current merge gates. Slice 2 runs the full merge route with a `gh` stub that stalls on every call, and records the total time. The route must block within 75 s. If the settings timeout ends the route first, the call still blocks, but the gate message does not show.
 - **Cost.** Each works run is one Salim run plus an app start. A `desktop-webview` image build can take several minutes on the first run. The design adds no CI runner.
 - **Process cleanup.** The launcher traps exit and stops the app, the container and the worktree. A stale process on the port makes the next start fail with a clear message.
 - **Observability.** The gate prints an EVIDENCE or BLOCKED line. `apexyard-pr-status` shows a works row from the gate.
@@ -555,8 +586,10 @@ Exit plan: remove the five dispatcher lines and the registry blocks. The QA comm
 
 1. This design. Then an AgDR from the owner's answers.
 2. Config, stamp and gate. Add `_lib-works-verdict.sh`, `require-works-verdict.sh`, the dispatcher lines, the `apexyard-pr-status` row, the registry docs and the gate tests. The default is off, so this slice ships alone.
-3. `kind: web`. Add `bin/apexyard-works-run`, `/works-check`, the step 8 call, Salim's control sweep and stamp line, and the scrubbed environment and fork rule.
-4. `kind: desktop-webview`. Add `bin/apexyard-wd` and the container mode in the launcher. Add a reference Dockerfile template and a live run on a sandbox desktop project.
+3. `kind: web` on the host. Add `bin/apexyard-works-run`, `/works-check`, the step 8 call, Salim's sweep and stamp line, the clean environment and the fork rule. Add the run time limit and the `/works-check <pr>` remedy in the gate message.
+4. Container mode. Add the launcher's container mode for `kind: desktop-webview` and for `kind: web`. Add `bin/apexyard-wd` and a reference Dockerfile template for each kind.
+   - Web container mode: the app runs in the container. The launcher publishes `container.app_port` on `127.0.0.1`. Playwright on the host opens that port.
+   - Add a live run on a sandbox desktop project and a live run of a fork PR on a sandbox web project.
 
 The owner decided on 5 Dec 2026 that slices 2 to 4 each get one ticket and one PR (Q13). Each slice touches the trust chain.
 
@@ -564,14 +597,14 @@ The owner decided on 5 Dec 2026 that slices 2 to 4 each get one ticket and one P
 
 | Criterion | Check |
 |---|---|
-| AC1 | `test_works_run_config_2178.sh`: registry fixtures parse into kind, start, ready, seed and env. The launcher refuses a worktree whose HEAD differs from the given SHA. A fixture app shows seed, start and ready in that order. |
+| AC1 | `test_works_run_config_2178.sh`: registry fixtures parse into kind, start, ready, seed, env and both time limits. The launcher refuses a worktree whose HEAD differs from the given SHA. A fixture app shows seed, start and ready in that order. Slice 3 launcher cases: a fork head refuses a host run. A failed head-repository or author-association lookup refuses a host run and gives `untrusted-needs-container`. A run past `run_timeout_seconds` gives `run-timeout` and leaves no process. |
 | AC2 | Live run on a sandbox web project with Playwright MCP evidence. Live run on a sandbox desktop web view project in the Linux container. `test_apexyard_wd_2178.sh` checks each client verb against a stub WebDriver server. |
 | AC3 | Gate case: `kind: native` with `required: true` exits 0 with a NOTE. Text check: Salim's instructions give `INCOMPLETE: native UI not supported yet`. |
 | AC4 | Live run on a fixture PR with two scenarios. The report has one row per scenario with evidence. |
 | AC5 | Live run on a fixture app with a save button that sends no request and changes nothing. The verdict is `FAIL` and names the button, the expected effect and the actual result. |
-| AC6 | Parse cases: a valid stamp, a short SHA, an uppercase SHA, an unknown status and extra text. Only the valid stamp counts. |
-| AC7 | Gate cases with the setting on: `WORKS` at the head allows. No stamp blocks. `WORKS` at an older SHA blocks. A later `FAIL` at the head blocks. An untrusted author blocks. A forge failure blocks. A non-GitHub forge blocks. |
-| AC8 | Gate cases with no registry, no `works_check`, and `required: false`: exit 0, empty output, and a stub `gh` that records zero calls. The current merge-gate suites pass unchanged. |
+| AC6 | Parse cases for the stamp shape: a valid stamp, a short SHA, an uppercase SHA, an unknown status and extra text. Body cases: a stamp that does not start a line, no Salim heading, two stamps, and a quoted stamp in a Rex review. Only the valid stamp counts. |
+| AC7 | Gate cases with the setting on: `WORKS` at the head allows. No stamp blocks. `WORKS` at an older SHA blocks. A later `FAIL` at the head blocks, with comment and review stamps in `createdAt` and `submittedAt` order. An edited stamp at the head blocks. An untrusted author blocks. A forge failure blocks. A non-GitHub forge blocks. A `gh` stub that stalls makes the hook block within 20 s. |
+| AC8 | Gate cases with no registry, no `works_check`, and `required: false`. A mixed registry: another entry has `required: true` and this repo has no block. A mixed, malformed registry: the same case with a malformed entry for the other project. Each case gives exit 0, empty output, and a stub `gh` that records zero calls. The current merge-gate suites pass unchanged. |
 | AC9 | The diff has no change to `block-unreviewed-merge.sh`, `_lib-review-markers.sh` or the Rex marker text. The Rex suites pass. |
 | AC10 | The new test files run in `bin/run-hook-tests.sh` and have entries in `bin/hook-test-weights.txt`. |
 
