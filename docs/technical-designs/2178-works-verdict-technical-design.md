@@ -387,8 +387,8 @@ Proposed stamp, one line in the `## Pre-merge QA (Salim)` comment:
 Parse rule:
 
 - The body's first line is `## Pre-merge QA (Salim)`. A stamp in any other body does not count. A Rex review that quotes Salim's stamp therefore does not count.
-- The stamp starts at the start of a line: `^<!-- apexyard-works: `.
-- The stamp has `sha=[0-9a-f]{40}`, then `status=(WORKS|FAIL|INCOMPLETE)`, then optional `kind=` and `reason=` tokens, then ` -->` at the end of the line. Any other shape does not count.
+- The stamp starts at the start of a line: `^<!-- apexyard-works:` followed by one space.
+- The stamp has `sha=[0-9a-f]{40}`, then `status=(WORKS|FAIL|INCOMPLETE)`, then optional `kind=` and `reason=` tokens, then one space and `-->` at the end of the line. Any other shape does not count.
 - A body has at most one works stamp. A body with two or more works stamps counts as no stamp.
 - The gate uses `sha` and `status` only.
 - "Latest" uses the time the forge records when the item first appears: `createdAt` for a PR comment and `submittedAt` for a PR review. The gate compares comments and reviews on that one time scale.
