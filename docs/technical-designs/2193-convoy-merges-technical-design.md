@@ -27,7 +27,7 @@ Constraints from the ticket and the standards:
 - Do not use the host's own merge queue feature.
 - Every state of the base branch must pass the full CI lane.
 - The behind-base check accepts a PR only when the recorded run tested its exact integrated tree.
-- The design adds no new blocking hook gate (AgDR-0267). It changes no hook gate logic.
+- The design adds no new blocking hook gate (AgDR-0267). It changes no hook gate logic. The convoy ref shape goes into the existing `.branch.extra_patterns` configuration.
 
 ### Acceptance criteria
 
@@ -218,6 +218,7 @@ flowchart TB
     REF["Refuse and name the limit of 4"]:::new
     PF{"Each PR eligible and approved at head?"}:::new
     RFP["Refuse and name the PR and reason"]:::new
+    SW["Sweep stale refs and lock, then take the lock"]:::new
   end
   subgraph round[Convoy round]
     BLD["Build prefix commits I1 to In with isolated merge-tree"]:::new
@@ -225,15 +226,15 @@ flowchart TB
     PUSH["Push convoy refs, write evidence record"]:::new
     DSP["Dispatch the full CI lane on every prefix"]:::new
     WT["Orchestrator waits with a Monitor"]:::new
-    RED{"First red prefix k?"}:::new
-    DROP["Drop PR k, report run link"]:::new
+    RED{"First prefix k that is not green?"}:::new
+    DROP["Red: drop PR k, report run link. Incomplete: stop"]:::new
     LEFT{"PRs left after k?"}:::new
   end
   subgraph merge[Merge loop, one Bash call for each PR]
     CHK["approve-merge.sh with convoy evidence check"]:::changed
     GT["Unchanged gates: Rex, CEO, red CI"]
     MG["Forge merge bound to head SHA"]:::changed
-    PT{"Base tip tree equals T_k?"}:::new
+    PT{"Merge commit tree is T_k and first parent is the checked tip?"}:::new
     STOP["Stop and report later PRs as not merged"]:::new
   end
   CLN["Cleanup always: delete refs, record and lock"]:::new
@@ -241,7 +242,7 @@ flowchart TB
   LIM -->|yes| REF
   LIM -->|no| PF
   PF -->|no| RFP
-  PF -->|yes| BLD
+  PF -->|yes| SW --> BLD
   BLD --> CFL --> PUSH
   BLD --> PUSH --> DSP --> WT --> RED
   RED -->|none| CHK
@@ -275,13 +276,13 @@ flowchart LR
   end
   subgraph shell[Agent shell]
     CVS["/convoy skill, human-only"]:::new
-    LCV["_lib-convoy.sh: build, dispatch, evidence check"]:::new
+    LCV["_lib-convoy.sh: classify, build, dispatch, evidence check"]:::new
     AMS["approve-merge.sh"]:::changed
     ISO["Isolated GIT_DIR"]
     BUM["block-unreviewed-merge.sh"]
     BRC["block-merge-on-red-ci.sh"]
     TPM["tracker_pr_merge with head binding"]:::changed
-    VBN["validate-branch-name.sh: convoy ref exemption"]:::changed
+    VBN["validate-branch-name.sh: convoy shape from extra_patterns"]
   end
   subgraph forge[GitHub forge: source of truth]
     PRH["PR head and base ref"]
@@ -292,7 +293,7 @@ flowchart LR
   end
   CVS -->|"1 build"| LCV
   LCV -->|"2 merge-tree, commit-tree"| ISO
-  LCV -->|"3 push"| CRF
+  CVS -->|"3 literal push, one ref each"| CRF
   LCV -->|"4 dispatch"| RUN
   LCV -->|"5 write"| EV
   CVS -->|"6 one call for each PR"| AMS
@@ -308,23 +309,101 @@ flowchart LR
   BRC --> PRH
   TPM --> MRG
   LCV --> LK
-  VBN -.->|not verified| CRF
+  VBN -.->|"checks each push, not verified"| CRF
 ```
 
-Sources: decisions D1 to D6 in AgDR-0336. The dashed edge marks a hook path that the build must confirm. The two merge gate hooks keep their current logic.
+Sources: decisions D1 to D6 in AgDR-0336. The dashed edge marks a hook path that the build must confirm. No hook gate changes its logic.
+
+### Preflight
+
+Preflight runs before any write. It refuses the whole convoy, or it names one PR and the reason. It checks these conditions in order:
+
+1. The command names 1 to 4 PRs, with no duplicate. Five or more PRs give a refusal that names the limit of 4.
+2. `merge.convoy.enabled` is `true`, and `merge.convoy.workflows` holds at least one workflow file name.
+3. `.branch.extra_patterns` holds the convoy ref pattern. Without it, `validate-branch-name.sh` blocks each ref push.
+4. The base branch does not require an up-to-date branch. Preflight reads the rulesets API and the classic branch protection API.
+5. A `true` value in `strict_required_status_checks_policy` or `required_status_checks.strict` refuses the convoy.
+6. A 404 from the classic API means no classic protection. Any other read error refuses the convoy.
+7. Each PR is open, not a draft, and targets the same base branch.
+8. Each PR head repository equals the base repository. A fork PR fails this rule.
+9. `merge_classify_pr` gives `release_class` false and `strategy` `squash`. A release PR or a sync PR fails this rule.
+10. The PR is not a CI-workflow PR.
+11. The Rex marker and the CEO marker each match the PR head, or carry over to it.
+12. The PR head CI is green, with the same reading as `block-merge-on-red-ci.sh`.
+
+A CI-workflow PR is a PR whose diff adds, changes, deletes or renames any path under `.github/workflows/`. This design and AgDR-0336 use this one definition.
+
+`merge_classify_pr <owner/repo> <pr>` is a new function in `_lib-convoy.sh`. Slice 2 moves the head-branch and title rules of `approve-merge.sh` into it. `approve-merge.sh` then calls the function and gives the same result as today.
+
+### Convoy refs, lock and cleanup
+
+Each integration branch has the name `convoy/<convoy-id>-p<k>`. The convoy ID is a UTC time stamp and six hex characters, for example `20261205T101500Z-3f9a1c`. A project that opts in adds this entry to its existing `.branch.extra_patterns` list:
+
+```text
+^convoy/[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}-p[1-4]$
+```
+
+The gate logic of `validate-branch-name.sh` does not change. The entry uses the configuration path of #2083.
+
+The isolated `GIT_DIR` writes the new tree and commit objects into the object directory of the workspace clone. A new object never changes an existing object.
+
+Each ref push is one literal top-level command with one refspec. The skill runs one Bash call for each ref, as in this example:
+
+```bash
+git -C /path/to/workspace/clone push origin 0123456789abcdef0123456789abcdef01234567:refs/heads/convoy/20261205T101500Z-3f9a1c-p1
+```
+
+The push extractor reads only the first refspec, so no command carries two refspecs. No function in `_lib-convoy.sh` runs a push. A static test enforces both rules. Each ref deletion uses the same literal form with an empty source, `:refs/heads/convoy/<convoy-id>-p<k>`.
+
+The lock file `.claude/session/convoys/<owner>__<repo>__<base>.lock` holds `convoy_id`, `session_id` and `created_at`. A lock older than `max_age_minutes` plus `ci_timeout_minutes` is stale. A run spans several Bash calls and a Monitor wait, so one shell trap cannot cover it. Each run starts in this order:
+
+1. Delete each `convoy/*` ref whose convoy ID time stamp is older than the stale limit.
+2. For a stale lock, delete its refs and its evidence record, then remove the lock.
+3. Refuse the run when a lock that is not stale remains.
+4. Take the new lock with an exclusive create.
+
+Cleanup is the last skill step on every exit path that the skill reaches. It deletes this run's refs, its evidence record and its lock. An interrupt between Bash calls leaves them in place. Steps 1 and 2 of the next run remove them. `/convoy --cleanup <owner/repo>` runs steps 1 and 2 on demand.
+
+### Round evaluation
+
+The convoy reads each prefix result from its recorded runs and the required checks in their check suites.
+
+- **Green.** Every recorded run has conclusion `success`, and every required check passes condition 9 of the evidence check.
+- **Red.** A recorded run has conclusion `failure`, or a required check in a recorded suite failed.
+- **Incomplete.** A run has conclusion `cancelled`, `timed_out`, `skipped`, `stale`, `neutral` or `action_required`. A missing run and a CI wait over `ci_timeout_minutes` also count.
+
+Each result other than green fails closed. That prefix and every later prefix do not merge. The convoy merges the green prefixes before the first prefix that is not green. Then it acts on that prefix:
+
+- Red: D5 applies. The convoy drops that PR, reports the run link and starts a new round for the rest.
+- Incomplete: the convoy drops no PR and starts no new round. It reports the cause and stops. The operator can start a new convoy.
 
 ### How the evidence check works
 
 `convoy_evidence_accepts <owner/repo> <pr> <head_sha> <base_branch>` in the new `.claude/hooks/_lib-convoy.sh` echoes `true`, `false`, `unknown` or `timeout`. On `true` it sets one evidence line. It returns `true` only when all of these conditions are true:
 
-1. An evidence record younger than `merge.convoy.max_age_minutes` has an entry for this PR and this exact head SHA.
-2. The forge GraphQL ref gives the current base tip. A local ref never counts.
-3. An isolated `git merge-tree --write-tree <head_sha> <base tip>` exits 0. Its tree is `X`.
-4. The forge reports that the recorded prefix commit has tree `X`.
-5. Each workflow in `merge.convoy.workflows` has a forge run with the recorded run ID. That run has `head_sha` equal to the prefix commit, event `workflow_dispatch`, status `completed` and conclusion `success`.
-6. Each required status check of the base branch has a successful check run on the prefix commit. Names in `merge.convoy.pr_scoped_checks` are the exception.
+1. `merge.convoy.enabled` is `true` in the configuration that `approve-merge.sh` reads.
+2. `merge.convoy.workflows` holds at least one workflow file name.
+3. An evidence record younger than `merge.convoy.max_age_minutes` has an entry for this PR and this exact head SHA.
+4. The forge GraphQL ref gives the current base tip. A local ref never counts.
+5. An isolated `git merge-tree --write-tree <head_sha> <base tip>` exits 0. Its tree is `X`.
+6. Tree `X` and the base tip have the same `.github/workflows` tree ID. The isolated `GIT_DIR` reads both.
+7. The forge reports that the recorded prefix commit has tree `X`.
+8. Each configured workflow has exactly one recorded run, and at least one run exists. The forge confirms each run.
+9. Each required check of the base branch passed on the prefix commit, in a recorded check suite.
 
-A forge or git error gives `unknown`. A forge timeout gives `timeout`. Every other failed condition gives `false`. The function reuses `_rex_carry_git_isolated`, `rex_carry_repo_dir` and `apexyard_gh` from `_lib-merge-behind.sh`.
+Condition 8 checks these facts for each run:
+
+- `head_sha` equals the prefix commit, and the event is `workflow_dispatch`.
+- The workflow path is `.github/workflows/<file>`, the status is `completed` and the conclusion is `success`.
+- `run_attempt` equals the recorded attempt, and `check_suite_id` equals the recorded suite.
+
+Condition 9 skips the names in `merge.convoy.pr_scoped_checks`. A base branch with no required checks makes condition 9 empty. Conditions 1, 2 and 8 still need the feature on and a verified run. So an empty lane never accepts a tree.
+
+The convoy records `run_attempt` when the run completes. A later manual re-run raises the attempt number, so the check gives `false`. The PR then takes the normal path.
+
+Condition 6 needs no forge call. It stops a CI-workflow change from using the pass path when the caller skipped the preflight, for example a plain `/approve-merge`.
+
+A forge or git error gives `unknown`. A forge timeout gives `timeout`. Every other failed condition gives `false`. The function reuses `_rex_carry_git_isolated` and `rex_carry_repo_dir` from `_lib-merge-behind.sh`. It calls the forge through `apexyard_gh` from `_lib-gh-timeout.sh`.
 
 The evidence record is a pointer file. The check reads every fact from the forge or from the isolated computation. A forged record can only point to a real green run on a real commit with the right tree. Such a record states the truth.
 
@@ -346,7 +425,14 @@ Path: `.claude/session/convoys/<owner>__<repo>__<convoy-id>.json` under the mark
       "head_sha": "<40 hex>",
       "prefix_sha": "<40 hex>",
       "tree": "<40 hex>",
-      "runs": [{ "workflow": "tests.yml", "run_id": 123456789 }]
+      "runs": [
+        {
+          "workflow": "tests.yml",
+          "run_id": 123456789,
+          "run_attempt": 1,
+          "check_suite_id": 987654321
+        }
+      ]
     }
   ]
 }
@@ -357,9 +443,13 @@ Path: `.claude/session/convoys/<owner>__<repo>__<convoy-id>.json` under the mark
 The skill runs one Bash call for each PR, in order. The call holds literal values, as in `/approve-merge` step 6:
 
 1. Run `approve-merge.sh <pr> <repo> <marker_home>`. The behind check now accepts convoy evidence.
-2. Require `convoy_evidence_accepts` to return `true`, also when the PR is not behind.
-3. Run `tracker_pr_merge "<repo>" "<pr>" "<strategy>" true "" "" "<head_sha>"` as a bare top-level statement.
-4. After the merge, read the base tip tree from the forge. Compare it with `T_k`.
+2. Refuse the merge when `release_class` is `true` or `strategy` is not `squash`.
+3. Require `convoy_evidence_accepts` to return `true`, also when the PR is not behind. Keep the base tip that it checked.
+4. Run `tracker_pr_merge "<repo>" "<pr>" squash true "" "" "<head_sha>"` as a bare top-level statement.
+5. Read the merge commit SHA that the merge adapter returns. Read its tree and first parent from the forge.
+6. Continue only when the tree equals `T_k` and the first parent equals the base tip from step 3.
+
+A failure in step 2 or step 6 stops the convoy. The report names each later PR as not merged.
 
 The PreToolUse merge gates read the raw command text. A merge inside a sourced script would not reach them. So no file under `_lib-convoy.sh` or the skill scripts contains a merge command. A static test enforces this rule.
 
@@ -368,14 +458,15 @@ The PreToolUse merge gates read the raw command text. A merge inside a sourced s
 | Component | Today | After | Why |
 |---|---|---|---|
 | `.claude/skills/convoy/SKILL.md` | Absent | New human-only skill: `disable-model-invocation: true` | A convoy merges PRs. Only a human starts it. |
-| `.claude/hooks/_lib-convoy.sh` | Absent | Preflight, build, ref push, dispatch, evidence record, `convoy_evidence_accepts`, cleanup, lock | One library for the skill and for `approve-merge.sh` |
+| `.claude/hooks/_lib-convoy.sh` | Absent | `merge_classify_pr`, preflight, build, dispatch, evidence record, `convoy_evidence_accepts`, lock and sweep. No push and no merge | One library for the skill and for `approve-merge.sh` |
+| `approve-merge.sh` classification | Inline head-branch and title rules | Calls `merge_classify_pr`, same result | Preflight and the merge step use one rule |
 | `approve-merge.sh` behind branch | Exit 10 when behind with overlap | Accept when `convoy_evidence_accepts` is `true`, with an `EVIDENCE:` line. Else unchanged | AC3. The only new pass path |
 | `block-unreviewed-merge.sh` | Rex and CEO markers at head or carry-over | No change | Per-PR approval stays as it is |
 | `block-merge-on-red-ci.sh` | PR head CI must be green | No change | The approved head keeps its CI result |
 | `_tracker_merge_gh` | No head binding | Optional seventh argument adds `--match-head-commit <sha>` | The forge refuses a merge at a different head |
-| `validate-branch-name.sh` | No convoy names | Exact exemption for `^convoy/[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}-p[1-4]$` | The convoy pushes refs with no ticket ID |
+| `validate-branch-name.sh` | Reads `.branch.extra_patterns` (#2083) | No change. Each opted-in project adds the convoy ref pattern to that list | The convoy pushes refs with no ticket ID |
 | `.claude/project-config.defaults.json` | No convoy keys | `merge.convoy.enabled` (false), `workflows` ([]), `pr_scoped_checks` ([]), `max_age_minutes` (180), `ci_timeout_minutes` (90) | Opt-in and a fail-closed lane definition |
-| Framework `.claude/project-config.json` | No convoy keys | `enabled: true`, `workflows: ["tests.yml"]`, `pr_scoped_checks: ["Verify Ticket ID"]` | The framework uses the convoy first |
+| Framework `.claude/project-config.json` | No convoy keys | `enabled: true`, `workflows: ["tests.yml"]`, `pr_scoped_checks: ["Verify Ticket ID"]`, and the convoy pattern in `branch.extra_patterns` | The framework uses the convoy first |
 | `.claude/rules/pr-workflow.md` | No convoy section | New "Convoy merges" section, drift fix | Operators need the rule in one place |
 | `test_skill_invocability_gates.sh` | Pins approval skills | Also pins `/convoy` as human-only | Keeps the coupling from #1042 |
 | AgDR-0336 | Absent | Records D1 to D6. It ships with this design | The ticket requires an AgDR |
@@ -387,7 +478,7 @@ Not checked. The framework repo has no architecture vision from `/tech-vision`.
 
 The design holds to these records:
 
-- AgDR-0267: it adds no blocking hook gate and changes no hook gate logic.
+- AgDR-0267: it adds no blocking hook gate and changes no hook gate logic. `validate-branch-name.sh` reads the convoy ref shape from its existing configuration.
 - AgDR-0170: the behind-base stop stays in the skill script.
 - AgDR-0178, AgDR-0232 and AgDR-0330: the convoy uses the same isolated merge-tree and forge-first rules.
 
@@ -432,6 +523,7 @@ Chosen: A. Owner decision, 5 Dec 2026.
 Why: Required checks name the gate contract. Configured workflows make the forge run them on a ref with no PR. Title checks only run on a PR.
 Standard: no project standard
 Reversible: yes. Configuration only.
+Note: The evidence check itself needs merge.convoy.enabled true, a non-empty lane and at least one verified run.
 ```
 
 ```text
@@ -441,6 +533,7 @@ Chosen: A. Owner decision, 5 Dec 2026.
 Why: The first red prefix names the PR that made it red. A re-run doubles cost on a real failure.
 Standard: no project standard
 Reversible: yes. B adds one dispatch.
+Note: Only a failure conclusion counts as red. A cancelled, timed-out, skipped, neutral or missing run is incomplete. Incomplete fails closed: the convoy stops with no drop.
 ```
 
 ```text
@@ -450,6 +543,7 @@ Chosen: A. Owner decision, 5 Dec 2026.
 Why: A convoy runs PR code with repository secrets. A push trigger with no branch filter can deploy a convoy ref. Each project must confirm both risks first.
 Standard: .claude/rules/pr-workflow.md "Fork PRs are the exception"
 Reversible: yes. One config default.
+Note: A CI-workflow PR changes any path under .github/workflows/. A release or sync PR has release_class true or a strategy other than squash.
 ```
 
 ```text
@@ -469,14 +563,18 @@ Reversible: yes. Slices can merge in sequence or wait.
 |---|---|---|
 | The convoy merges a PR without that PR's human approval | The convoy writes no Rex or CEO marker. Preflight refuses a PR without both approvals at head. Each merge is a bare `tracker_pr_merge` statement, so both PreToolUse merge gates run for each PR. `/convoy` is human-only. | A hostile agent can still write a marker by hand. That residual exists today (AgDR-0267). |
 | A script merges inside one Bash call, so the gates never see the merge | No convoy file contains a merge command. A static test fails on `gh pr merge`, `pulls/<N>/merge` or `tracker_pr_merge` in those files. | None known |
-| CI tests one tree and the forge merges another | The check recomputes `merge-tree(head, current base tip)` in an isolated `GIT_DIR`. It compares that tree with the forge tree of the tested prefix commit. `--match-head-commit` binds the head. After each merge, the skill compares the base tip tree with `T_k`. | A base change in the seconds between the check and the merge. The post-merge check detects it, and the convoy stops. The same window exists today. |
-| A forged evidence record claims a green run | The check reads run status, conclusion, event, workflow path, head SHA and trees from the forge. The record holds only pointers. | None known |
+| CI tests one tree and the forge merges another | The check recomputes `merge-tree(head, current base tip)` in an isolated `GIT_DIR`. It compares that tree with the forge tree of the tested prefix commit. `--match-head-commit` binds the head. After each merge, the skill compares the tree and first parent of the returned merge commit. | A base change in the seconds between the check and the merge. The post-merge check detects it, and the convoy stops. The same window exists today. |
+| A forged evidence record claims a green run | The check reads run status, conclusion, event, attempt, suite, workflow path, head SHA and trees from the forge. Conditions 1, 2 and 8 need the feature on, a non-empty lane and a verified run. The record holds only pointers. | None known |
 | An old record lets a later merge skip the update | Each record lives at most `max_age_minutes`. The skill deletes it at the end of the run. The check also needs the exact head and the exact tree. | A reused record proves an identical tree, so the test result still applies. |
-| A convoy PR weakens the CI lane by a workflow edit | Preflight refuses a PR that changes a file in `merge.convoy.workflows`. That PR takes the normal path. | A change to a script that the workflow calls. PR CI has the same exposure today. |
+| A convoy PR weakens the CI lane by a workflow edit | Preflight refuses a CI-workflow PR. Condition 6 of the evidence check compares the `.github/workflows` tree of `X` with the base tip. | A change to a script that the workflow calls. PR CI has the same exposure today. |
+| A release or sync PR merges as a bare squash | Preflight and the merge step refuse `release_class` true or a strategy other than `squash`. | None known |
+| A ref push escapes the branch-name gate | Each push is a literal top-level command with one refspec. No library function pushes. A static test enforces both. | A crafted command can pass a text gate (AgDR-0267). |
+| A manual re-run turns a red prefix green | The check compares `run_attempt` and `check_suite_id` with the recorded values. | None known |
 | Fork PR code runs with repository secrets on a convoy ref | Preflight refuses a PR whose head repository differs from the base repository. | None known |
 | A convoy ref starts a deploy workflow | `merge.convoy.enabled` is false by default. The skill documents the push-trigger check that a project must pass before it opts in. | A project can opt in with an unfiltered push trigger. That is the operator's choice. |
 | Intermediate base states never passed CI | D1 tests each prefix in one round. | None known |
 | Two convoys or a manual merge race on one base | A lock per repository and base branch allows one convoy. A manual merge changes the base tip, so the tree check fails and the convoy stops. | None known |
+| A stale lock or ref blocks the next run | Each run sweeps stale refs and a stale lock before it takes a lock. `/convoy --cleanup` does the same on demand. | None known |
 
 ### Other requirements
 
@@ -491,9 +589,9 @@ Reversible: yes. Slices can merge in sequence or wait.
 
 The owner decided on 5 Dec 2026 to use one ticket and one PR for each slice. Each slice touches the trust chain. Each slice gets its own Rex review, security review and owner approval. #2193 stays the parent ticket. This design PR carries the design and AgDR-0336 only. The orchestrator files one ticket for each slice after the design review.
 
-1. **Slice 1: evidence check.** Add `_lib-convoy.sh` with `convoy_evidence_accepts` and the `merge.convoy.*` config keys. Add the pass path in `approve-merge.sh` and the `project-config.md` entry. Covers AC3. Ships no command. Depends on nothing.
-2. **Slice 2: preflight, build and cleanup.** Add the human-only `/convoy` skill as a dry run. It checks the size limit and eligibility. It builds and pushes prefix refs, holds the lock and cleans up. Add the `validate-branch-name.sh` exemption. Covers AC5 and AC6. Depends on slice 1.
-3. **Slice 3: dispatch, wait, red handling and merge loop.** Add the CI dispatch, the Monitor wait and the round logic. Add the merge step, the head binding in `_tracker_merge_gh` and the post-merge tree check. Add the `pr-workflow.md` section, the drift fix and the container evolution entry. Covers AC1, AC2 and AC4. Depends on slice 2.
+1. **Slice 1: evidence check.** Add `_lib-convoy.sh` with `convoy_evidence_accepts` and the `merge.convoy.*` config keys. Add the pass path in `approve-merge.sh` and the `project-config.md` entry. Covers AC3. Ships no command. Depends on nothing. Before it merges, confirm on a sandbox repository that a squash merge gives the `git merge-tree` tree.
+2. **Slice 2: preflight, build and cleanup.** Add the human-only `/convoy` skill as a dry run. Add `merge_classify_pr` and every preflight refusal. Add the literal ref pushes, the lock, the sweep and `--cleanup`. Add the convoy pattern to the framework `branch.extra_patterns`. Covers AC5, AC6 and the D6 refusals. Depends on slice 1.
+3. **Slice 3: dispatch, wait, red handling and merge loop.** Add the CI dispatch, the Monitor wait and the round logic. Add the merge step, the head binding in `_tracker_merge_gh` and the post-merge commit check. Add the `pr-workflow.md` section, the drift fix and the container evolution entry. Covers AC1, AC2 and AC4. Depends on slice 2.
 
 Each slice adds the tests for its own criteria. AC7 holds when all three slices merge.
 
@@ -505,11 +603,14 @@ Each test uses the stub forge and local git repositories, with no network. Each 
 |---|---|---|
 | AC1 | 3 | `test_convoy.sh` "green convoy": three PRs give three prefix dispatches in one round. The stub records merges A, B and C in that order. |
 | AC2 | 3 | `test_convoy.sh` "red convoy": prefix 2 fails. A merges. The convoy drops B, and the report names B with the run link. Round 2 tests the new base plus C, and C merges. |
-| AC3 | 1 | `test_lib_convoy.sh`: an equal tree gives `true` with an `EVIDENCE:` line. Each of these cases gives a value other than `true`: a changed head, a moved base, a failed run and a wrong `head_sha`. The same holds for a wrong event, a wrong workflow, a missing required check and a forge timeout. `test_approve_merge_script.sh`: exit 10 stays for each of those cases. |
+| AC3 | 1 | `test_lib_convoy.sh`: an equal tree gives `true` with an `EVIDENCE:` line. Each of these cases gives a value other than `true`: a changed head, a moved base, a failed run and a wrong `head_sha`. The same holds for a wrong event, a wrong workflow, a missing required check and a forge timeout. Case "disabled or empty lane": `enabled` false, an empty `workflows` list, and no recorded run on a base with no required checks. Further cases: a changed `.github/workflows` tree, a new `run_attempt`, and a check run outside the recorded suites. `test_approve_merge_script.sh`: exit 10 stays for each of those cases. |
 | AC4 | 3 | `test_convoy.sh` "missing approval": preflight refuses a PR with no CEO marker. A second case deletes C's marker after preflight. The real `block-unreviewed-merge.sh` blocks C, and nothing merges after C. `test_skill_invocability_gates.sh` pins `/convoy` as human-only. A static test finds no marker write and no merge command in the convoy files. |
 | AC5 | 2 | `test_convoy.sh` "too many PRs": five PRs give a refusal that names the limit of 4. The stub records no forge call. |
-| AC6 | 2 | `test_convoy.sh`: after a green run, a red run, a dispatch error and an interrupt, the stub remote has no `refs/heads/convoy/*`. A stale-ref case checks the sweep. |
-| AC7 | 1 to 3 | The rows above. CI runs them in the hook test suite. |
+| AC6 | 2 | `test_convoy.sh`: after a green run, a red run and a dispatch error, the stub remote has no `refs/heads/convoy/*`. The interrupt case stops the run after the first ref push call. The next run's sweep then removes the refs and the stale lock. A live lock refuses a second run. |
+| D6 refusals | 2 | `test_convoy.sh` case "ineligible PRs": a disabled feature, an empty lane, a missing extra pattern and a strict base policy each refuse the convoy. A fork, release, sync and CI-workflow PR each give a named refusal. No case writes to the forge. |
+| Ref push path | 2 | `test_convoy.sh` runs the real `validate-branch-name.sh` on the literal push command and the literal delete command. A static test fails on a push inside a convoy function or on a command with two refspecs. |
+| Merge step and rounds | 3 | `test_convoy.sh`: a release-class PR stops at merge step 2. A merge commit with a wrong tree or a wrong first parent stops the convoy. Cancelled, timed-out and missing runs give an incomplete round: earlier green prefixes merge, and no PR drops. |
+| AC7 | 1 to 3 | The rows above. CI runs them in the hook test suite. Each new case must fail on the base commit of its slice. |
 
 Scenario mapping: "green convoy" is AC1. "red convoy" is AC2. "missing approval" is AC4. "exact tree only" is AC3. "too many PRs" is AC5.
 
@@ -521,8 +622,8 @@ The owner resolved D1 to D7 on 5 Dec 2026. No owner decision stays open.
 
 The build must confirm these points:
 
-- GitHub's squash merge tree equals `git merge-tree --write-tree` for a clean merge. No one has verified this. The post-merge tree check stops the convoy on a mismatch. Owner: slice 3.
-- `validate-branch-name.sh` reads the pushed ref name on a `<sha>:refs/heads/<name>` push. No one has verified this. The build must test the push path. Owner: slice 2.
-- `gh workflow run --ref <branch>` starts the run at the branch tip. The check verifies `head_sha` for each run, so a wrong tip gives `false`. Owner: slice 3.
+- GitHub's squash merge tree equals `git merge-tree --write-tree` for a clean merge. No one has verified this. Slice 1 makes the pass path live for a plain `/approve-merge`, which has no post-merge check. Owner: slice 1, before it merges. Until slice 3 lands, `merge.convoy.enabled` false keeps the pass path closed.
+- `_lib-extract-push-ref.sh` validates the destination of a `<src>:<dst>` refspec, and only the first refspec. No one has verified the `git -C <clone> push` form or the empty-source delete form against `.branch.extra_patterns`. Owner: slice 2.
+- `gh workflow run --ref <branch>` starts the run at the branch tip. Closed by the design review: condition 8 checks `head_sha`, and `tests.yml` takes the heavy tier on `workflow_dispatch`.
 
 Next owner: the Solution Architect reviews the design with `/design-review`. Then the orchestrator files the three slice tickets.
