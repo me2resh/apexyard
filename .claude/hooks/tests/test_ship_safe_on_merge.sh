@@ -50,7 +50,7 @@ require('.claude/rules/workflow-gates.md',
         'expand first, contract later for schema and API changes',
         'whole user-visible change in one ticket',
         '../../docs/how-to/shipping-dark.md')
-require('.github/pull_request_template.md', 'Safe to deploy on merge: how?')
+require('.github/PULL_REQUEST_TEMPLATE.md', 'Safe to deploy on merge: how?')
 for path in ('.claude/agents/code-reviewer.md', 'workflows/code-review.md'):
     require(path, "Read the linked ticket's Ship plan.",
             'Report an advisory `Nit` when users can reach a new entry point with no flag and no Ship plan.',
