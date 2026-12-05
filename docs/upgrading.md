@@ -82,6 +82,8 @@ The override applies once. After a successful sync, the anchor is rewritten from
 | `v5.9.0-to-v5.10.0.sh` | No-op placeholder. v5.10.0 has no per-adopter file or configuration migration. | Nobody (no-op); exists so the chain walks past this hop. |
 | `v5.10.0-to-v5.10.1.sh` | No-op placeholder. v5.10.1 has no per-adopter file or configuration migration. | Nobody (no-op); exists so the chain walks past this hop. |
 
+| `v5.10.1-to-v6.0.0.sh` | Reports removed agent references, opencode reinstall requirements, and ownership manifest findings. Prints the [v6 guide](#upgrading-to-v600). Changes no files. | Adopters upgrading to v6.0.0. |
+
 When a future release adds a migration, this table is the source of truth. The release PR template requires a new row here.
 
 > **Known residual gap (#1105).** The chain between `v1.3.0` and `v4.4.0` (roughly 15 releases, including the v2.x and v3.x majors) still has no migration scripts. It has the same silent-skip failure that this table's `v4.4.0`+ rows fixed. Backfilling has not yet addressed this range. An adopter anchored in that range hits the same "chain refuses, anchor still advances" edge case described above. Backfilling it accurately means checking each release's actual changes rather than assuming no-op. Thus, it remains follow-up work rather than part of #1105's fix.
@@ -90,9 +92,180 @@ When a future release adds a migration, this table is the source of truth. The r
 
 ---
 
+## Upgrading to v6.0.0
+
+v6.0.0 requires four upgrade actions. Review this guide before you update.
+The migration reports action items. It does not delete or rewrite user data.
+
+### Before you update
+
+1. Save your local changes.
+2. Review the [agent receiver map](#agent-roster-23-to-15).
+3. Review custom skills and `agent-routing.yaml` for removed agent names.
+4. Check local edits to removed agent and role files.
+5. Record your current adapter versions and CI checks.
+
+### How to update from v5.10.1
+
+Run `/update` with the installed v5.10.1 skill first.
+That first run uses the v5.10.1 update behavior, not the new default.
+The updated files include `v5.10.1-to-v6.0.0.sh` before the migration step runs.
+The chain walker matches exact version pairs. It does not map patch versions to minor versions.
+The existing `v5.10.0-to-v5.10.1.sh` also connects older installs to this link.
+
+Subsequent `/update` runs use `bin/update-files.sh` and `.claude/ownership-manifest.yaml`.
+The manifest assigns an owner class to each file.
+Run `/update --plan` to preview those file decisions.
+Use `/update --git-merge` for the history merge.
+Use `/update --git-merge --rebase` for a history rebase.
+`--rebase` alone does not select the history path.
+
+### Agent roster
+
+Eight agent names have no alias. Spawns with these names fail.
+Routing keys for those names have no effect.
+Use the receivers in [Agent roster: 23 to 15](#agent-roster-23-to-15).
+That section also explains conflicts in locally edited agent and role files.
+
+### New CI checks in your repo
+
+These workflows can fail after an update.
+A red CI check blocks a merge through `block-merge-on-red-ci.sh`.
+Disabling a workflow does not disable that merge gate.
+Remove its required-check entry from branch protection when you disable it.
+Otherwise, branch protection can wait for a check that no longer runs.
+
+#### Ownership manifest
+
+`.github/workflows/ownership-manifest.yml` runs `bash bin/check-ownership-manifest.sh`.
+It fails when a tracked path matches no entry in `.claude/ownership-manifest.yaml`.
+
+Put custom skills in `custom-skills/` and custom handbooks in `custom-handbooks/`.
+Put project documents in `projects/`.
+These directories already have adopter ownership entries.
+For other custom paths, add a narrow glob with `owner: adopter` to the manifest.
+Place it before a broader matching glob because the first match wins.
+Keep this local manifest edit for future updates.
+Run the check again before you open a PR.
+
+To disable this check, disable the ownership manifest workflow in the repository Actions settings.
+You can also remove `.github/workflows/ownership-manifest.yml` from your fork.
+Future updates can restore a removed workflow. Review each update plan.
+
+#### Docs lint in strict mode
+
+`.github/workflows/docs-lint.yml` runs `node bin/docs-lint.mjs --strict` with Node 22.
+Any finding in the selected documents fails the check.
+The scope includes README, selected `docs/` pages, roles, and handbooks.
+`docs/docs-lint-scope.json` defines the exact scope.
+
+Run the command locally. Correct each reported finding.
+For documents outside your published documentation, adjust the `include` or `exclude` patterns in `docs/docs-lint-scope.json`.
+See [Docs lint](docs-lint.md) for the rules.
+
+To disable this check, disable the docs lint workflow in Actions settings.
+You can also remove `.github/workflows/docs-lint.yml` from your fork.
+
+#### Agent tier map
+
+`.github/workflows/agent-tier-map.yml` runs `bash bin/sync-agent-tiers.sh --check`.
+It checks agent and skill declarations against `.claude/harness-models.json`.
+An in-place `model:` edit to a framework agent can fail this check.
+
+Restore framework declarations to the tier map values.
+Put local model overrides in `agent-routing.yaml` instead.
+Move overrides for removed agents to their receiver keys.
+Run the check again.
+
+To disable this check, disable the agent tier map workflow in Actions settings.
+You can also remove `.github/workflows/agent-tier-map.yml` from your fork.
+
+### Harness adapters
+
+The opencode adapter now uses `.opencode/plugins/apexyard.ts` and `.opencode/apexyard/`.
+Run `bash bin/install-opencode-adapter.sh` again.
+Restart opencode after installation. The minimum opencode version is 1.3.4.
+
+Gates also cover Cursor shell calls, Codex `apply_patch`, agy tool calls, and omp evaluation.
+A command that bypasses a gate in an older adapter can now stop.
+Follow the gate's stated remedy.
+
+### Permission deny rules
+
+The permission rules deny reads of `.env*`, private keys, and `.mcp.json`.
+They also deny `gh auth token`, `printenv`, and `env` token exposure paths.
+Use the documented secrets workflow in [Security](../SECURITY.md).
+These rules require no action unless your workflow depends on a denied operation.
+
+### Agent tool limits
+
+Agent `tools:` lists now apply.
+A custom workflow cannot assume that every agent has every tool.
+Choose the agent whose role permits the operation.
+Review custom agent declarations when an operation stops.
+
+### Gates that now block more
+
+- The staging gate recognizes `git add -A` in more command positions.
+- Architecture and UI gates read narrowing configuration from the PR base branch.
+- Sibling overlay configuration can tighten gates but cannot loosen them.
+- Review blocker closure needs a failing regression check.
+- Review bodies distinguish new findings from pre-existing findings.
+- Overdue security remediation issues block `/release` under the configured security SLA.
+
+SLA means service-level agreement. Here it sets the remediation deadline for a security finding.
+These checks need no migration when your workflow already follows the rules.
+
+### New optional configuration keys
+
+Existing overrides remain valid. New keys have defaults.
+Review [Project configuration](project-config.md) before you add an override.
+
+- `checks.baseline_*` records base branch health.
+- `review_queue` sets queue warnings.
+- `merge.approval_quiz` enables approval questions.
+- `merge.dependents` declares paths that depend on other paths.
+- `merge.rebase_carry_over` controls approval reuse after a verified clean rebase.
+- `branch.suggested_template` and `branch.extra_patterns` support custom branch names.
+- `disk_budget` controls disk reports and cleanup proposals.
+- `security.remediation_sla_days` sets security remediation deadlines.
+
+The tracker registry also accepts an optional milestone.
+The old ticket marker location remains readable.
+
+### Deprecated aliases and removal schedule
+
+The following aliases ship deprecated in v6.0.0. v6.1.0 removes them.
+
+| Alias | Replacement |
+|-------|-------------|
+| `/tickets-batch` | `/task --batch` |
+| `/spike-close` | `/spike --close` |
+| `/prototype-close` | `/prototype --close` |
+| `/approach` | `/tech-design` |
+
+Update custom instructions and skill permissions before v6.1.0.
+The replacements need `Skill(task)`, `Skill(spike)`, `Skill(prototype)`, or `Skill(tech-design)` as applicable.
+
+### New CLI (optional)
+
+Existing forks can keep their layout.
+Use `apexyard migrate --path keep` to opt into the CLI without moving the fork.
+New installs can use the CLI install paths in [Getting started](getting-started.md).
+
+### Platform and tool requirements
+
+The core tools remain git, Bash 3.2 or later, jq 1.6 or later, and gh.
+HTML diagram export requires Python 3.9 or later.
+The CI docs lint check requires Node 22.
+macOS remains supported. Each release requires a manual macOS smoke run.
+See [Release smoke](release-process.md#release-smoke-before-the-cut).
+
+---
+
 ## Agent roster: 23 to 15
 
-The next release reduces the agent roster from 23 agents to 15 ([AgDR-0301](agdr/AgDR-0301-agent-roster-15.md), [#2027](https://github.com/me2resh/apexyard/issues/2027)).
+v6.0.0 reduces the agent roster from 23 agents to 15 ([AgDR-0301](agdr/AgDR-0301-agent-roster-15.md), [#2027](https://github.com/me2resh/apexyard/issues/2027)).
 This release does two different things to the eight removed agents:
 
 - It **removes** the eight agent files under `.claude/agents/`. There is no deprecation window for an agent file. A spawn of a removed slug fails from this release.
