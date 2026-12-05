@@ -1,5 +1,7 @@
 #!/bin/bash
 # Exercise the real v5.10.1 walker and fork with the new release link.
+# shellcheck disable=SC1091
+. "$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)/_test-session-isolation.sh"
 set -eu
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 scratch=$(mktemp -d)
