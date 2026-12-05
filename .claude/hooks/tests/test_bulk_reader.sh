@@ -1,6 +1,8 @@
 #!/bin/bash
 # Check the hook-free bulk reader contract for #2029.
 set -u
+# shellcheck disable=SC1091
+. "$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)/_test-session-isolation.sh"
 TEST_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$TEST_DIR/../../.." && pwd)"
 FAIL=0

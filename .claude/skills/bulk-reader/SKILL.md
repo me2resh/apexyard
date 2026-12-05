@@ -1,11 +1,13 @@
 ---
 name: bulk-reader
-description: Delegate large read-only summaries when bulk_read is enabled.
+description: Delegate large read-only summaries when bulk_read is on.
 argument-hint: "<files or diff artifact> <question>"
 allowed-tools: Bash, Read, Grep, Glob, Agent
 ---
 
 # /bulk-reader
+
+Writing: read docs/skills/shared/writing-rule.md before you write a durable artifact.
 
 Check configuration before you inspect the requested files or delegate work.
 Use the existing configuration helper:
