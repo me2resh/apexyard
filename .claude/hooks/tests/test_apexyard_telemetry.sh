@@ -42,8 +42,18 @@ check 'endpoint notice off switch' grep -q 'set APEXYARD_TELEMETRY=0' "$sb/sent.
 check 'one request' test "$(wc -l < "$CURL_LOG" | tr -d ' ')" = 1
 check 'curl options' grep -q -- '-fsS --max-time 3 -H Content-Type: application/json --data-binary @- -- http://test.invalid/x' "$CURL_LOG"
 check 'exact fields' test "$(jq -c keys "$CURL_BODY")" = '["agent","channel","cli_version","install_id","os"]'
+# shellcheck source=bin/_lib-telemetry.sh
+source "$(dirname "$CLI")/_lib-telemetry.sh"
+check 'default endpoint' test "$(telemetry_default_endpoint)" = https://apexyard.ai/i
+check 'accepted payload values' jq -e '
+  (.install_id | test("^[0-9a-f]{32}$")) and
+  (.cli_version | test("^[A-Za-z0-9.+-]{1,32}$")) and
+  (.os | IN("darwin", "linux", "windows", "mingw", "msys", "cygwin", "freebsd", "other")) and
+  (.agent | IN("claude", "codex", "cursor", "opencode", "pi", "other")) and
+  (.channel | IN("brew", "npx", "curl", "unknown"))
+' "$CURL_BODY" >/dev/null
 cli_version=$(/bin/bash "$CLI" --version)
-check 'field values' jq -e --arg id "$id" --arg version "$cli_version" --arg os "$(uname -s | tr '[:upper:]' '[:lower:]')" \
+check 'field values' jq -e --arg id "$id" --arg version "$cli_version" --arg os "$(telemetry_os)" \
   '.install_id == $id and .cli_version == $version and .os == $os and .agent == "codex"' "$CURL_BODY" > /dev/null
 for secret in private-org private-repo "$sb" "$(id -un)"; do
   check 'no private value' /bin/bash -c '! grep -Fq -- "$1" "$2"' _ "$secret" "$CURL_BODY"

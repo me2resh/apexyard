@@ -18,7 +18,7 @@ C4Context
     System_Ext(github, "GitHub", "Hosts the ops fork, hosts every managed project, hosts all issue trackers. Merge gates, CI, PR reviews all live here.")
     System_Ext(projects, "Managed Projects", "The N repos under the ops repo's registry. Each has its own GitHub repo, its own issues, its own CI. ApexYard governs them; it does not host them.")
     System_Ext(upstream, "me2resh/apexyard (upstream)", "The canonical ApexYard framework. The ops fork pulls from here periodically via /update.")
-    System_Ext(ping, "ping.apexyard.ai", "Receives one anonymous install ping. Stores five fields and a receive time. Does not log the sender IP address.")
+    System_Ext(ping, "https://apexyard.ai/i", "Receives one anonymous install ping. Stores five fields and a receive time. Does not log the sender IP address.")
 
     Rel(ops, apex, "Uses daily", "gh + Claude Code or Cursor")
     Rel(ops, claude, "Invokes", "terminal")
@@ -43,7 +43,7 @@ C4Context
 
 - `ops → apex` **via Claude Code or Cursor** — the user edits ApexYard files through a harness that already speaks git and gh, not through a proprietary UI.
 - `apex → github` is the tracker integration. ApexYard does not use Jira, Linear, or Notion.
-- `apex → ping.apexyard.ai` sends one anonymous install ping. The service stores five fields and a receive time. It does not log the sender IP address. The ingest service is outside this repository.
+- `apex → https://apexyard.ai/i` sends one anonymous install ping. The service stores five fields and a receive time. It does not log the sender IP address. The ingest service is outside this repository.
 - `apex → upstream` **via /update** — the fork-sync path. Without `/update`, forks silently drift (PRD-0002 problem #1). The SessionStart drift banner ensures the user knows when to invoke it.
 
 ## What this diagram does NOT show

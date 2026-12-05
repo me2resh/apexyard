@@ -33,6 +33,37 @@ chmod +x "$APEXYARD_CURL"
 # shellcheck source=bin/_lib-telemetry.sh
 source "$root/bin/_lib-telemetry.sh"
 
+check 'default endpoint' test "$(telemetry_default_endpoint)" = https://apexyard.ai/i
+accepted_payload() {
+  jq -e '
+    (keys == ["agent", "channel", "cli_version", "install_id", "os"]) and
+    (.install_id | test("^[0-9a-f]{32}$")) and
+    (.cli_version | test("^[A-Za-z0-9.+-]{1,32}$")) and
+    (.os | IN("darwin", "linux", "windows", "mingw", "msys", "cygwin", "freebsd", "other")) and
+    (.agent | IN("claude", "codex", "cursor", "opencode", "pi", "other")) and
+    (.channel | IN("brew", "npx", "curl", "unknown"))
+  ' >/dev/null
+}
+# Override uname only inside this subshell.
+(
+  uname() { printf '%s\n' "$test_os"; }
+  for pair in Darwin:darwin Linux:linux FreeBSD:freebsd MINGW64_NT:mingw MSYS_NT:msys CYGWIN_NT:cygwin Windows_NT:windows SunOS:other :other; do
+    test_os=${pair%:*}
+    want=${pair#*:}
+    body=$(telemetry_payload other)
+    check "os $test_os" jq -e --arg want "$want" '.os == $want' >/dev/null <<<"$body"
+    check "accepted os $test_os" accepted_payload <<<"$body"
+  done
+  [ "$failed" -eq 0 ]
+) || failed=$((failed + 1))
+for pair in claude:claude codex:codex cursor-agent:cursor cursor:cursor opencode:opencode pi:pi agy:other omp:other :other unexpected:other; do
+  agent=${pair%:*}
+  want=${pair#*:}
+  body=$(telemetry_payload "$agent")
+  check "agent $agent" jq -e --arg want "$want" '.agent == $want' >/dev/null <<<"$body"
+  check "accepted agent $agent" accepted_payload <<<"$body"
+done
+
 payload_channel() {
   local value=$1
   if [ -n "$value" ]; then export APEXYARD_INSTALL_CHANNEL=$value; else unset APEXYARD_INSTALL_CHANNEL; fi
@@ -40,11 +71,13 @@ payload_channel() {
 }
 for value in brew npx curl; do
   body=$(payload_channel "$value")
+  check "accepted channel $value" accepted_payload <<<"$body"
   check "channel $value" jq -e --arg want "$value" '.channel == $want' >/dev/null <<<"$body"
   check "fields $value" test "$(jq -c keys <<<"$body")" = '["agent","channel","cli_version","install_id","os"]'
 done
 for value in unknown Homebrew npm 'brew ' ''; do
   body=$(payload_channel "$value")
+  check "accepted invalid channel $value" accepted_payload <<<"$body"
   label=${value:-unset}
   check "invalid $label" jq -e '.channel == "unknown"' >/dev/null <<<"$body"
   check "invalid $label has no extra field" test "$(jq -c keys <<<"$body")" = '["agent","channel","cli_version","install_id","os"]'
@@ -80,14 +113,14 @@ check 'recorded channel file' env RECORDED_LIB="$sb/recorded/_lib-telemetry.sh" 
 export XDG_CONFIG_HOME="$sb/live-notice"
 unset APEXYARD_TELEMETRY_URL APEXYARD_INSTALL_CHANNEL CI APEXYARD_TELEMETRY_DRY_RUN
 telemetry_notice_once >"$sb/live-notice.out" 2>&1
-check 'live notice endpoint' grep -Fq 'The endpoint is https://ping.apexyard.ai/v1/install.' "$sb/live-notice.out"
+check 'live notice endpoint' grep -Fq 'The endpoint is https://apexyard.ai/i.' "$sb/live-notice.out"
 check 'live notice fields' grep -Fq 'a random install id, the CLI version, your operating system, the agent tool, and the install channel' "$sb/live-notice.out"
 check 'live notice off switch' grep -Fq 'set APEXYARD_TELEMETRY=0' "$sb/live-notice.out"
 
 rm -f "$CURL_LOG" "$CURL_BODY"
 export XDG_CONFIG_HOME="$sb/live-send" APEXYARD_INSTALL_CHANNEL=npx
 telemetry_send codex
-check 'live send url' grep -Fq -- '-- https://ping.apexyard.ai/v1/install' "$CURL_LOG"
+check 'live send url' grep -Fq -- '-- https://apexyard.ai/i' "$CURL_LOG"
 check 'live send cap' grep -Fq -- '--max-time 3' "$CURL_LOG"
 check 'live send channel' jq -e '.channel == "npx" and .agent == "codex"' >/dev/null "$CURL_BODY"
 check 'live send fields' test "$(jq -c keys "$CURL_BODY")" = '["agent","channel","cli_version","install_id","os"]'
@@ -98,7 +131,7 @@ rm -f "$CURL_LOG"
 telemetry_send claude >"$sb/ci-default.out" 2>&1
 check 'ci default dry run' grep -Fq 'Install ping (dry run, nothing sent):' "$sb/ci-default.out"
 check 'ci default no curl' test ! -e "$CURL_LOG"
-export APEXYARD_TELEMETRY_URL=https://ping.apexyard.ai/v1/install
+export APEXYARD_TELEMETRY_URL=https://apexyard.ai/i
 telemetry_send claude >"$sb/ci-live.out" 2>&1
 check 'ci explicit live url dry run' grep -Fq 'Install ping (dry run, nothing sent):' "$sb/ci-live.out"
 check 'ci explicit live url no curl' test ! -e "$CURL_LOG"
@@ -106,7 +139,7 @@ export APEXYARD_TELEMETRY_URL=http://test.invalid/override
 rm -f "$CURL_LOG" "$CURL_BODY"
 telemetry_send claude
 check 'override in ci' grep -Fq -- '-- http://test.invalid/override' "$CURL_LOG"
-check 'override in ci is not live' /bin/bash -c '! grep -Fq ping.apexyard.ai "$1"' _ "$CURL_LOG"
+check 'override in ci is not live' /bin/bash -c '! grep -Fq https://apexyard.ai/i "$1"' _ "$CURL_LOG"
 
 unset CI
 export APEXYARD_TELEMETRY_DRY_RUN=1
@@ -121,6 +154,10 @@ check 'dry-run notice off switch' grep -Fq 'set APEXYARD_TELEMETRY=0' "$sb/dry-n
 check 'dry-run notice has no send claim' /bin/bash -c '! grep -Fq "sends one anonymous" "$1"' _ "$sb/dry-notice.out"
 check 'dry-run switch blocks live endpoint' grep -Fq 'Install ping (dry run, nothing sent):' "$sb/dry-send.out"
 check 'dry-run switch no curl' test ! -e "$CURL_LOG"
+export APEXYARD_TELEMETRY_URL=https://apexyard.ai/i
+telemetry_send claude >"$sb/dry-explicit.out" 2>&1
+check 'dry-run switch explicit endpoint' grep -Fq 'Install ping (dry run, nothing sent):' "$sb/dry-explicit.out"
+check 'dry-run switch explicit no curl' test ! -e "$CURL_LOG"
 dry_json=$(sed -n 's/^Install ping (dry run, nothing sent): //p' "$sb/dry-send.out")
 check 'dry-run payload fields' test "$(printf '%s\n' "$dry_json" | jq -c keys)" = '["agent","channel","cli_version","install_id","os"]'
 

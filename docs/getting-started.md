@@ -72,7 +72,7 @@ To update later, run `apexyard update`. It shows which files change and who
 owns them, then starts `/update`. Use `apexyard update --check` to preview only.
 
 An install ping is one anonymous event that `apexyard init` sends.
-The default endpoint is `https://ping.apexyard.ai/v1/install`.
+The default endpoint is `https://apexyard.ai/i`.
 The ping has five fields.
 The fields are a random install id, the CLI version, your operating system, the agent tool, and the install channel.
 The install channel is `brew`, `npx`, `curl`, or `unknown`.

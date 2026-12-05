@@ -9,7 +9,7 @@ telemetry_enabled() {
   esac
 }
 telemetry_default_endpoint() {
-  printf '%s' 'https://ping.apexyard.ai/v1/install'
+  printf '%s' 'https://apexyard.ai/i'
 }
 telemetry_dry_run() {
   case "${CI:-}" in
@@ -76,13 +76,35 @@ telemetry_notice_once() (
   fi
   : > "$marker"
 )
+telemetry_os() {
+  local os
+  os=$(uname -s) || return 1
+  case "$os" in
+    Darwin) printf '%s' darwin ;;
+    Linux) printf '%s' linux ;;
+    FreeBSD) printf '%s' freebsd ;;
+    MINGW*) printf '%s' mingw ;;
+    MSYS*) printf '%s' msys ;;
+    CYGWIN*) printf '%s' cygwin ;;
+    Windows_NT) printf '%s' windows ;;
+    *) printf '%s' other ;;
+  esac
+}
+telemetry_agent() {
+  case "${1:-}" in
+    claude|codex|opencode|pi) printf '%s' "$1" ;;
+    cursor-agent|cursor) printf '%s' cursor ;;
+    *) printf '%s' other ;;
+  esac
+}
 telemetry_payload() {
-  local id os channel
+  local id os agent channel
   id=$(telemetry_install_id) || return 1
-  os=$(uname -s | tr '[:upper:]' '[:lower:]') || return 1
+  os=$(telemetry_os) || return 1
+  agent=$(telemetry_agent "${1:-}")
   channel=$(telemetry_channel)
   jq -cn --arg install_id "$id" --arg cli_version "${APEXYARD_CLI_VERSION:-unknown}" \
-    --arg os "$os" --arg agent "$1" --arg channel "$channel" \
+    --arg os "$os" --arg agent "$agent" --arg channel "$channel" \
     '{install_id: $install_id, cli_version: $cli_version, os: $os, agent: $agent, channel: $channel}'
 }
 telemetry_send() {
