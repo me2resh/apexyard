@@ -114,7 +114,7 @@ for a in spike-close:spike prototype-close:prototype tickets-batch:task; do
   [ "$(fm_value "$f" name)" = "$al" ] && ok "$al: name matches" || bad "$al: name matches"
   case "$(fm_value "$f" description)" in "Deprecated alias for "*) ok "$al: description says deprecated alias" ;; *) bad "$al: description says deprecated alias" ;; esac
   has "$f" "Note: /$al is deprecated." "$al: prints a deprecation note"
-  has "$f" "v5.12.0 removes" "$al: names the removal release"
+  has "$f" "v6.1.0 removes" "$al: names the removal release"
   has "$f" "needs a Skill($sib) permission" "$al: notes the permission for the new command"
 done
 
@@ -212,7 +212,7 @@ for a in spike-close prototype-close tickets-batch; do
   check "reference marks /$a deprecated" grep -qE "^\| \`/$a\` \| Deprecated alias for " "$ref"
 done
 agdr="$ROOT/docs/agdr/AgDR-0302-skill-modes-and-alias-stubs.md"
-has "$agdr" "v5.12.0, the release after that, removes them." "AgDR-0302 names the removal release"
+has "$agdr" "The aliases ship deprecated in v6.0.0. v6.1.0 removes them." "AgDR-0302 names the removal release"
 
 printf '\n%s passed, %s failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
