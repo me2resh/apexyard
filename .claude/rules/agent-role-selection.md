@@ -23,7 +23,7 @@ When spawning substantive build/coding/design work via the `Agent` tool, pick `s
 
 The last row is the escape valve, not the default. `general-purpose` is for work that does not decompose into a role at all: open-ended investigation, multi-location search, or a question with no single owning discipline. It is not a shortcut for "I don't want to look up which role fits."
 
-The roster holds 15 agents (AgDR-0301). There is no department-head agent. Spawn the receiver for strategy work: `tech-lead`, `product-manager`, `ui-designer`, `security-reviewer`, or `data-engineer`. A head-level approval goes to the human approver, not to an agent.
+The roster holds 16 agents (AgDR-0301, AgDR-0334). There is no department-head agent. Spawn the receiver for strategy work: `tech-lead`, `product-manager`, `ui-designer`, `security-reviewer`, or `data-engineer`. A head-level approval goes to the human approver, not to an agent.
 
 ## When to apply this (proactively)
 

@@ -544,3 +544,13 @@ It contains `removed` and `skipped` arrays with `path` and `reason` entries.
 Skipped entries include failed removals. Exit codes match text mode.
 Apply checks only saved paths again and retains dirty worktrees.
 The schema string changes its version number only on a breaking change.
+
+## Bulk read
+
+`bulk_read.enabled` defaults to `false`.
+Set it to `true` to enable `/bulk-reader`.
+`bulk_read.min_lines` defaults to `350`.
+The skill delegates summaries for files or diffs above that line count, or questions across at least three files.
+It reports that bulk read is off when disabled.
+It adds no hook.
+Reviewers still read full files under AgDR-0087.
