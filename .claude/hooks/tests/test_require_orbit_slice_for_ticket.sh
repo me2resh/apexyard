@@ -331,4 +331,51 @@ awk '!/    orbit:/ && !/      default_planning: true/' "$sb/apexyard.projects.ya
 mv "$sb/registry.tmp" "$sb/apexyard.projects.yaml"
 check orbit_off 0 "$(make_cmd Feature 'plain body')"
 check orbit_off_wrapped 0 "bash -c \"gh issue $verb --repo demo-org/demo --title '[Feature] Demo' --body 'plain body'\""
+# Literal heredoc text must not supply command flags.
+heredoc_command() {
+  printf "cat > /tmp/body.md <<%s\n" "$1"
+  # Keep Markdown examples literal.
+  # shellcheck disable=SC2016
+  printf '%s\n' '```bash' 'gh --repo {repo}' 'gh --repo'
+  # shellcheck disable=SC2016
+  printf '%s\n' 'gh --title' 'gh --title' '```'
+  printf '%s\n' EOF
+  printf "result=\$(tracker_create %s '[Bug] Demo' '%s')" "$2" "$body_file"
+}
+check heredoc_ops_single 0 "$(heredoc_command "'EOF'" demo-org/ops)"
+check heredoc_ops_double 0 "$(heredoc_command '"EOF"' demo-org/ops)"
+check heredoc_disabled 0 "$(heredoc_command "'EOF'" demo-org/demo)"
+check heredoc_unquoted_unchanged 2 "$(heredoc_command EOF demo-org/ops)"
+check heredoc_incomplete_unchanged 2 "$(heredoc_command "'EOF'" demo-org/ops | sed '/^EOF$/d')"
+check heredoc_comment_unchanged 2 "# <<'EOF'
+gh issue $verb --repo demo-org/demo --repo demo-org/other
+EOF
+tracker_create demo-org/ops '[Bug] Demo' '$body_file'"
+check heredoc_here_string_unchanged 2 "$(heredoc_command "'EOF'" demo-org/ops | sed 's/<</<<</')"
+check duplicate_repo_ungoverned 2 "gh issue $verb --repo demo-org/ops --repo demo-org/other --title '[Bug] Demo'"
+set_override true
+check heredoc_governed_bug 0 "$(heredoc_command "'EOF'" demo-org/demo)"
+check heredoc_governed_missing 2 "$(heredoc_command "'EOF'" demo-org/demo | sed 's/\[Bug\]/[Feature]/; s@body.md@absent.md@g')"
+check heredoc_real_duplicate 2 "$(heredoc_command "'EOF'" demo-org/demo) --repo demo-org/demo --repo demo-org/other"
+# Literal repo mentions must not replace the origin repo.
+git -C "$sb" remote add origin https://github.com/demo-org/demo.git
+origin_heredoc_command() {
+  printf "cat > '%s' <<'EOF'\n" "$body_file"
+  printf '%s\n' "$1" '' '--repo demo-org/unregistered' '--repo demo-org/unregistered' EOF
+  printf "gh issue %s --title '[Feature] Demo' --body-file '%s'" "$verb" "$body_file"
+}
+printf '%s\n' 'plain body' '' '--repo demo-org/unregistered' '--repo demo-org/unregistered' > "$body_file"
+check heredoc_origin_missing 2 "$(origin_heredoc_command 'plain body')"
+printf '%s\n' 'ORBIT slice: slice-demo-o1' '' '--repo demo-org/unregistered' '--repo demo-org/unregistered' > "$body_file"
+check heredoc_origin_valid 0 "$(origin_heredoc_command 'ORBIT slice: slice-demo-o1')"
+# Literal API title examples must not replace the command title.
+api_origin_heredoc_command() {
+  printf "cat > '%s' <<'EOF'\n" "$body_file"
+  printf '%s\n' "$1" '' "-f title='[Bug] Demo'" EOF
+  printf "gh api repos/demo-org/demo/issues -X POST -f title='[Feature] Demo' -F body=@%s" "$body_file"
+}
+printf '%s\n' 'plain body' '' "-f title='[Bug] Demo'" > "$body_file"
+check heredoc_api_origin_missing 2 "$(api_origin_heredoc_command 'plain body')"
+printf '%s\n' 'ORBIT slice: slice-demo-o1' '' "-f title='[Bug] Demo'" > "$body_file"
+check heredoc_api_origin_valid 0 "$(api_origin_heredoc_command 'ORBIT slice: slice-demo-o1')"
 exit "$fail"
