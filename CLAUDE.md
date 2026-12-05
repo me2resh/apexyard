@@ -36,7 +36,7 @@ To rename Hadi, edit this persona line (and the role-trigger examples if wanted)
 
 ### Departments
 
-Each role has a **persona name** — a short identifier used in conversation, PR comments, and demo scripts. The persona name lives as a bold line at the top of the role file (e.g. `**Persona name**: Hisham`). Agents carry the same identifier as a `persona_name` YAML frontmatter field. Rationale: [AgDR-0018](docs/agdr/AgDR-0018-persona-naming-convention.md). The roster holds 16 agents after AgDR-0301 and AgDR-0334.
+Each role has a **persona name** — a short identifier used in conversation, PR comments, and demo scripts. The persona name lives as a bold line at the top of the role file (e.g. `**Persona name**: Hisham`). Agents carry the same identifier as a `persona_name` YAML frontmatter field. Rationale: [AgDR-0018](docs/agdr/AgDR-0018-persona-naming-convention.md). The roster holds 16 agents after [AgDR-0301](docs/agdr/AgDR-0301-agent-roster-15.md) and [AgDR-0334](docs/agdr/AgDR-0334-bulk-reader-agent.md).
 
 | Department | Roles (with persona names) | Path |
 |------------|----------------------------|------|

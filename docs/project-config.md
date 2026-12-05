@@ -553,4 +553,4 @@ Set it to `true` to enable `/bulk-reader`.
 The skill delegates summaries for files or diffs above that line count, or questions across at least three files.
 It reports that bulk read is off when disabled.
 It adds no hook.
-Reviewers still read full files under AgDR-0087.
+Reviewers need the full text to judge correctness, so they never delegate reads.

@@ -45,7 +45,8 @@ Use direct reads when no condition applies.
 ## Exclusions
 
 Do not delegate an edit, a debug session, a code review, or a security decision.
-Rex, Hakim, and Tariq always read full files under AgDR-0087.
+Reviewers need the full text to judge correctness, so they never delegate reads.
+Rex, Hakim, Tariq, and Naqid read full files.
 Never substitute this summary for their full-file reads.
 This skill is advisory.
 It installs no hook and enforces no read restriction.

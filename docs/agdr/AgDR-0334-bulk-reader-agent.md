@@ -11,7 +11,8 @@ We accept that this path provides no enforcement.
 
 Large reads can consume substantial context before the main thread answers a focused question.
 Part 1 permits an opt-in summary path during the gate freeze.
-AgDR-0087 requires reviewers to read full files.
+Reviewers need the full text to judge correctness, so they never delegate reads.
+AgDR-0087 sets a frontier-model floor for reasoning agents.
 AgDR-0301 established the previous roster of 15 agents.
 This change adds Sami as the sixteenth agent.
 
@@ -29,7 +30,7 @@ Chosen: **A**, because an opt-in summary path satisfies part 1 without changing 
 The default configuration disables bulk read.
 The agent uses read-only tools.
 The skill excludes edits, debugging, reviews, and security decisions.
-Rex, Hakim, and Tariq continue to read full files.
+Rex, Hakim, Tariq, and Naqid continue to read full files.
 
 ## Consequences
 

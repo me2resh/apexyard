@@ -58,7 +58,7 @@ apexyard/
 │   ├── settings.json      # Hook wiring (PreToolUse, PostToolUse, SessionStart)
 │   ├── hooks/             # 55 shell scripts: ticket-first, ORBIT slice gate, migration gate, two-marker merge gate, red-CI block, secrets scan, branch/PR validation, leak protection, upstream-drift banner
 │   ├── rules/             # 23 modular rule files. CLAUDE.md indexes them by name.
-│   ├── agents/            # 16 sub-agents: Rex (Code Reviewer), Hakim (Security Auditor), Tariq (Solution Architect), the engineering / product / design / data / security personas, plus utility agents (dependency auditor, The Contrarian)
+│   ├── agents/            # 16 sub-agents: Rex (Code Reviewer), Hakim (Security Auditor), Tariq (Solution Architect), the engineering / product / design / data / security personas, plus utility agents (dependency auditor, The Contrarian, bulk reader)
 │   └── skills/            # 77 slash commands (includes 4 deprecated aliases): see docs/claude-md-reference.md for the full list
 │
 ├── workspace/             # Live local clones of managed projects: gitignored

@@ -92,7 +92,8 @@ When a future release adds a migration, this table is the source of truth. The r
 
 ## Agent roster: 23 to 15
 
-The next release reduces the agent roster from 23 agents to 15 ([AgDR-0301](agdr/AgDR-0301-agent-roster-15.md), [#2027](https://github.com/me2resh/apexyard/issues/2027)).
+AgDR-0301 reduces the agent roster from 23 agents to 15 ([AgDR-0301](agdr/AgDR-0301-agent-roster-15.md), [#2027](https://github.com/me2resh/apexyard/issues/2027)).
+[AgDR-0334](agdr/AgDR-0334-bulk-reader-agent.md) adds Sami, the bulk reader, for a current total of 16 agents.
 This release does two different things to the eight removed agents:
 
 - It **removes** the eight agent files under `.claude/agents/`. There is no deprecation window for an agent file. A spawn of a removed slug fails from this release.

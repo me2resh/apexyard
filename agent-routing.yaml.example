@@ -3,7 +3,8 @@
 # =============================================================================
 #
 # This file is the **adopter customisation surface** for ApexYard's 16
-# Claude Code sub-agents (10 role-derived personas + 6 utility and review agents, AgDR-0301).
+# Claude Code sub-agents (10 role-derived personas + 6 utility and review agents).
+# AgDR-0301 records the previous roster. AgDR-0334 adds the sixteenth agent.
 # It lets you override the framework's shipped per-agent model defaults
 # (e.g. switch the QA Engineer from Sonnet to Opus, or route the Data
 # Engineer through a local Ollama endpoint) in ONE central file kept in
