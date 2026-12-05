@@ -5,7 +5,7 @@
 # A kind with no command prints "<kind> unknown" and an empty source.
 # Reads every .github/workflows/*.yml and *.yaml file. Never guesses.
 # Skips release, deploy, publish, stale, labeler, dependabot and auto-merge
-# workflows. See AgDR-0326.
+# workflows, unless the name also has a build, test or CI word. See AgDR-0326.
 
 set -u
 
@@ -31,7 +31,10 @@ if [ -n "$workflows" ]; then
       # Judge that by the file name and the workflow name. A workflow with
       # no build, test or lint step adds no command.
       identity="$(basename "$wf") $(sed -n 's/^name:[[:space:]]*//p' "$repo/$wf")"
-      if printf '%s\n' "$identity" | grep -Eiq '(^|[^a-z])(release|deploy|publish|stale|labeler|dependabot|auto-merge|automerge)'; then
+      # A build, test or CI word in the name keeps the workflow, so
+      # "Build and Deploy" and ci-release.yml are still read.
+      if printf '%s\n' "$identity" | grep -Eiq '(^|[^a-z])(release|deploy|publish|stale|labeler|dependabot|auto-merge|automerge)' &&
+        ! printf '%s\n' "$identity" | grep -Eiq '(^|[^a-z])(ci|build|test|tests|lint|check|checks|typecheck)([^a-z]|$)'; then
         continue
       fi
       awk -v src="$wf" -v q="'" '

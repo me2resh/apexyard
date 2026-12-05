@@ -111,6 +111,7 @@ They do not read rule files whole.
 A name allowlist dropped starter workflows such as Go, Rust and Python application.
 The command reader reads every workflow.
 It skips release, deploy, publish, stale, labeler, dependabot and auto-merge workflows.
+It still reads such a workflow when its name also has a build, test or CI word.
 It judges that purpose by the file name and the workflow name.
 It keeps a build, test or lint command from every other workflow.
 It strips leading environment assignments before it classifies a line.

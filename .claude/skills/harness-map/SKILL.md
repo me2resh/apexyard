@@ -207,7 +207,8 @@ No gate blocks on the check. The `--changed` warning is advisory only.
 `docs/harness-map/decision-rules.md` contains the decision rules and their sources.
 Search the rule files with grep by rule id, area or keyword.
 Do not read the rule files whole.
-The script reads commands from every workflow except release, deploy, publish, stale, labeler and dependabot auto-merge.
+The script reads commands from every workflow except release, deploy, publish, stale, labeler, dependabot and auto-merge workflows.
+A workflow whose name also has a build, test or CI word is still read.
 The script strips leading environment assignments, then keeps build, test and lint commands.
 It skips checkout, cache, install-only steps and shell setup.
 Typecheck commands use the Build row.

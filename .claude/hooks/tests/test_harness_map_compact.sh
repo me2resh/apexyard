@@ -73,4 +73,23 @@ for c in 'CI=true npm test' 'deno test' 'deno lint' 'composer test' \
   "$SCRIPTS/ci-commands.sh" "$K" > "$SB/kept.out"
   check "command kept: $c" grep -qF "$c" "$SB/kept.out"
 done
+# A deploy or release workflow that also builds or tests is still read
+# (PR #2227 review round 2). A deploy-only workflow is still skipped.
+for wf in 'main.yml:Build and Deploy' 'deploy.yml:Build, test and deploy' \
+  'test-deploy.yml:Test deployment' 'ci-release.yml:CI'; do
+  file=${wf%%:*}; name=${wf#*:}
+  D="$SB/deploy-${file%.yml}"
+  make_repo "$D"
+  mkdir -p "$D/.github/workflows"
+  printf 'name: %s\njobs:\n  ship:\n    steps:\n      - run: npm run build\n      - run: npm test\n' "$name" > "$D/.github/workflows/$file"
+  "$SCRIPTS/ci-commands.sh" "$D" > "$SB/deploy.out"
+  check "workflow $file ($name) keeps its build command" grep -qF 'npm run build' "$SB/deploy.out"
+  check "workflow $file ($name) keeps its test command" grep -qF 'npm test' "$SB/deploy.out"
+done
+O="$SB/deploy-only"
+make_repo "$O"
+mkdir -p "$O/.github/workflows"
+printf 'name: Deploy to Pages\njobs:\n  ship:\n    steps:\n      - run: npm test\n' > "$O/.github/workflows/pages.yml"
+"$SCRIPTS/ci-commands.sh" "$O" > "$SB/deploy-only.out"
+check 'deploy-only workflow is skipped' test -z "$(grep -F 'npm test' "$SB/deploy-only.out")"
 finish
