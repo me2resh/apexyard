@@ -24,6 +24,8 @@ Stop and ask when the PR or intent is unclear. Only the human can invoke this sk
 
 ## Menu path
 
+Check behind before you mark a draft PR ready.
+Mark the PR ready before the merge question.
 Ask exactly `Approve and merge <owner>/<repo>#<N> at <40-hex-sha>?` with options `Approve and merge` and `Not yet` only. Only the hook writes the record (AgDR-0234).
 
 ## Process
@@ -123,11 +125,11 @@ HEAD_SHA=$(gh pr view <pr> --repo "$PR_HOST_REPO" --json headRefOid -q '.headRef
 Stop on any non-zero exit, invalid JSON, or missing field. NEVER assume a pass.
 Accept only squash, merge, rebase as strategy values.
 
-- Exit 10: the branch is behind and the base touches shared files. Tell the user to update the branch.
-  Show `gh pr update-branch <pr> --repo "$REPO"`. Wait for green CI. Run the carry-over check before requesting a Rex delta review.
+- Exit 10: PR #<pr> is the merge candidate. The branch is behind and the base touches a shared file. Leave other waiting PRs unchanged.
+  Update only this PR: `gh pr update-branch <pr> --repo "$REPO"`. Wait for green CI. Run the carry-over check before a short reviewer pass.
+  Get the human approval. Merge no other PR between these steps.
   Use `AskUserQuestion` with "Run it yourself (Recommended)" and "Approve me to run it".
-  The first choice means the operator runs the command. The second permits the agent to push the branch update.
-  Update nothing before the operator chooses. If the harness lacks this tool, show the same choices as a numbered list.
+  Update nothing before the operator chooses. With the first choice, the operator runs it. The second permits the agent to push it. Without the tool, show those choices as a numbered list.
 - Exit 11: the behind check could not run. Retry or verify the base manually. Stop before writing any marker.
 - Exit 12: the Rex marker is missing or stale. Never move, rename, or copy a marker file.
   Use `rm` to delete the gate-invisible file named in stderr. Re-run `/code-review <pr>` without a marker path.
@@ -232,21 +234,20 @@ No further `/approve-merge` invocation is needed after that manual merge.
 
 ### 8. Move the board card to "Measurement" (opt-in)
 
-After a successful merge, call `board_move_card` to signal that the work has
-shipped and is entering the measurement/observe phase. This is a no-op unless
-`enable_auto_moves` is `true` in the fork's `github_projects` config.
+After a successful merge, call `board_move_card` for Measurement.
+This is a no-op unless `enable_auto_moves` is `true` in `github_projects`.
 
 ```bash
 source "$(git rev-parse --show-toplevel)/.claude/hooks/_lib-project-board.sh"
 board_move_card "<pr>" "measurement"
 ```
 
-`board_move_card` handles failures: any failure warns to stderr and returns
-0. It never blocks the merge report.
+A `board_move_card` failure warns on stderr and returns 0.
+It never blocks the merge report.
 
 ### 9. Report
 
-Single-line confirmation (include the merge strategy used so the operator can see it):
+Single-line confirmation:
 
 ```
 ✓ Merged PR #<pr> as commit <MERGE_SHA> (strategy: squash). Branch deleted.
