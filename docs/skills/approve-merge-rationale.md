@@ -180,7 +180,7 @@ evidence the PR is up to date.
     Run /approve-merge <pr> again.
     ```
 
-    Use `AskUserQuestion` to ask who runs step 1. Put `Run it yourself
+    Use `AskUserQuestion` to ask who runs the update command. Put `Run it yourself
     (Recommended)` first. Its description says the operator runs the shown
     command. Put `Approve me to run it` second. Its description says the
     agent pushes the branch update. If the harness lacks `AskUserQuestion`,

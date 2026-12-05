@@ -25,6 +25,7 @@ has 'exit 10 names the candidate' "$SCRIPT" 'is the merge candidate.'
 has 'exit 10 leaves waiting PRs alone' "$SCRIPT" 'Leave other waiting PRs unchanged.'
 has 'draft refusal: check behind first' "$SCRIPT" 'Check behind before you mark a draft PR ready.'
 has 'draft refusal: mark ready before the question' "$SCRIPT" 'Mark the PR ready before the merge question.'
+has 'skill: the operator runs the update on the first choice' .claude/skills/approve-merge/SKILL.md 'With the first choice, the operator runs it.'
 
 BRIEF=.claude/rules/agent-role-selection.md
 has 'brief note section' "$BRIEF" '## Command text in briefs'

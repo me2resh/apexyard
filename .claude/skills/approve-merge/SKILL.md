@@ -129,7 +129,7 @@ Accept only squash, merge, rebase as strategy values.
   Update only this PR: `gh pr update-branch <pr> --repo "$REPO"`. Wait for green CI. Run the carry-over check before a short reviewer pass.
   Get the human approval. Merge no other PR between these steps.
   Use `AskUserQuestion` with "Run it yourself (Recommended)" and "Approve me to run it".
-  Update nothing before the operator chooses. The first choice runs the update. The second permits the agent to push it. Without the tool, show those choices as a numbered list.
+  Update nothing before the operator chooses. With the first choice, the operator runs it. The second permits the agent to push it. Without the tool, show those choices as a numbered list.
 - Exit 11: the behind check could not run. Retry or verify the base manually. Stop before writing any marker.
 - Exit 12: the Rex marker is missing or stale. Never move, rename, or copy a marker file.
   Use `rm` to delete the gate-invisible file named in stderr. Re-run `/code-review <pr>` without a marker path.
