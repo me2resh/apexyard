@@ -1,7 +1,7 @@
 #!/bin/bash
 # Offline run-config contract for #2237 / AgDR-0335.
 # shellcheck source=/dev/null
-. "$(dirname "$0")/_test-session-isolation.sh"
+. "$(dirname "${BASH_SOURCE[0]:-$0}")/_test-session-isolation.sh"
 set -eu
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 # shellcheck source=/dev/null
