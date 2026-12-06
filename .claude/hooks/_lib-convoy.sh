@@ -356,16 +356,18 @@ EOF
 # Return 4 when a check is missing or failed. Return 1 on a read error.
 # Return 124 on timeout.
 _convoy_required_checks() {
-  local owner="$1" name="$2" base_enc="$3" prefix="$4" suites="$5"
+  # repo_name is the repository name. name is the loop variable below. Keep
+  # them apart: read sets name to empty when each loop ends (#2244 review).
+  local owner="$1" repo_name="$2" base_enc="$3" prefix="$4" suites="$5"
   local rules_body prot_body rc names name checks_body needed=
-  rules_body=$(_convoy_rest "repos/${owner}/${name}/rules/branches/${base_enc}")
+  rules_body=$(_convoy_rest "repos/${owner}/${repo_name}/rules/branches/${base_enc}")
   rc=$?
   [ "$rc" -eq 124 ] && return 124
   [ "$rc" -eq 1 ] && return 1
   if [ "$rc" -eq 4 ]; then
     rules_body='[]'
   fi
-  prot_body=$(_convoy_rest "repos/${owner}/${name}/branches/${base_enc}/protection")
+  prot_body=$(_convoy_rest "repos/${owner}/${repo_name}/branches/${base_enc}/protection")
   rc=$?
   [ "$rc" -eq 124 ] && return 124
   [ "$rc" -eq 1 ] && return 1
@@ -387,7 +389,7 @@ _convoy_required_checks() {
 $names
 EOF
   [ -n "$needed" ] || return 0
-  checks_body=$(_convoy_rest "repos/${owner}/${name}/commits/${prefix}/check-runs?per_page=100")
+  checks_body=$(_convoy_rest "repos/${owner}/${repo_name}/commits/${prefix}/check-runs?per_page=100")
   rc=$?
   [ "$rc" -eq 124 ] && return 124
   [ "$rc" -eq 0 ] || return 4

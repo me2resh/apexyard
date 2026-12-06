@@ -217,7 +217,7 @@ case "$*" in
     ;;
   *rules/branches/*) convoy_fault; printf '%s\n' "$CONVOY_RULES" ;;
   *protection*) convoy_fault; printf '%s\n' 'gh: Not Found (HTTP 404)' >&2; exit 1 ;;
-  *check-runs*) convoy_fault; printf '%s\n' "$CONVOY_CHECKS" ;;
+  *repos/owner/repo/commits/*/check-runs*) convoy_fault; printf '%s\n' "$CONVOY_CHECKS" ;;
   *) exit 1 ;;
 esac
 GH
