@@ -195,7 +195,8 @@ case "$*" in
     printf '%s\n' 'gh: Not Found (HTTP 404)' >&2
     exit 1
     ;;
-  *check-runs*)
+  *repos/convoyfix/repo/commits/*/check-runs*)
+    # Exact repo path: a lost repo name must reach the unexpected branch.
     printf '%s\n' "$CONVOY_CHECKS"
     ;;
   *)
