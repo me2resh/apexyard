@@ -39,18 +39,25 @@ with tempfile.TemporaryDirectory() as temp:
     (stubs / 'gh').chmod(0o755)
     docker = stubs / 'docker'
     docker.write_text('''#!/usr/bin/env python3
-import json, os, sys, time
+import io, json, os, sys, tarfile, time
 from pathlib import Path
 args = sys.argv[1:]
 base = Path(__file__).parent.parent
 options = json.loads((base / 'options').read_text())
-with open(base / 'calls', 'a') as stream:
-    stream.write(json.dumps({'args': args, 'qa': os.environ.get('QA_VALUE'), 'failed': options.get('RUN_FAIL'), 'env': dict(os.environ)}) + '\\n')
+context = None
+host_file = False
 if args[0] == 'build':
-    assert Path(args[-1], 'works.Dockerfile').is_file()
-    assert Path(args[args.index('--file') + 1]).is_file()
+    if args[-1] == '-':
+        with tarfile.open(fileobj=io.BytesIO(sys.stdin.buffer.read())) as archive:
+            context = archive.getnames()
+    else:
+        host_file = Path(args[-1], 'works.Dockerfile').is_file()
+with open(base / 'calls', 'a') as stream:
+    stream.write(json.dumps({'context': context, 'host_file': host_file, 'args': args, 'qa': os.environ.get('QA_VALUE'), 'failed': options.get('RUN_FAIL'), 'env': dict(os.environ)}) + '\\n')
+if args[0] == 'build':
     if options.get('BUILD_FAIL'): sys.exit(1)
     if options.get('BUILD_WAIT'): time.sleep(100)
+if args[0] in ('rm', 'image') and options.get('CLEANUP_FAIL'): sys.exit(1)
 if args[0] == 'run':
     print(os.environ.get('QA_VALUE', ''), flush=True)
     if options.get('RUN_FAIL'): sys.exit(int(options['RUN_FAIL']))
@@ -71,7 +78,7 @@ else: print('{"value":{"ready":true}}')
 ''')
     curl.chmod(0o755)
     launcher = base / 'launcher'
-    source = (root / 'bin/apexyard-works-run').read_text()
+    source = Path(os.environ.get('WORKS_TEST_LAUNCHER', root / 'bin/apexyard-works-run')).read_text()
     source = source.replace('ROOT = Path(__file__).resolve().parent.parent', 'ROOT = Path(' + repr(str(root)) + ')')
     source = source.replace("'/usr/bin/curl'", repr(str(curl)))
     launcher.write_text(source)
@@ -87,7 +94,7 @@ else: print('{"value":{"ready":true}}')
     fork = copy.deepcopy(original)
     fork['head']['repo']['full_name'] = 'outside/web'
     env = dict(os.environ, PATH=str(stubs) + ':' + os.environ['PATH'], TRUST_FILE=str(trust_file),
-               CALLS=str(calls), QA_VALUE='redact-container-2238', GH_TOKEN='do-not-forward', GITHUB_TOKEN='github-probe', SSH_AUTH_SOCK='socket-probe',
+               CALLS=str(calls), QA_VALUE='redact-container-2238', FORK_VALUE='fork-value-2238', GH_TOKEN='do-not-forward', GITHUB_TOKEN='github-probe', SSH_AUTH_SOCK='socket-probe',
                AWS_SECRET_ACCESS_KEY='aws-probe', GOOGLE_TOKEN='google-probe', AZURE_TOKEN='azure-probe')
     index = 0
     def launch(kind='web', trust=fork, container=None, extra=None, **overrides):
@@ -99,7 +106,7 @@ else: print('{"value":{"ready":true}}')
         cfg = dict(kind=kind, required=True, seed='echo seed; exit 0', start='echo start; sleep 100',
                    env=['QA_VALUE'], ready='http://127.0.0.1:39872/status',
                    ready_timeout_seconds=2, run_timeout_seconds=8,
-                   container=container if container is not None else dict(dockerfile='works.Dockerfile', app_port=39872, webdriver_port=39872))
+                   container=container if container is not None else dict(dockerfile='works.Dockerfile', app_port=39872, webdriver_port=39872, env=['FORK_VALUE']))
         cfg.update(overrides)
         registry.write_text(json.dumps({'projects': [{'repo': 'acme/web', 'works_check': cfg}]}))
         state = base / ('state' + str(index))
@@ -112,8 +119,9 @@ else: print('{"value":{"ready":true}}')
     def finish(proc, state, reason):
         output = proc.communicate(timeout=15)[0]
         result = json.loads((state / 'result.json').read_text())
-        assert result['reason'] == reason, (result, output)
-        assert proc.returncode == (0 if reason == 'stopped' else 2)
+        if reason is not None:
+            assert result['reason'] == reason, (result, output)
+        assert proc.returncode == (0 if result['reason'] == 'stopped' else 2)
         assert not (state / 'worktree').exists()
         return records()
     def ready(proc, state):
@@ -122,6 +130,10 @@ else: print('{"value":{"ready":true}}')
             time.sleep(.05)
         assert (state / 'ready.json').exists(), proc.communicate(timeout=15)[0]
         return json.loads((state / 'ready.json').read_text())
+    failures = set()
+    def hardening(name, condition):
+        if not condition:
+            failures.add(name)
     trusts = [fork, dict(original, author_association='CONTRIBUTOR'), {},
               dict(original, author_association=None)]
     for kind, trust in [('web', t) for t in trusts] + [('desktop-webview', original)]:
@@ -136,18 +148,31 @@ else: print('{"value":{"ready":true}}')
             assert not any(k.startswith(('GH_', 'GITHUB_', 'AWS_', 'GOOGLE_', 'AZURE_')) or k == 'SSH_AUTH_SOCK' for k in observed), observed
             assert observed['HOME'] == str(state / 'home')
             assert observed['PATH'] == '/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin'
-        assert build['args'][-1] == str(state / 'worktree')
+        hardening('stdin-context', build['args'][-1] == '-' and build['context'] is not None
+                  and 'works.Dockerfile' in build['context'])
+        hardening('no-host-PR-files', not build['host_file'])
+        hardening('relative-dockerfile', build['args'][build['args'].index('--file') + 1] == 'works.Dockerfile')
+        hardening('build-force-rm', '--force-rm' in build['args'])
+        hardening('build-pull-false', '--pull=false' in build['args'])
         assert '--env' not in build['args'] and '--build-arg' not in build['args']
         args = run['args']
         assert args[args.index('--publish') + 1] == '127.0.0.1:39872:39872'
-        assert '--env' in args and args[args.index('--env') + 1] == 'QA_VALUE'
+        expected = ['QA_VALUE'] if trust == original else ['FORK_VALUE']
+        hardening('trust-env-list', [args[i + 1] for i, a in enumerate(args) if a == '--env'] == expected)
+        hardening('trust-env-values', run['qa'] == ('redact-container-2238' if trust == original else None))
+        for flag in ('--cap-drop=ALL', '--pull=never'):
+            hardening(flag, flag in args)
+        for flag, value in (('--security-opt', 'no-new-privileges'), ('--pids-limit', '512'), ('--memory', '2g')):
+            hardening(flag, flag in args and args[args.index(flag) + 1] == value)
+        labels = [r['args'][r['args'].index('--label') + 1] if '--label' in r['args'] else '' for r in (build, run)]
+        hardening('image-container-labels', labels[0].startswith('apexyard.works=') and labels[0] == labels[1])
         assert 'GH_TOKEN' not in ' '.join(args) and 'redact-container-2238' not in ' '.join(args)
-        assert run['qa'] == 'redact-container-2238'
         assert args[-2:] == ['echo seed; exit 0', 'echo start; sleep 100']
         assert not any(a in args for a in ('-v', '--volume', '--mount', '--privileged', '--network'))
         assert any(r['args'][:2] == ['rm', '--force'] for r in rec)
         assert any(r['args'][:3] == ['image', 'rm', '--force'] for r in rec)
-        assert '[REDACTED]' in (state / 'app.log').read_text()
+        if trust == original:
+            assert '[REDACTED]' in (state / 'app.log').read_text()
     print('PASS: desktop, fork, outside author, failed trust lookup, loopback ports, environment, command order and cleanup')
     proc, state = launch(kind='desktop-webview', run_timeout_seconds=1, extra={'BUILD_WAIT': '1'})
     finish(proc, state, 'run-timeout')
@@ -157,6 +182,25 @@ else: print('{"value":{"ready":true}}')
     finish(proc, state, 'app-not-ready')
     proc, state = launch(extra={'RUN_FAIL': '76'})
     finish(proc, state, 'seed-failed')
+    proc, state = launch(container=dict(dockerfile='works.Dockerfile', app_port=39872,
+                                        pids_limit=64, memory='512m'))
+    ready(proc, state)
+    (state / 'stop').touch()
+    rec = finish(proc, state, 'stopped')
+    run = next(r['args'] for r in rec if r['args'][0] == 'run')
+    hardening('configured-pids-limit', '--pids-limit' in run and run[run.index('--pids-limit') + 1] == '64')
+    hardening('configured-memory', '--memory' in run and run[run.index('--memory') + 1] == '512m')
+    hardening('default-empty-container-env', '--env' not in run)
+    for options, expected in (({'CLEANUP_FAIL': '1'}, 'cleanup-failed'),
+                              ({'CLEANUP_FAIL': '1', 'BUILD_FAIL': '1'}, 'cleanup-failed')):
+        proc, state = launch(extra=options)
+        if not options.get('BUILD_FAIL'):
+            ready(proc, state)
+            proc.send_signal(signal.SIGTERM)
+        finish(proc, state, None)
+        hardening('cleanup-build-error' if options.get('BUILD_FAIL') else 'cleanup-interrupted',
+                  json.loads((state / 'result.json').read_text())['reason'] == expected)
+    assert not failures, 'HARDENING FAILURES: ' + ', '.join(sorted(failures))
     launcher.write_text(source.replace("shutil.which('docker')", 'None'))
     proc, state = launch()
     finish(proc, state, 'no-container-runtime')

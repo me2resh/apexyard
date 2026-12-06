@@ -78,7 +78,10 @@ The launcher creates a scratch HOME.
 Host mode also creates a detached worktree.
 Host mode uses `env -i` semantics: fixed PATH, scratch HOME, and declared environment names only.
 Docker commands use a fixed PATH and scratch HOME without inherited credentials.
-Only declared, permitted environment names reach the container.
+Trusted PRs receive permitted names from `env`, including trusted desktop runs.
+Untrusted PRs receive only names from `container.env`, which defaults to an empty list.
+Values come from the operator shell.
+Set `container.pids_limit` and `container.memory` to override the defaults of 512 processes and `2g`.
 The launcher runs seed, start, and the ready check in that order.
 Cleanup kills the launched process groups.
 A daemon that creates another session can escape this cleanup.

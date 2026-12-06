@@ -3,7 +3,7 @@
 Copy the matching Dockerfile into the managed project.
 Adapt its dependencies and build command to that project.
 Exclude secrets, local configuration, caches, and `.git` with the project's `.dockerignore`.
-The launcher sends the detached PR worktree as the build context.
+The launcher streams the PR archive to Docker without extracting files onto the host.
 It mounts no host paths into the container.
 It passes declared environment names only at runtime, never during image build.
 
@@ -19,6 +19,16 @@ The launcher overrides its entrypoint with `/bin/sh`.
 It runs registry `seed`, then registry `start`, inside the image's working directory.
 For the desktop reference, set `start` to `xvfb-run -a tauri-driver --host 0.0.0.0 --port 4444`.
 The driver starts the application when Salim creates a session.
+
+## Known network risk
+
+The container can reach `host.docker.internal`, the bridge gateway, and cloud metadata addresses.
+Loopback publication restricts inbound access only.
+Run on a host without cloud metadata access, or use a Docker network with no egress.
+The launcher does not configure that network.
+
+Images and containers carry the label `apexyard.works=<run-id>`.
+Use Docker label filters to find leftovers after an interrupted launcher or cleanup failure.
 
 ## WebDriver client
 
@@ -71,7 +81,7 @@ The orchestrator must run the following checks before claiming AC2 or the live-r
 6. Record whether that IPC call appears in `requests`.
 7. Verify its effect through a visible change or a saved value after reload.
 8. End the session and stop the launcher.
-9. Confirm that the container and detached worktree no longer exist.
+9. Confirm that the container and image no longer exist.
 10. Run a fork PR on a sandbox web project through the launcher.
 11. Use host Playwright on the published loopback app port.
 12. Record scenario results and the resulting `WORKS` or `FAIL` verdict at that SHA.
