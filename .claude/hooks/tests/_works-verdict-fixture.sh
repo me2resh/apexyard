@@ -135,6 +135,21 @@ gate missing-app-slug "$cmd" 2
 rm .claude/project-config.json
 ;;
 config)
+# A commented example block (as in apexyard.projects.yaml.example) is off.
+printf 'projects:\n  - name: web\n    repo: acme/web\n# works_check:\n#   required: true\n' > apexyard.projects.yaml
+gate commented-token 'gh pr merge 42' 0 silent
+gate commented-token-repo "$cmd" 0 silent
+# A repo with no registry entry is not required, even when its name appears
+# in another entry's text and another entry turns the check on.
+printf 'projects:\n  - name: other\n    repo: acme/other\n    description: "talks to acme/web"\n    works_check:\n      required: true\n      kind: web\n' > apexyard.projects.yaml
+gate unregistered-mentioned "$cmd" 0 silent
+# Two entries for one repo still block.
+printf 'projects:\n  - name: a\n    repo: acme/web\n    works_check:\n      required: true\n      kind: web\n  - name: b\n    repo: acme/web\n' > apexyard.projects.yaml
+gate two-entries "$cmd" 2
+# A quoted key is a real setting.
+printf 'projects:\n  - name: web\n    repo: acme/web\n    "works_check":\n      required: true\n      kind: web\n' > apexyard.projects.yaml
+fixture ''
+gate quoted-key "$cmd" 2
 registry true
 registry true native
 gate native "$cmd" 0

@@ -14,15 +14,19 @@ works_config() {
     def norm: ascii_downcase | sub("^[a-z][a-z0-9+.-]*://"; "")
       | sub("^git@[^:]+:"; "") | sub("/+$"; "") | sub("\\.git$"; "")
       | split("/") | .[-2:] | join("/");
-    [.projects[] | select(([.repo // empty] + (.repos // [])) | any(norm == $repo))] as $p
-    | if ($p|length) != 1 then error("ambiguous project") else $p[0] end
-    | . as $project
-    | (if .works_check == null then {} else .works_check end) as $w
-    | if ($w|type) != "object" then error("invalid works_check") else $w end
-    | {required: ((.required // false | tostring | ascii_downcase) as $r
-        | ["true","yes","on"] | index($r) != null), kind: (.kind // ""),
-       forge: (($project.tracker.review_kind // "")
-         | if . == "" then ($project.tracker.kind // "") else . end)}'
+    [(.projects // [])[] | select(([.repo // empty] + (.repos // [])) | any(norm == $repo))] as $p
+    # No entry for this repo: the check is not required (AC8, design step 4).
+    | if ($p|length) == 0 then {required: false, kind: "", forge: ""}
+      elif ($p|length) > 1 then error("ambiguous project")
+      else $p[0]
+        | . as $project
+        | (if .works_check == null then {} else .works_check end) as $w
+        | if ($w|type) != "object" then error("invalid works_check") else $w end
+        | {required: ((.required // false | tostring | ascii_downcase) as $r
+            | ["true","yes","on"] | index($r) != null), kind: (.kind // ""),
+           forge: (($project.tracker.review_kind // "")
+             | if . == "" then ($project.tracker.kind // "") else . end)}
+      end'
 }
 
 # Input is the single GraphQL response. Output is the latest trusted stamp.
