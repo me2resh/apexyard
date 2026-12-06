@@ -10,7 +10,7 @@ Writing: read docs/skills/shared/writing-rule.md before you write a durable arti
 # /spike-close: Deprecated Alias for `/spike --close`
 
 `/spike-close` is deprecated (me2resh/apexyard#2028). Use `/spike --close`.
-This alias ships deprecated in v5.11.0. v5.12.0 removes it.
+This alias ships deprecated in v6.0.0. v6.1.0 removes it.
 This alias reads a file. It does not run `/spike`, so `Skill(spike-close)` is enough for the alias. The new command `/spike --close` runs `/spike` and needs `Skill(spike)`.
 
 ## Usage
@@ -26,7 +26,7 @@ This alias reads a file. It does not run `/spike`, so `Skill(spike-close)` is en
 
    ```
    Note: /spike-close is deprecated. Use /spike --close --promote|--discard [ticket].
-   v5.12.0 removes the alias. The new command needs a Skill(spike) permission.
+   v6.1.0 removes the alias. The new command needs a Skill(spike) permission.
    ```
 
 2. Read the mode file in this table. Use the ops-root path, or the path relative to this skill's directory:

@@ -57,6 +57,8 @@ Scenario: <name from the ticket>
 
 Evidence: <test name, command output, or check>
 
+Safe to deploy on merge: how? <route and one line of how>
+
 ## Testing
 
 <!-- How a reviewer verifies this. Commands run, what passed. -->
