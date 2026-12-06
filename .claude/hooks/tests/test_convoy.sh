@@ -152,6 +152,17 @@ PY
 mkdir -p "$clone/.claude"
 cp "$ROOT/.claude/project-config.defaults.json" "$clone/.claude/"
 touch "$clone/.apexyard-fork"
+# The framework default carries no convoy pattern (AgDR-0336): a project opts in.
+if jq -e '.branch.extra_patterns | index("'"$PATTERN"'")' "$ROOT/.claude/project-config.defaults.json" >/dev/null; then
+  fail "framework defaults must not carry the convoy pattern"
+else pass "framework defaults carry no convoy pattern"; fi
+cmd=$(cat "$TMP/push")
+if (cd "$clone" && jq -cn --arg cmd "$cmd" --arg cwd "$clone" '{cwd:$cwd,tool_input:{command:$cmd}}' |
+    APEXYARD_OPS_DISABLE_PIN=1 APEXYARD_DISABLE_RESOLUTION_CACHE=1 bash "$ROOT/.claude/hooks/validate-branch-name.sh") > "$TMP/gate" 2>&1; then
+  fail "real branch gate accepted a convoy push without the project opt-in"
+else pass "real branch gate blocks a convoy push without the project opt-in"; fi
+# The project opts in by adding the pattern to its own config.
+jq -n --arg p "$PATTERN" '{branch:{extra_patterns:[$p]}}' > "$clone/.claude/project-config.json"
 for action in push delete; do
   cmd=$(cat "$TMP/$action")
   if (cd "$clone" && jq -cn --arg cmd "$cmd" --arg cwd "$clone" '{cwd:$cwd,tool_input:{command:$cmd}}' |

@@ -142,7 +142,7 @@ This example shows selected defaults. Later examples show overrides.
 
   "branch": {
     "type_whitelist": ["feature", "fix", "refactor", "chore", "docs", "test", "spike", "prototype", "ci", "build", "perf", "sync"],
-    "extra_patterns": ["^convoy/[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}-p[1-4]$"],
+    "extra_patterns": [],
     "suggested_template": ""
   },
 
@@ -167,7 +167,7 @@ This example shows selected defaults. Later examples show overrides.
 | `ticket.prefix_whitelist` | `/feature`, `/task`, `/bug`, (future) validate-issue-structure.sh | Bracketed title prefixes accepted for tickets (`[Feature]`, `[Chore]`, …). |
 | `ticket.label_priority_scheme` | `/feature`, `/bug`, `/task`, (future) batch skill | Comma-separated priority label scheme. Teams using `P0/P1/P2/P3` vs. `priority-p0/priority-p1/…` configure here. |
 | `branch.type_whitelist` | `validate-branch-name.sh` | Acceptable branch-name prefixes (`feature/`, `fix/`, …). |
-| `branch.extra_patterns` | `validate-branch-name.sh` | Extra whole-name shapes the branch gate accepts. The default list holds the convoy ref shape (AgDR-0336). A replacement list must copy that pattern. See [Tracker-native branch names](#tracker-native-branch-names-branchextra_patterns). |
+| `branch.extra_patterns` | `validate-branch-name.sh` | Extra whole-name shapes the branch gate accepts. The default list is empty. A project that turns on convoys adds the convoy ref shape (AgDR-0336). See [Tracker-native branch names](#tracker-native-branch-names-branchextra_patterns). |
 | `branch.suggested_template` | `/start-ticket` (`_lib-branch-suggest.sh`) | Template for the branch name `/start-ticket` suggests. Empty by default (today's `<type>/<TICKET-ID>-<slug>` shape). Tokens: `{type}`, `{id}`, `{title_slug}`. See [Suggested branch template](#suggested-branch-template-branchsuggested_template). |
 | `commit.type_whitelist` | `validate-commit-format.sh` | Conventional-commit types for commit subjects. |
 | `pr.title_type_whitelist` | `validate-pr-create.sh`, `pr-title-check.yml` (CI) | Conventional-commit types for PR titles. |
@@ -209,8 +209,8 @@ loses the integration or works around the hook.
   name, not a substring.
 - A match passes the gate. No match falls through to the normal
   `type/` rule, unchanged.
-- The default list holds the convoy ref shape (AgDR-0336).
-- A project that does not replace the list keeps that pattern.
+- The default list is empty.
+- A project that turns on convoys adds the convoy ref shape (AgDR-0336). `/convoy` refuses to run until it does.
 - The hook checks every entry before it matches any. A bad entry fails
   **closed**: the hook blocks and names it. An entry is bad when it is an
   invalid regex, is not a string, or holds a newline. A value that is not an
@@ -549,3 +549,14 @@ It contains `removed` and `skipped` arrays with `path` and `reason` entries.
 Skipped entries include failed removals. Exit codes match text mode.
 Apply checks only saved paths again and retains dirty worktrees.
 The schema string changes its version number only on a breaking change.
+
+## Works verdict identity
+
+A works verdict records runtime QA at one full PR head SHA.
+The optional `review_identity.app_slug` sets the trusted GitHub App login for this verdict.
+Set it when `review_identity.kind` is `github_app`.
+The gate removes a trailing `[bot]` suffix before comparing the GraphQL `Bot` login.
+An empty app slug blocks a required works check.
+Operator mode accepts OWNER, MEMBER or COLLABORATOR stamps, or the operator account that posts Rex reviews.
+The gate rejects edited comments and reviews in every mode.
+See [the registry configuration](multi-project.md#works-verdict-configuration) for the opt-in flag.

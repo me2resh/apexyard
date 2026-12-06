@@ -58,6 +58,9 @@ version: 1
 #                 handover = mid-onboarding, /handover assessment in progress
 #
 # Optional fields:
+#   works_check Optional runtime QA configuration. required defaults to false.
+#               Keep required false until slice 3 ships.
+#               See the block example below and docs/multi-project.md.
 #   roles       Which ApexYard roles apply to this project. Drives which
 #               agents and review checklists kick in. See roles/ for the
 #               full list.
@@ -231,3 +234,20 @@ defaults:
 #   (live clones have their own remotes — don't double-track them).
 # - Per-project docs in `projects/<name>/` ARE committed to the ops repo —
 #   they're the durable record of how each project is managed.
+
+# Optional per-project works_check block. Keep required false until slice 3.
+# Add this block inside a project entry, beside repo or repos:
+# works_check:
+#   required: false                # true | yes | on requires WORKS at the head
+#   kind: web                      # web | desktop-webview | native
+#   seed: "npm run seed:qa"
+#   start: "npm run start:qa"
+#   ready: "http://127.0.0.1:3000/health"
+#   env: [QA_DATABASE_URL]          # names only, never values
+#   ready_timeout_seconds: 180
+#   run_timeout_seconds: 1800
+#   container:                     # slice 4
+#     dockerfile: ci/works.Dockerfile
+#     webdriver_port: 4444
+#     app_port: 3000
+# See docs/multi-project.md, Works verdict configuration.
