@@ -285,7 +285,7 @@ reset_convoy
 CONVOY_CHECKS='{"total_count":1,"check_runs":[{"name":"other","status":"completed","conclusion":"success","check_suite":{"id":9001}}]}'
 expect_convoy 'convoy missing required check stays behind' 10
 reset_convoy
-CONVOY_GH_MODE=timeout
+CONVOY_GH_MODE='timeout'
 expect_convoy 'convoy forge timeout stays behind' 10
 reset_convoy
 CONVOY_GH_MODE=error
