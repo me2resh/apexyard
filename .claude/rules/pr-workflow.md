@@ -117,7 +117,7 @@ It does not merge on a CI result computed against a stale base. A failed
 compare-API call also stops the merge. The skill never treats a failed check
 as evidence the PR is up to date.
 
-After each integration-branch push, the workflow refreshes only the oldest eligible behind PR with the `ready-to-merge` label.
+After each push to the base branch, the workflow refreshes only the oldest eligible behind PR with the `ready-to-merge` label.
 Eligible PRs are open, non-draft, and from the same repository.
 A failed attempt stops the refresh run.
 The `/code-review` orchestrator adds the label on APPROVED and removes it on CHANGES REQUESTED. Rex does not edit the label.
@@ -542,6 +542,46 @@ When the finding carries `Regression check: rule <handbook path>` instead,
 run `/codify-rule` against the finding and add the resulting handbook entry
 in the same commit. A `Regression check: none possible` finding needs no
 test or rule; fix it and say so in the hand-back.
+
+## Convoy merges
+
+A convoy tests up to 4 approved PRs, then merges them in order.
+Each PR needs its own `/approve-merge N --no-merge` approval.
+One approval never covers a convoy.
+Run `/convoy` only after those approvals exist.
+
+The command builds one prefix commit for each PR.
+A prefix integrates the base with each preceding PR in order.
+One round dispatches the full CI lane on every prefix.
+The orchestrator waits for that round with a Monitor.
+
+A green round merges the approved heads in order.
+Each merge uses the normal merge gates and that PR's own approval marker.
+The forge binds the merge to the approved head.
+After each merge, compare the merge commit with the tested prefix.
+Stop the convoy when the tree or the first parent differs.
+
+A red prefix has a run conclusion of `failure`, or a failed required check.
+The convoy merges the green prefixes before that PR.
+It drops that PR and starts a new round for the rest.
+It does not retry the red prefix.
+
+Any other result is incomplete.
+Incomplete results include `startup_failure`, `cancelled`, `timed_out`, and a missing required check.
+A missing run is incomplete.
+A wait past `ci_timeout_minutes` is incomplete.
+The convoy merges earlier green prefixes, drops no PR, and starts no new round.
+
+Delete the previous round's refs before the next publication.
+Do not force a convoy ref.
+Each publication and each deletion is one literal command with one refspec.
+
+Enable `merge.convoy.enabled` only after you inspect every push-triggered workflow.
+Confirm that a convoy ref cannot start an unintended deployment or expose secrets.
+Add the convoy ref pattern to the existing `branch.extra_patterns` list.
+
+In this refresh rule, an integration push means a push to the base branch.
+It does not mean a temporary convoy ref.
 
 ## Resuming PR Sessions
 

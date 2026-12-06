@@ -2129,7 +2129,7 @@ _tracker_merge_normalise_delete_branch() {
 # passed as separate argv array elements (never interpolated into an eval'd
 # string), so neither can be mistaken for a flag or shell syntax.
 _tracker_merge_gh() {
-  local repo="$1" pr="$2" strategy="$3" delete_branch="$4" subject="${5:-}" body_file="${6:-}"
+  local repo="$1" pr="$2" strategy="$3" delete_branch="$4" subject="${5:-}" body_file="${6:-}" head_sha="${7:-}"
   _tracker_check_private_refs "$repo" "$subject" "$body_file" || return $?
   local -a args
   args=(pr merge "$pr" --repo "$repo")
@@ -2146,6 +2146,15 @@ _tracker_merge_gh() {
   # gh defaults the subject itself.
   [ -n "$subject" ] && args+=(--subject "$subject")
   [ -n "$body_file" ] && args+=(--body-file "$body_file")
+  # Optional head binding (AgDR-0336). Empty keeps the previous argv.
+  # A value must be the full object id. The forge then refuses a stale head.
+  if [ -n "$head_sha" ]; then
+    case "$head_sha" in
+      [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
+      *) return 1 ;;
+    esac
+    args+=(--match-head-commit "$head_sha")
+  fi
   gh "${args[@]}" >/dev/null
 }
 
@@ -2251,12 +2260,15 @@ _tracker_merge_resolve_sha() {
   jq -nc --arg sha "${sha:-}" '{sha:$sha}' 2>/dev/null
 }
 
-# Public: tracker_pr_merge <owner/repo> <pr> <strategy> [<delete_branch>]
+# Public: tracker_pr_merge <owner/repo> <pr> <strategy> [<delete_branch> [<subject> [<body_file> [<head_sha>]]]]
 #
 # Merge operations resolve `tracker.review_kind`, with the legacy `tracker.kind`
 # value as the fallback for existing projects.
+# head_sha is optional. Empty keeps the previous call shape. A non-empty
+# value must be 40 hex digits. The gh adapter sends it as --match-head-commit.
+# glab and custom refuse a non-empty value.
 tracker_pr_merge() {
-  local repo="$1" pr="$2" strategy delete_branch subject body_file
+  local repo="$1" pr="$2" strategy delete_branch subject body_file head_sha
   if [ -z "$repo" ] || [ -z "$pr" ]; then
     return 1
   fi
@@ -2280,6 +2292,13 @@ tracker_pr_merge() {
   delete_branch=$(_tracker_merge_normalise_delete_branch "${4:-}")
   subject="${5:-}"
   body_file="${6:-}"
+  head_sha="${7:-}"
+  if [ -n "$head_sha" ]; then
+    case "$head_sha" in
+      [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
+      *) return 1 ;;
+    esac
+  fi
 
   # #1136 fail-safe: a subject/body_file pair is only meaningful together
   # (gh's `--subject` with no `--body-file` still falls back to the
@@ -2310,10 +2329,14 @@ tracker_pr_merge() {
 
   local rc
   case "$kind" in
-    gh)     _tracker_merge_gh     "$repo" "$pr" "$strategy" "$delete_branch" "$subject" "$body_file"; rc=$? ;;
-    glab)   _tracker_merge_glab   "$repo" "$pr" "$strategy" "$delete_branch"; rc=$? ;;
-    custom) _tracker_merge_custom "$repo" "$pr" "$strategy" "$delete_branch"; rc=$? ;;
-    *)      _tracker_merge_gh     "$repo" "$pr" "$strategy" "$delete_branch" "$subject" "$body_file"; rc=$? ;;  # see NOTE above
+    gh)     _tracker_merge_gh     "$repo" "$pr" "$strategy" "$delete_branch" "$subject" "$body_file" "$head_sha"; rc=$? ;;
+    glab)
+      [ -z "$head_sha" ] || return 1
+      _tracker_merge_glab   "$repo" "$pr" "$strategy" "$delete_branch"; rc=$? ;;
+    custom)
+      [ -z "$head_sha" ] || return 1
+      _tracker_merge_custom "$repo" "$pr" "$strategy" "$delete_branch"; rc=$? ;;
+    *)      _tracker_merge_gh     "$repo" "$pr" "$strategy" "$delete_branch" "$subject" "$body_file" "$head_sha"; rc=$? ;;  # see NOTE above
   esac
   if [ $rc -ne 0 ]; then
     return $rc
