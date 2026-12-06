@@ -34,8 +34,20 @@ The literal `none (no behaviour change)` requires the smoke run below.
 
 ## Run the web app
 
-Use a local checkout whose HEAD equals the full forge head SHA.
-Resolve that commit locally without executing checkout code.
+Read forge trust metadata before fetching or checking out PR content.
+Require matching head and base repositories and an OWNER, MEMBER, or COLLABORATOR author.
+Treat missing or unreadable metadata as untrusted.
+Refuse an untrusted head with `INCOMPLETE reason=untrusted-needs-container`.
+Use an existing local repository without changing its HEAD.
+Fetch the PR head ref into a local ref without checkout.
+Use a scrubbed environment and scratch HOME:
+
+```bash
+env -i PATH=/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin HOME="$scratch_home" \
+  git -c core.hooksPath=/dev/null fetch --no-tags origin "pull/$pr/head:refs/apexyard/works/$pr"
+```
+Verify that the fetched commit equals the full forge head SHA.
+The launcher's hooks-off worktree is the first checkout.
 Never substitute a branch tip, deployment, or different SHA.
 Choose a unique, absent state path under `$checkout/.claude/worktrees/feature-<ticket>-works-<run-id>`.
 Confirm that the project ignores `.claude/worktrees/` before launching.
@@ -53,7 +65,9 @@ Do not bypass this refusal or run those commands yourself.
 The launcher creates a detached worktree and a scratch HOME.
 It uses `env -i` semantics: fixed PATH, scratch HOME, and declared environment names only.
 It runs seed, start, and the ready check in that order.
-It refuses a checkout or forge head at another SHA.
+Cleanup kills the launched process groups.
+A daemon that creates another session can escape this cleanup.
+It requires the commit object locally and refuses a forge head at another SHA.
 Read `ready.json` before opening the app.
 A launcher failure gives `INCOMPLETE` with its reason and redacted final 50 log lines.
 The ready limit defaults to 180 seconds.
@@ -68,7 +82,7 @@ A missing browser tool gives `INCOMPLETE`, never inferred success.
 Require one result per PR scenario and evidence for each result.
 Require a control sweep of touched pages, including every new or changed control.
 For `none (no behaviour change)`, require start, ready, and a touched-page sweep.
-A passing smoke run gives `WORKS` with the note `smoke only`.
+A passing smoke run gives `WORKS` with the note `smoke only` in the report body.
 
 ## Stop and post
 

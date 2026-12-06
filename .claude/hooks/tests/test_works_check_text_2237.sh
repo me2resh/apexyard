@@ -13,11 +13,17 @@ for term in ('untrusted-needs-container', 'no-scenarios', 'smoke only', 'run-tim
              'tracker_review_submit', 'ready.json', 'result.json', '$state/stop',
              'Discard the result if the head moved', 'Never edit a posted verdict'):
     assert term in skill, term
+assert 'whose HEAD equals' not in skill
+assert skill.index('Read forge trust metadata') < skill.index('Fetch the PR head ref')
+assert 'without checkout' in skill
+assert 'git -c core.hooksPath=/dev/null fetch' in skill
+assert "first checkout" in skill
 review = (root / '.claude/skills/code-review/SKILL.md').read_text()
 assert 'With `required: true`, call it without a question, regardless of `qa.pre_merge_offer`.' in review
 assert 'calling `/works-check` on yes or always' in review
 for file in ('.claude/agents/qa-engineer.md', 'roles/engineering/qa-engineer.md'):
     text = (root / file).read_text()
+    assert 'Stay on the ready URL origin. Make no forge writes except the verdict stamp.' in text
     for term in ('## Works verdict', 'fresh page load', 'flaky', 'control table',
                  'expected effect, actual effect, and evidence', 'one PASS, FAIL, or INCOMPLETE row per scenario',
                  'status=WORKS kind=web', 'no-scenarios', 'smoke only', 'Never carry a works verdict'):
