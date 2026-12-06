@@ -167,7 +167,7 @@ This example shows selected defaults. Later examples show overrides.
 | `ticket.prefix_whitelist` | `/feature`, `/task`, `/bug`, (future) validate-issue-structure.sh | Bracketed title prefixes accepted for tickets (`[Feature]`, `[Chore]`, …). |
 | `ticket.label_priority_scheme` | `/feature`, `/bug`, `/task`, (future) batch skill | Comma-separated priority label scheme. Teams using `P0/P1/P2/P3` vs. `priority-p0/priority-p1/…` configure here. |
 | `branch.type_whitelist` | `validate-branch-name.sh` | Acceptable branch-name prefixes (`feature/`, `fix/`, …). |
-| `branch.extra_patterns` | `validate-branch-name.sh` | Extra whole-name shapes accepted on top of `{type}/{TICKET-ID}-{description}`: extended regexes, empty by default. For tracker-native names such as Jira's "Create branch" output. See [Tracker-native branch names](#tracker-native-branch-names-branchextra_patterns). |
+| `branch.extra_patterns` | `validate-branch-name.sh` | Extra whole-name shapes the branch gate accepts. The default list is empty. A project that turns on convoys adds the convoy ref shape (AgDR-0336). See [Tracker-native branch names](#tracker-native-branch-names-branchextra_patterns). |
 | `branch.suggested_template` | `/start-ticket` (`_lib-branch-suggest.sh`) | Template for the branch name `/start-ticket` suggests. Empty by default (today's `<type>/<TICKET-ID>-<slug>` shape). Tokens: `{type}`, `{id}`, `{title_slug}`. See [Suggested branch template](#suggested-branch-template-branchsuggested_template). |
 | `commit.type_whitelist` | `validate-commit-format.sh` | Conventional-commit types for commit subjects. |
 | `pr.title_type_whitelist` | `validate-pr-create.sh`, `pr-title-check.yml` (CI) | Conventional-commit types for PR titles. |
@@ -209,8 +209,8 @@ loses the integration or works around the hook.
   name, not a substring.
 - A match passes the gate. No match falls through to the normal
   `type/` rule, unchanged.
-- The list is empty by default, so an adopter who does not set it keeps
-  today's behaviour exactly.
+- The default list is empty.
+- A project that turns on convoys adds the convoy ref shape (AgDR-0336). `/convoy` refuses to run until it does.
 - The hook checks every entry before it matches any. A bad entry fails
   **closed**: the hook blocks and names it. An entry is bad when it is an
   invalid regex, is not a string, or holds a newline. A value that is not an
@@ -225,8 +225,8 @@ loses the integration or works around the hook.
 - The gate reads this key only from the ops fork's `.claude/project-config.json`.
   It applies to every managed project that session pushes to. A pattern for one
   project's tracker also accepts that shape in the others.
-- The array replaces the default array (standard merge rule), so copy any
-  entries you want to keep.
+- The array replaces the default array.
+- A project that turns on convoys includes the convoy pattern in its own array.
 
 This key relaxes the branch-**name** check only. Every other gate still
 applies: ticket first, secrets, commit format, PR title, review and merge

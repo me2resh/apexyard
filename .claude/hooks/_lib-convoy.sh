@@ -1,8 +1,8 @@
 #!/bin/bash
 # _lib-convoy.sh — convoy evidence check (me2resh/apexyard#2239, AgDR-0336).
 #
-# Slice 1 only. This file holds convoy_evidence_accepts. It does not push,
-# merge, classify, dispatch, or take a lock. Later slices add those.
+# Slice 2 adds read-only preflight, prefix objects, and lock helpers.
+# The skill owns ref writes. Dispatch and merge orchestration remain absent.
 #
 # convoy_evidence_accepts <owner/repo> <pr> <head_sha> <base_branch>
 #   Echoes true, false, unknown, or timeout. Exits 0.
@@ -682,4 +682,257 @@ EOF
 
   evidence=$(printf 'EVIDENCE: convoy %s run %s tree %s' "$convoy_id" "$run_ids" "$tree")
   _convoy_verdict true "$evidence"
+}
+
+# Read one PR view field. Use the timeout wrapper when this process loaded it.
+# Classification does not load the isolated git helpers. A caller can replace
+# _lib-merge-behind.sh and still classify the PR through gh.
+_convoy_pr_view() {
+  local repo="$1" pr="$2" field="$3" query="$4"
+  if command -v apexyard_gh >/dev/null 2>&1; then
+    apexyard_gh pr view "$pr" --repo "$repo" --json "$field" -q "$query"
+  else
+    gh pr view "$pr" --repo "$repo" --json "$field" -q "$query"
+  fi
+}
+
+# Shared classification. Preserve approve-merge's branch and title rules.
+merge_classify_pr() {
+  local repo="$1" pr="$2" branch title strategy=squash release_class=false sync_pattern
+  branch=$(_convoy_pr_view "$repo" "$pr" headRefName '.headRefName') || return 1
+  title=$(_convoy_pr_view "$repo" "$pr" title '.title') || return 1
+  sync_pattern='^chore(\([^)]*\))?: sync ops fork with upstream'
+  if [[ "$branch" =~ ^(sync/main-to-dev-after-|chore/(#[^/]+-)?sync-upstream-(apexyard|dev)$) ]] ||
+     [[ "$title" =~ ^sync\( ]] || [[ "$title" =~ $sync_pattern ]]; then
+    strategy=merge
+  fi
+  if [[ "$branch" =~ ^release/v[0-9]+\.[0-9]+\.[0-9]+$ ]] || [[ "$title" =~ ^release\( ]]; then
+    release_class=true
+    [ -n "$title" ] || return 1
+  fi
+  jq -cn --arg strategy "$strategy" --argjson release_class "$release_class" \
+    '{strategy:$strategy,release_class:$release_class}'
+}
+
+convoy_ref_pattern() {
+  printf '%s\n' '^convoy/[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}-p[1-4]$'
+}
+
+_convoy_refuse() { printf 'Convoy refused: %s\n' "$*" >&2; return 1; }
+
+# Read-only evaluation of the existing gates. No shell executes the payload.
+# This preserves marker carry-over, menu records, and the CI fallback rules.
+convoy_check_approval_ci() {
+  local repo="$1" pr="$2" libdir payload
+  libdir=$(_convoy_lib_dir) || return 1
+  payload=$(jq -cn --arg repo "$repo" --arg pr "$pr" --arg cwd "$(_convoy_marker_home)" \
+    '{cwd:$cwd,tool_input:{command:(["gh","pr","merge",$pr,"--repo",$repo,"--squash"]|join(" "))}}') || return 1
+  printf '%s\n' "$payload" | bash "$libdir/block-unreviewed-merge.sh" || return 1
+  printf '%s\n' "$payload" | bash "$libdir/block-merge-on-red-ci.sh"
+}
+
+# Echo a plan. This function writes no ref, marker, lock, or record.
+convoy_preflight() {
+  local repo="${1:-}" pr seen='|' base='' state head classification files rules prot branch rc enc entries='[]'
+  [ "$#" -ge 1 ] || { _convoy_refuse 'Specify a repository and 1 to 4 PRs.'; return 1; }
+  shift
+  [ "$#" -le 4 ] || { _convoy_refuse 'The limit is 4 PRs.'; return 1; }
+  [ "$#" -ge 1 ] || { _convoy_refuse 'Specify 1 to 4 PRs.'; return 1; }
+  printf '%s' "$repo" | grep -qE '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' || return 1
+  for pr in "$@"; do
+    case "$pr" in ''|*[!0-9]*|0) _convoy_refuse "Invalid PR: $pr"; return 1 ;; esac
+    case "$seen" in *"|$pr|"*) _convoy_refuse "Duplicate PR #$pr"; return 1 ;; esac
+    seen="$seen$pr|"
+  done
+  _convoy_load_deps || return 1
+  [ "$(config_get '.tracker.kind')" = gh ] || { _convoy_refuse 'tracker.kind must be gh.'; return 1; }
+  [ "$(config_get '.merge.convoy.enabled')" = true ] || { _convoy_refuse 'The feature is disabled.'; return 1; }
+  _convoy_workflow_names >/dev/null || { _convoy_refuse 'The workflow lane is empty or invalid.'; return 1; }
+  config_get '.branch.extra_patterns[]' | grep -Fx -- "$(convoy_ref_pattern)" >/dev/null || {
+    _convoy_refuse 'The convoy extra pattern is missing.'; return 1;
+  }
+  for pr in "$@"; do
+    state=$(_convoy_rest "repos/$repo/pulls/$pr") || { _convoy_refuse "PR #$pr: cannot read state."; return 1; }
+    printf '%s' "$state" | jq -e '.state == "open" and .draft == false and (.base.ref|type == "string" and length > 0)' >/dev/null || {
+      _convoy_refuse "PR #$pr: must be open and not draft."; return 1;
+    }
+    if [ -z "$base" ]; then
+      base=$(printf '%s' "$state" | jq -r '.base.ref')
+      enc=$(_convoy_url_encode "$base") || return 1
+      rules=$(_convoy_rest "repos/$repo/rules/branches/$enc") || { _convoy_refuse 'Cannot read base rules.'; return 1; }
+      printf '%s' "$rules" | jq -e 'type == "array" and all(.[]; .parameters.strict_required_status_checks_policy != true)' >/dev/null || {
+        _convoy_refuse 'The base policy is strict or unreadable.'; return 1;
+      }
+      prot=$(_convoy_rest "repos/$repo/branches/$enc/protection"); rc=$?
+      if [ "$rc" -eq 4 ]; then
+        branch=$(_convoy_rest "repos/$repo/branches/$enc") || return 1
+        # protection.enabled (GraphQL-shaped stubs) and protected (REST)
+        # distinguish no protection from an inaccessible protection API.
+        printf '%s' "$branch" | jq -e '(if .protection | type == "object" then .protection.enabled else .protected end) == false' >/dev/null || {
+          _convoy_refuse 'Classic protection is enabled or unknown after HTTP 404.'; return 1;
+        }
+        prot='{}'
+      elif [ "$rc" -ne 0 ]; then
+        _convoy_refuse 'Cannot read classic protection.'; return 1
+      fi
+      printf '%s' "$prot" | jq -e 'type == "object" and .required_status_checks.strict != true' >/dev/null || {
+        _convoy_refuse 'The classic base policy is strict or unreadable.'; return 1;
+      }
+    fi
+    printf '%s' "$state" | jq -e --arg base "$base" --arg repo "$repo" \
+      '.base.ref == $base and .head.repo.full_name == $repo and .base.repo.full_name == $repo' >/dev/null || {
+      _convoy_refuse "PR #$pr: fork or different base."; return 1;
+    }
+    head=$(printf '%s' "$state" | jq -r '.head.sha')
+    _convoy_sha40 "$head" || { _convoy_refuse "PR #$pr: invalid head."; return 1; }
+    classification=$(merge_classify_pr "$repo" "$pr") || return 1
+    printf '%s' "$classification" | jq -e '.release_class == false and .strategy == "squash"' >/dev/null || {
+      _convoy_refuse "PR #$pr: release or sync PR."; return 1;
+    }
+    files=$(_convoy_rest --paginate --slurp "repos/$repo/pulls/$pr/files?per_page=100") || return 1
+    printf '%s' "$files" | jq -e 'type == "array" and length > 0 and all(.[]; type == "array" and all(.[];
+      (.filename|type == "string") and ([.filename,.previous_filename // ""] | all(.[]; startswith(".github/workflows/")|not))))' >/dev/null || {
+      _convoy_refuse "PR #$pr: CI-workflow PR or unreadable file list."; return 1;
+    }
+    convoy_check_approval_ci "$repo" "$pr" || { _convoy_refuse "PR #$pr: approval or head CI failed."; return 1; }
+    entries=$(printf '%s' "$entries" | jq -c --argjson pr "$pr" --arg head "$head" '. + [{pr:$pr,head_sha:$head}]') || return 1
+  done
+  branch=$(_convoy_rest "repos/$repo/git/ref/heads/$enc") || return 1
+  head=$(printf '%s' "$branch" | jq -r '.object.sha')
+  _convoy_sha40 "$head" || return 1
+  jq -cn --arg repo "$repo" --arg base "$base" --arg tip "$head" --argjson entries "$entries" \
+    '{repo:$repo,base_branch:$base,base_sha:$tip,entries:$entries}'
+}
+
+# Build prefix objects in the clone through an empty GIT_DIR. No ref changes.
+convoy_build() {
+  local clone="$1" plan="$2" gd objects previous entry head tree commit entries='[]' rc=0
+  gd=$(_convoy_empty_git) || return 1
+  objects=$(git -C "$clone" rev-parse --path-format=absolute --git-path objects) || { rm -rf "$gd"; return 1; }
+  # New objects belong to the clone, never the temporary directory.
+  rm -rf "$gd/objects"
+  ln -s "$objects" "$gd/objects" || { rm -rf "$gd"; return 1; }
+  previous=$(printf '%s' "$plan" | jq -r '.base_sha')
+  while IFS= read -r entry; do
+    head=$(printf '%s' "$entry" | jq -r '.head_sha')
+    tree=$(_convoy_git_in "$gd" "$objects" merge-tree --write-tree "$previous" "$head") || { rc=1; break; }
+    _convoy_sha40 "$tree" || { rc=1; break; }
+    commit=$(printf 'Convoy prefix\n' | _convoy_git_in "$gd" "$objects" \
+      -c user.name=Convoy -c user.email=convoy@localhost commit-tree "$tree" -p "$previous" -p "$head") || { rc=1; break; }
+    entries=$(printf '%s' "$entries" | jq -c --argjson e "$entry" --arg tree "$tree" --arg prefix "$commit" \
+      '. + [$e + {tree:$tree,prefix_sha:$prefix,runs:[]}]') || { rc=1; break; }
+    previous=$commit
+  done <<EOF_ENTRIES
+$(printf '%s' "$plan" | jq -c '.entries[]')
+EOF_ENTRIES
+  rm -rf "$gd"
+  [ "$rc" -eq 0 ] || { _convoy_refuse 'Prefix build failed. No refs were published.'; return 1; }
+  printf '%s' "$plan" | jq -c --argjson entries "$entries" '.entries=$entries'
+}
+
+convoy_stale_seconds() {
+  local age wait
+  age=$(config_get_or '.merge.convoy.max_age_minutes' 180)
+  wait=$(config_get_or '.merge.convoy.ci_timeout_minutes' 90)
+  case "$age:$wait" in *[!0-9:]*|:*|*:) return 1 ;; esac
+  printf '%s\n' "$(((age + wait) * 60))"
+}
+
+_convoy_id_epoch() {
+  local stamp="${1%%-*}"
+  printf '%s' "$stamp" | grep -qE '^[0-9]{8}T[0-9]{6}Z$' || return 1
+  _convoy_epoch "${stamp:0:4}-${stamp:4:2}-${stamp:6:2}T${stamp:9:2}:${stamp:11:2}:${stamp:13:2}Z"
+}
+
+# List only. The skill deletes each listed ref in a separate Bash call.
+convoy_stale_refs() {
+  local clone="$1" refs ref id epoch now limit
+  limit=$(convoy_stale_seconds) || return 1
+  now=$(date -u +%s)
+  refs=$(git -C "$clone" ls-remote --heads origin 'refs/heads/convoy/*') || return 1
+  while read -r _ ref; do
+    [ -n "$ref" ] || continue
+    printf '%s' "${ref#refs/heads/}" | grep -Eq "$(convoy_ref_pattern)" || continue
+    id=${ref#refs/heads/convoy/}; id=${id%-p*}
+    epoch=$(_convoy_id_epoch "$id") || return 1
+    [ "$((now - epoch))" -gt "$limit" ] && printf '%s\n' "$ref"
+  done <<EOF_REFS
+$refs
+EOF_REFS
+  return 0
+}
+
+convoy_lock_path() {
+  local repo="$1" base="$2" key
+  key=$(printf '%s__%s' "${repo/\//__}" "$base" | sed 's/[^A-Za-z0-9_.-]/_/g')
+  printf '%s/.claude/session/convoys/%s.lock\n' "$(_convoy_marker_home)" "$key"
+}
+
+convoy_lock() {
+  local path="$1" id="$2" session="$3" body
+  body=$(jq -cn --arg id "$id" --arg session "$session" --arg created "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    '{convoy_id:$id,session_id:$session,created_at:$created}') || return 1
+  mkdir -p "$(dirname "$path")" || return 1
+  (set -C; printf '%s\n' "$body" > "$path") 2>/dev/null || { _convoy_refuse 'A live lock exists.'; return 1; }
+}
+
+convoy_lock_stale() {
+  local path="$1" created epoch limit
+  created=$(jq -er '.created_at' "$path") || return 1
+  epoch=$(_convoy_epoch "$created") || return 1
+  limit=$(convoy_stale_seconds) || return 1
+  [ "$(($(date -u +%s) - epoch))" -gt "$limit" ]
+}
+
+# List stale metadata and refs. A malformed lock fails closed.
+convoy_sweep_plan() {
+  local repo="$1" clone="$2" dir slug path id refs remote result='[]'
+  dir="$(_convoy_marker_home)/.claude/session/convoys"
+  slug=${repo/\//__}
+  refs=$(convoy_stale_refs "$clone") || return 1
+  remote=$(git -C "$clone" ls-remote --heads origin 'refs/heads/convoy/*') || return 1
+  for path in "$dir/${slug}__"*.lock; do
+    [ -e "$path" ] || continue
+    jq -e '.convoy_id|test("^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}$")' "$path" >/dev/null || return 1
+    jq -e '.created_at|type == "string"' "$path" >/dev/null || return 1
+    _convoy_epoch "$(jq -r '.created_at' "$path")" >/dev/null || return 1
+    if convoy_lock_stale "$path"; then
+      id=$(jq -r '.convoy_id' "$path")
+      refs="$refs
+$(printf '%s\n' "$remote" | awk -v prefix="refs/heads/convoy/$id-p" 'index($2,prefix)==1 {print $2}')"
+      result=$(printf '%s' "$result" | jq -c --arg path "$path" --arg id "$id" \
+        --arg record "$dir/${slug}__${id}.json" '. + [{path:$path,convoy_id:$id,record:$record}]') || return 1
+    fi
+  done
+  jq -cn --arg refs "$refs" --argjson locks "$result" \
+    '{refs:($refs|split("\n")|map(select(length>0))|unique),locks:$locks}'
+}
+
+# Remove metadata only after the skill's literal deletions succeeded.
+convoy_finish_sweep() {
+  local clone="$1" plan="$2" remote item path id ref
+  remote=$(git -C "$clone" ls-remote --heads origin 'refs/heads/convoy/*') || return 1
+  while IFS= read -r ref; do
+    [ -n "$ref" ] || continue
+    if printf '%s\n' "$remote" | awk '{print $2}' | grep -Fx "$ref" >/dev/null; then
+      printf 'Cleanup failed: %s\n' "$ref" >&2
+      return 1
+    fi
+  done <<EOF_REFS
+$(printf '%s' "$plan" | jq -r '.refs[]')
+EOF_REFS
+  while IFS= read -r item; do
+    path=$(printf '%s' "$item" | jq -r '.path')
+    id=$(printf '%s' "$item" | jq -r '.convoy_id')
+    [ "$(jq -r '.convoy_id' "$path")" = "$id" ] && convoy_lock_stale "$path" || return 1
+    rm -f "$(printf '%s' "$item" | jq -r '.record')" "$path" || return 1
+  done <<EOF_LOCKS
+$(printf '%s' "$plan" | jq -c '.locks[]')
+EOF_LOCKS
+}
+
+convoy_unlock() {
+  local path="$1" id="$2"
+  [ "$(jq -r '.convoy_id' "$path")" = "$id" ] || return 1
+  rm -f "$path"
 }
