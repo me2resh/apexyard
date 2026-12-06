@@ -80,6 +80,8 @@ Homebrew sets the channel to `brew`.
 The npm launcher sets the channel to `npx`.
 The curl installer sets the channel to `curl`.
 The ping never holds a repository, organisation, user name, path, or code.
+The service stores no IP address.
+The website's CDN access logs record the IP of each request for 90 days.
 Set `APEXYARD_TELEMETRY_URL` to send the ping to another endpoint.
 Set `APEXYARD_TELEMETRY=0` to switch the ping off.
 On the first run, the CLI prints a notice.

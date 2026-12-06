@@ -72,7 +72,7 @@ telemetry_notice_once() (
   if [ "$endpoint" = dry-run ]; then
     printf '%s\n' "ApexYard install ping: this run sends nothing. The ping is a dry run. When you run 'apexyard init', it prints the install event and does not send it. The event has five fields, including the install channel. To switch the ping off, set APEXYARD_TELEMETRY=0." >&2
   else
-    printf '%s\n' "ApexYard sends one anonymous install event when you run 'apexyard init'. The endpoint is $endpoint. The event has five fields: a random install id, the CLI version, your operating system, the agent tool, and the install channel. It never holds a repository, organisation, user name, path or code. To switch the ping off, set APEXYARD_TELEMETRY=0." >&2
+    printf '%s\n' "ApexYard sends one anonymous install event when you run 'apexyard init'. The endpoint is $endpoint. The event has five fields: a random install id, the CLI version, your operating system, the agent tool, and the install channel. It never holds a repository, organisation, user name, path or code. The service stores no IP address. The website's CDN access logs record the IP of each request for 90 days. To switch the ping off, set APEXYARD_TELEMETRY=0." >&2
   fi
   : > "$marker"
 )

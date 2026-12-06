@@ -115,6 +115,7 @@ unset APEXYARD_TELEMETRY_URL APEXYARD_INSTALL_CHANNEL CI APEXYARD_TELEMETRY_DRY_
 telemetry_notice_once >"$sb/live-notice.out" 2>&1
 check 'live notice endpoint' grep -Fq 'The endpoint is https://apexyard.ai/i.' "$sb/live-notice.out"
 check 'live notice fields' grep -Fq 'a random install id, the CLI version, your operating system, the agent tool, and the install channel' "$sb/live-notice.out"
+check 'live notice names the CDN IP log' grep -Fq 'The website'"'"'s CDN access logs record the IP of each request for 90 days.' "$sb/live-notice.out"
 check 'live notice off switch' grep -Fq 'set APEXYARD_TELEMETRY=0' "$sb/live-notice.out"
 
 rm -f "$CURL_LOG" "$CURL_BODY"
