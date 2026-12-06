@@ -10,7 +10,7 @@ Writing: read docs/skills/shared/writing-rule.md before you write a durable arti
 # /tickets-batch: Deprecated Alias for `/task --batch`
 
 `/tickets-batch` is deprecated (me2resh/apexyard#2028). Use `/task --batch`.
-This alias ships deprecated in v5.11.0. v5.12.0 removes it.
+This alias ships deprecated in v6.0.0. v6.1.0 removes it.
 This alias reads a file. It does not run `/task`, so `Skill(tickets-batch)` is enough for the alias. The new command `/task --batch` runs `/task` and needs `Skill(task)`.
 
 ## Usage
@@ -26,7 +26,7 @@ This alias reads a file. It does not run `/task`, so `Skill(tickets-batch)` is e
 
    ```
    Note: /tickets-batch is deprecated. Use /task --batch [file-or-description].
-   v5.12.0 removes the alias. The new command needs a Skill(task) permission.
+   v6.1.0 removes the alias. The new command needs a Skill(task) permission.
    ```
 
 2. Read the mode file in this table. Use the ops-root path, or the path relative to this skill's directory:

@@ -100,6 +100,7 @@
 1 .claude/hooks/tests/test_lean_tier_reachable.sh
 64 .claude/hooks/tests/test_legacy_ticket_markers.sh
 33 .claude/hooks/tests/test_lib_merge_behind.sh
+120 .claude/hooks/tests/test_lib_convoy.sh
 1 .claude/hooks/tests/test_lib_path_resolve.sh
 1 .claude/hooks/tests/test_lib_pr_repo_tilde_username_hardening.sh
 11 .claude/hooks/tests/test_lib_premium_hook.sh
