@@ -81,7 +81,6 @@ The override applies once. After a successful sync, the anchor is rewritten from
 | `v5.8.0-to-v5.9.0.sh` | No file move. Notes that `/start-ticket` writes a second marker into the git dir and that each linked worktree needs its own `/start-ticket` (#1576). Notes that the dispatcher and the ticket gate fail closed and need Claude Code 2.1.295 or later for `onFailure` (#1623). | Adopters who use linked worktrees, or who run Claude Code older than 2.1.295. |
 | `v5.9.0-to-v5.10.0.sh` | No-op placeholder. v5.10.0 has no per-adopter file or configuration migration. | Nobody (no-op); exists so the chain walks past this hop. |
 | `v5.10.0-to-v5.10.1.sh` | No-op placeholder. v5.10.1 has no per-adopter file or configuration migration. | Nobody (no-op); exists so the chain walks past this hop. |
-
 | `v5.10.1-to-v6.0.0.sh` | Reports removed agent references, opencode reinstall requirements, and ownership manifest findings. Prints the [v6 guide](#upgrading-to-v600). Changes no files. | Adopters upgrading to v6.0.0. |
 
 When a future release adds a migration, this table is the source of truth. The release PR template requires a new row here.

@@ -6,6 +6,14 @@ set -eu
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
+# The v6.0.0 migration row must sit inside the table: the line after the
+# v5.10.1 row is the v6.0.0 row, with no blank line that ends the table.
+next=$(awk 'f{print; exit} /^\| `v5\.10\.0-to-v5\.10\.1\.sh`/{f=1}' "$root/docs/upgrading.md")
+case "$next" in
+  '| `v5.10.1-to-v6.0.0.sh`'*) ;;
+  *) echo "FAIL: docs/upgrading.md: the v6.0.0 migration row must follow the v5.10.1 row in the table" >&2; exit 1 ;;
+esac
+git -C "$root" rev-parse -q --verify refs/tags/v5.10.1 >/dev/null || { echo "FAIL: this test needs the v5.10.1 tag; run git fetch --tags" >&2; exit 1; }
 git -C "$root" archive v5.10.1 | tar -x -C "$scratch"
 mkdir -p "$scratch/.claude/migrations" "$scratch/.opencode" "$scratch/custom-skills/local"
 cp "$root/.claude/migrations/v5.10.1-to-v6.0.0.sh" "$scratch/.claude/migrations/"
