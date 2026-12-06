@@ -308,7 +308,7 @@ CONVOY_CHECKS=$CHECKS_MISSING
 run_case 'missing required check' false
 
 reset_happy
-CONVOY_GH_MODE=timeout
+CONVOY_GH_MODE='timeout'
 run_case 'forge timeout' timeout
 
 reset_happy
