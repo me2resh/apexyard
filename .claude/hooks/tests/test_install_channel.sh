@@ -22,10 +22,11 @@ export HOME="$sb/home" XDG_CONFIG_HOME="$sb/config" TMPDIR="$sb/tmp"
 mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$TMPDIR" "$sb/tools"
 export APEXYARD_TELEMETRY=1 APEXYARD_CLI_VERSION=9.8.7
 export APEXYARD_CURL="$sb/tools/curl" CURL_LOG="$sb/curl.log" CURL_BODY="$sb/body.json"
-unset APEXYARD_TELEMETRY_URL APEXYARD_INSTALL_CHANNEL APEXYARD_TELEMETRY_DRY_RUN CI
+unset APEXYARD_TELEMETRY_URL APEXYARD_INSTALL_CHANNEL APEXYARD_TELEMETRY_DRY_RUN CI JENKINS_URL TF_BUILD GITHUB_ACTIONS DO_NOT_TRACK
 cat > "$APEXYARD_CURL" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$CURL_LOG"
+printf '%s\n' "$@" > "$CURL_LOG.args"
 cat > "$CURL_BODY"
 exit "${CURL_EXIT:-0}"
 STUB
@@ -122,9 +123,21 @@ rm -f "$CURL_LOG" "$CURL_BODY"
 export XDG_CONFIG_HOME="$sb/live-send" APEXYARD_INSTALL_CHANNEL=npx
 telemetry_send codex
 check 'live send url' grep -Fq -- '-- https://apexyard.ai/i' "$CURL_LOG"
+check 'curl ignores user configuration first' test "$(head -n 1 "$CURL_LOG.args")" = -q
+check 'default endpoint requires https' grep -Fxq -- '=https' "$CURL_LOG.args"
+check 'default endpoint protocol option' grep -Fxq -- '--proto' "$CURL_LOG.args"
+check 'live notice names User-Agent' grep -Fq 'User-Agent: curl/<version>' "$sb/live-notice.out"
 check 'live send cap' grep -Fq -- '--max-time 3' "$CURL_LOG"
 check 'live send channel' jq -e '.channel == "npx" and .agent == "codex"' >/dev/null "$CURL_BODY"
 check 'live send fields' test "$(jq -c keys "$CURL_BODY")" = '["agent","channel","cli_version","install_id","os"]'
+
+for value in True tRuE on ON YeS; do
+  check "CI=$value dry run" env CI="$value" bash -c 'source "$1"; test "$(telemetry_endpoint)" = dry-run' _ "$root/bin/_lib-telemetry.sh"
+done
+for name in JENKINS_URL TF_BUILD GITHUB_ACTIONS; do
+  check "$name dry run" env "$name=true" bash -c 'source "$1"; test "$(telemetry_endpoint)" = dry-run' _ "$root/bin/_lib-telemetry.sh"
+done
+check 'DO_NOT_TRACK opt out' env DO_NOT_TRACK=1 bash -c 'source "$1"; ! telemetry_enabled' _ "$root/bin/_lib-telemetry.sh"
 
 export CI=true
 unset APEXYARD_TELEMETRY_URL APEXYARD_TELEMETRY_DRY_RUN
@@ -169,7 +182,7 @@ telemetry_send claude
 check 'failed curl returns success' test "$?" = 0
 check 'failed curl was called' test -e "$CURL_LOG"
 
-for value in 0 false off; do
+for value in 0 false off OFF Off FALSE False no NO No; do
   export APEXYARD_TELEMETRY=$value XDG_CONFIG_HOME="$sb/off-$value"
   rm -f "$CURL_LOG"
   telemetry_notice_once >"$sb/off-$value.out" 2>&1 || true
@@ -178,6 +191,10 @@ for value in 0 false off; do
   check "$value no curl" test ! -e "$CURL_LOG"
   check "$value no notice" test ! -s "$sb/off-$value.out"
 done
+
+check 'docs scope dry run to default endpoint' grep -Fq 'These dry-run rules apply only to the default endpoint.' "$root/docs/getting-started.md"
+check 'docs custom endpoint exception' grep -Fq 'A custom `APEXYARD_TELEMETRY_URL` still receives the event.' "$root/docs/getting-started.md"
+check 'evolution newest first and separate' python3 -c 'import sys; s=open(sys.argv[1]).read().split("## Evolution",1)[1]; assert s.index("2026-12-06") < s.index("2026-12-05"); assert "\n\n**2026-12-05" in s' "$root/docs/architecture/apexyard-container.md"
 
 check 'formula channel' grep -Fq 'APEXYARD_INSTALL_CHANNEL: "brew"' "$root/packaging/homebrew/apexyard.rb"
 check 'formula wrapper' grep -Fq 'write_env_script' "$root/packaging/homebrew/apexyard.rb"

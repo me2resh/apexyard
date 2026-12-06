@@ -3,8 +3,9 @@
 # The payload has five fields: install_id, cli_version, os, agent and channel.
 # CI and APEXYARD_TELEMETRY_DRY_RUN never contact the default endpoint.
 telemetry_enabled() {
+  [ "${DO_NOT_TRACK:-}" != 1 ] || return 1
   case "${APEXYARD_TELEMETRY:-}" in
-    0|false|off) return 1 ;;
+    0|[fF][aA][lL][sS][eE]|[oO][fF][fF]|[nN][oO]) return 1 ;;
     *) return 0 ;;
   esac
 }
@@ -12,8 +13,9 @@ telemetry_default_endpoint() {
   printf '%s' 'https://apexyard.ai/i'
 }
 telemetry_dry_run() {
+  if [ -n "${JENKINS_URL:-}${TF_BUILD:-}${GITHUB_ACTIONS:-}" ]; then return 0; fi
   case "${CI:-}" in
-    1|true|TRUE|yes|YES) return 0 ;;
+    1|[tT][rR][uU][eE]|[yY][eE][sS]|[oO][nN]) return 0 ;;
   esac
   case "${APEXYARD_TELEMETRY_DRY_RUN:-}" in
     1|true|TRUE|yes|YES) return 0 ;;
@@ -72,7 +74,7 @@ telemetry_notice_once() (
   if [ "$endpoint" = dry-run ]; then
     printf '%s\n' "ApexYard install ping: this run sends nothing. The ping is a dry run. When you run 'apexyard init', it prints the install event and does not send it. The event has five fields, including the install channel. To switch the ping off, set APEXYARD_TELEMETRY=0." >&2
   else
-    printf '%s\n' "ApexYard sends one anonymous install event when you run 'apexyard init'. The endpoint is $endpoint. The event has five fields: a random install id, the CLI version, your operating system, the agent tool, and the install channel. It never holds a repository, organisation, user name, path or code. The service stores no IP address. The website's CDN access logs record the IP of each request for 90 days. To switch the ping off, set APEXYARD_TELEMETRY=0." >&2
+    printf '%s\n' "ApexYard sends one anonymous install event when you run 'apexyard init'. The endpoint is $endpoint. The event has five fields: a random install id, the CLI version, your operating system, the agent tool, and the install channel. It never holds a repository, organisation, user name, path or code. The request also carries User-Agent: curl/<version>. The service stores no IP address. The website's CDN access logs record the IP of each request for 90 days. To switch the ping off, set APEXYARD_TELEMETRY=0." >&2
   fi
   : > "$marker"
 )
@@ -110,12 +112,15 @@ telemetry_payload() {
 telemetry_send() {
   telemetry_enabled || return 0
   local payload endpoint
+  set -- "$1"
   payload=$(telemetry_payload "$1" 2>/dev/null) || return 0
   endpoint=$(telemetry_endpoint)
   if [ "$endpoint" = dry-run ]; then
     printf 'Install ping (dry run, nothing sent): %s\n' "$payload" >&2
   else
-    printf '%s' "$payload" | "${APEXYARD_CURL:-curl}" -fsS --max-time 3 \
+    set --
+    if [ "$endpoint" = "$(telemetry_default_endpoint)" ]; then set -- --proto =https; fi
+    printf '%s' "$payload" | "${APEXYARD_CURL:-curl}" -q -fsS "$@" --max-time 3 \
       -H 'Content-Type: application/json' --data-binary @- -- "$endpoint" >/dev/null 2>&1 || true
   fi
   return 0

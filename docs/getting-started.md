@@ -83,12 +83,17 @@ The ping never holds a repository, organisation, user name, path, or code.
 The service stores no IP address.
 The website's CDN access logs record the IP of each request for 90 days.
 Set `APEXYARD_TELEMETRY_URL` to send the ping to another endpoint.
-Set `APEXYARD_TELEMETRY=0` to switch the ping off.
+Set `APEXYARD_TELEMETRY` to `0`, `false`, `off`, or `no` to switch the ping off.
+These values ignore letter case.
+`DO_NOT_TRACK=1` also switches the ping off.
 On the first run, the CLI prints a notice.
 The notice names the five fields, the endpoint, and the opt-out.
-A set `CI` variable makes the ping a dry run.
-The CLI then prints the event and sends nothing.
-Set `APEXYARD_TELEMETRY_DRY_RUN=1` to force that same dry run.
+The ping becomes a dry run when `CI` is `true`, `1`, `yes`, or `on`, ignoring letter case.
+A nonempty `JENKINS_URL`, `TF_BUILD`, or `GITHUB_ACTIONS` also selects a dry run.
+`APEXYARD_TELEMETRY_DRY_RUN` selects a dry run for `1`, `true`, `TRUE`, `yes`, or `YES`.
+These dry-run rules apply only to the default endpoint.
+The CLI prints the event and sends nothing in that mode.
+A custom `APEXYARD_TELEMETRY_URL` still receives the event.
 
 Go to Step 2.
 
