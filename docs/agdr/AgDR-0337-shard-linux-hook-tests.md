@@ -38,7 +38,7 @@ Chosen: **3 weighted shards for each matrix label**, because the runner already 
 ## Consequences
 
 - A light-tier PR runs 3 jobs. A heavy or release run runs 6 jobs.
-- The union of the shards is the full test list. A local check on 6 Dec 2026 gave 145, 147 and 147 tests of 439, with equal weights of 4008.
+- The union of the shards is the full test list. A local check on 6 Dec 2026 gave 145, 147 and 147 tests of 439, with an equal weight of 3998 each, as the runner counts it.
 - New slow tests need a line in `bin/hook-test-weights.txt`, or the runner gives them weight 10 and the shards drift apart.
 
 ## Artifacts
