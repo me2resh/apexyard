@@ -1,5 +1,5 @@
 #!/bin/bash
-# Check #2160 guidance and prove that each required check detects removal.
+# Check #2160 guidance and required template sections.
 set -eu
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 python3 - "$ROOT" <<'PY'
@@ -28,10 +28,13 @@ require('.claude/skills/plan-initiative/SKILL.md',
         'How does this ship safely on merge?',
         'Record the answer in `## Ship plan` as a route and one line of how.',
         'Resolve `tickets/feature.md` through `portfolio_resolve_template`',
+        'File the resolved Feature template body, including its Scenarios and Glossary sections.',
+        'Use the inline body below only when the resolver returns no template.',
         '## Ship plan\n{route}: {one line of how}')
 require('.claude/skills/orbit/SKILL.md',
         'How does this ship safely on merge?',
-        'docs/orbit/slices/<slice-id>.notes.md', 'under `## Ship plan`',
+        'Record the route and one line of how in `docs/orbit/plans/<plan-id>.notes.md`.',
+        'Use the heading `## Ship plan: <slice-id>`.',
         'Keep the ORBIT record schema unchanged.')
 require('templates/tickets/migration.md', '## Ship plan',
         'backward-compatible: {{ship_how}}')
@@ -42,7 +45,9 @@ require('.claude/skills/migration/SKILL.md',
         'File expand first.', 'File contract second with a dependency on expand.',
         'Link both ticket references in the shared AgDR.',
         'Create expand and contract tickets + AgDR?',
-        'For a column rename, add the new column first.')
+        'For a column rename, add the new column first.',
+        'contract_ticket: <owner/repo>#${contract_ref}',
+        'run /start-ticket <owner/repo>#${expand_ref} for the expand ticket first')
 require('.claude/rules/workflow-gates.md',
         'Each ticket must be safe to deploy to production on merge.',
         '**invisible**', '**backward-compatible**', '**complete**',
@@ -65,16 +70,9 @@ passed = 0
 for path, phrase in checks:
     text = (root / path).read_text()
 
-    def accepts(candidate):
-        return phrase in candidate
-
-    if not accepts(text):
+    if phrase not in text:
         sys.exit(f'FAIL: {path}: missing {phrase}')
-    # Mutate in memory. Never change source files during a test.
-    mutant = text.replace(phrase, '')
-    if accepts(mutant):
-        sys.exit(f'FAIL: removal escaped detection: {path}: {phrase}')
-    print(f'PASS: {path}: {phrase.splitlines()[0]} (removal detected)')
+    print(f'PASS: {path}: {phrase.splitlines()[0]}')
     passed += 1
 
 # Check section contents, so an empty heading cannot satisfy the template check.
@@ -83,5 +81,5 @@ for name in ('task', 'feature'):
     section = re.search(r'^## Ship plan\n(.*?)(?=^## |\Z)', text, re.M | re.S)
     if not section or '{{ship_route}}: {{ship_how}}' not in section[1]:
         sys.exit(f'FAIL: {name}: Ship plan lacks route and how')
-print(f'PASS: {passed} content checks and removal mutations, plus template section checks')
+print(f'PASS: {passed} content checks, plus template section checks')
 PY

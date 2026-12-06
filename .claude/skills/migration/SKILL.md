@@ -309,8 +309,11 @@ GitLab it is auto-created when first applied.
 Open the AgDR written in step 4 and update (using the `ref` / `url` captured
 above):
 
-- Frontmatter `ticket: <owner/repo>#${ref}`
-- The Artifacts section: add the ticket `${url}`
+- For two tickets, set frontmatter `ticket` to the expand reference: `ticket: <owner/repo>#${expand_ref}`.
+- Add frontmatter `contract_ticket: <owner/repo>#${contract_ref}` for the contract reference.
+- For a single step, retain `ticket: <owner/repo>#${ref}`.
+- Add both ticket URLs to the Artifacts section for two tickets.
+- Add the single ticket URL for a justified single step.
 
 This lets a future reader land on the AgDR and find the ticket, and land on the ticket and find the AgDR.
 
@@ -323,8 +326,10 @@ For a justified single step, report its one ticket instead.
 Expand ticket:   <expand-url>
 Contract ticket: <contract-url>
 Migration AgDR:   <relative-path-to-AgDR>
-Next step:        run /start-ticket <owner/repo>#${ref}, then begin editing the migration files
+Next step:        run /start-ticket <owner/repo>#${expand_ref} for the expand ticket first
 ```
+
+For a justified single step, use its `${ref}` in the next step.
 
 **Do NOT automatically run `/start-ticket`**. The user may have other context to set first, and the explicit handoff makes the workflow legible. The migration gate will block edits until the marker points at this ticket.
 

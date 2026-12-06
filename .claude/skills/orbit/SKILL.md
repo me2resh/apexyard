@@ -486,7 +486,8 @@ Ask:
 4. `What work is included?`
 5. `What work is excluded?`
 6. Ask: "How does this ship safely on merge?"
-   Record the route and one line of how in `docs/orbit/slices/<slice-id>.notes.md` under `## Ship plan`.
+   Record the route and one line of how in `docs/orbit/plans/<plan-id>.notes.md`.
+   Use the heading `## Ship plan: <slice-id>`.
    Use `invisible`, `backward-compatible`, or `complete` from `.claude/rules/workflow-gates.md`.
    Keep the ORBIT record schema unchanged.
 7. Show the complete Execution Slice, run Naqid, and ask: `Save this slice and file its issue after the record merges?`
