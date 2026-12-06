@@ -9,10 +9,15 @@ from pathlib import Path
 import sys
 root = Path(sys.argv[1])
 skill = (root / '.claude/skills/works-check/SKILL.md').read_text()
-for term in ('untrusted-needs-container', 'no-scenarios', 'smoke only', 'run-timeout',
+for term in ('invalid-container-config', 'no-scenarios', 'smoke only', 'run-timeout',
              'tracker_review_submit', 'ready.json', 'result.json', '$state/stop',
              'Discard the result if the head moved', 'Never edit a posted verdict'):
     assert term in skill, term
+for term in ('container.app_port', 'container.webdriver_port', '127.0.0.1', 'value.ready',
+             'no-container-runtime', 'bin/apexyard-wd', 'native UI not supported yet'):
+    assert term in skill, term
+assert 'untrusted-needs-container' not in skill
+assert 'container-mode-not-supported' not in skill
 assert 'whose HEAD equals' not in skill
 assert skill.index('Read forge trust metadata') < skill.index('Fetch the PR head ref')
 assert 'without checkout' in skill
@@ -26,7 +31,7 @@ for file in ('.claude/agents/qa-engineer.md', 'roles/engineering/qa-engineer.md'
     assert 'Stay on the ready URL origin. Make no forge writes except the verdict stamp.' in text
     for term in ('## Works verdict', 'fresh page load', 'flaky', 'control table',
                  'expected effect, actual effect, and evidence', 'one PASS, FAIL, or INCOMPLETE row per scenario',
-                 'status=WORKS kind=web', 'no-scenarios', 'smoke only', 'Never carry a works verdict'):
+                 'status=WORKS kind=web', 'no-scenarios', 'watch-requests', 'Native IPC', 'End the WebDriver session', 'smoke only', 'Never carry a works verdict'):
         assert term in text, (file, term)
 print('PASS: entry point, required and optional routing, scenario walk, control sweep, retry, stamp and cleanup instructions')
 PY

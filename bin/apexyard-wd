@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Fixed-command W3C WebDriver curl client for Linux desktop web views."""
+import argparse
+import base64
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+from urllib.parse import urlparse
+
+# Only these two fixed scripts may reach execute/sync. No caller script is accepted.
+WATCH = r"""
+if (!window.__apexyardRequests) {
+  const records = window.__apexyardRequests = [];
+  const record = (method, url) => {
+    const entry = {method: String(method), url: String(url), status: null};
+    records.push(entry);
+    if (records.length > 1000) records.shift();
+    return entry;
+  };
+  const fetch = window.fetch;
+  window.fetch = function(input, init) {
+    const entry = record((init && init.method) || (input && input.method) || 'GET',
+                         (input && input.url) || input);
+    return fetch.apply(this, arguments).then(response => {
+      entry.status = response.status;
+      return response;
+    }, error => { entry.error = true; throw error; });
+  };
+  const open = XMLHttpRequest.prototype.open;
+  const send = XMLHttpRequest.prototype.send;
+  const metadata = new WeakMap();
+  XMLHttpRequest.prototype.open = function(method, url) {
+    metadata.set(this, {method, url});
+    return open.apply(this, arguments);
+  };
+  XMLHttpRequest.prototype.send = function() {
+    const meta = metadata.get(this) || {method: 'GET', url: ''};
+    const entry = record(meta.method, meta.url);
+    this.addEventListener('loadend', () => { entry.status = this.status; }, {once: true});
+    return send.apply(this, arguments);
+  };
+}
+return true;
+"""
+REQUESTS = 'return window.__apexyardRequests || [];'
+
+
+def request(url, method, body):
+    argv = ['curl', '--noproxy', '*', '--silent', '--show-error', '--max-time', '20',
+            '--request', method, '--header', 'Content-Type: application/json',
+            '--write-out', '\n%{http_code}', url]
+    if body is not None:
+        argv.extend(['--data-binary', '@-'])
+    response = subprocess.run(argv, input=json.dumps(body) if body is not None else None,
+                              text=True, capture_output=True, timeout=22)
+    if response.returncode:
+        raise ValueError('WebDriver transport failed: ' + response.stderr.strip())
+    payload, status = response.stdout.rsplit('\n', 1)
+    result = json.loads(payload)
+    value = result['value']
+    if not 200 <= int(status) < 300 or isinstance(value, dict) and 'error' in value:
+        raise ValueError(f'WebDriver HTTP {status}: {json.dumps(value)}')
+    return value
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--url', default='http://127.0.0.1:4444')
+    parser.add_argument('--session', dest='session_id')
+    commands = parser.add_subparsers(dest='verb', required=True)
+    commands.add_parser('session').add_argument('capabilities', help='W3C alwaysMatch JSON object')
+    commands.add_parser('find').add_argument('selector', help='CSS selector')
+    for verb in ('click', 'text'):
+        commands.add_parser(verb).add_argument('element')
+    typing = commands.add_parser('type')
+    typing.add_argument('element')
+    typing.add_argument('text')
+    commands.add_parser('screenshot').add_argument('output', help='PNG output path')
+    for verb in ('source', 'watch-requests', 'requests', 'end'):
+        commands.add_parser(verb)
+    args = parser.parse_args()
+    url = urlparse(args.url)
+    if (url.scheme != 'http' or url.hostname != '127.0.0.1' or not url.port
+            or url.username or url.password or url.path not in ('', '/') or url.query or url.fragment):
+        parser.error('--url must be http://127.0.0.1:<port>')
+    if args.verb != 'session' and not args.session_id:
+        parser.error('--session is required for this verb')
+    for identifier in (args.session_id, getattr(args, 'element', None)):
+        if identifier is not None and not re.fullmatch('[A-Za-z0-9_-]+', identifier):
+            parser.error('invalid session or element identifier')
+    method, body = 'GET', None
+    endpoint = '/session/' + (args.session_id or '')
+    if args.verb == 'session':
+        capabilities = json.loads(args.capabilities)
+        if not isinstance(capabilities, dict):
+            parser.error('capabilities must be a JSON object')
+        endpoint, method = '/session', 'POST'
+        body = {'capabilities': {'alwaysMatch': capabilities}}
+    elif args.verb == 'find':
+        endpoint += '/element'
+        method, body = 'POST', {'using': 'css selector', 'value': args.selector}
+    elif args.verb in ('click', 'type', 'text'):
+        endpoint += '/element/' + args.element + '/' + {'click': 'click', 'type': 'value', 'text': 'text'}[args.verb]
+        if args.verb != 'text':
+            method = 'POST'
+            body = {} if args.verb == 'click' else {'text': args.text, 'value': list(args.text)}
+    elif args.verb in ('source', 'screenshot'):
+        endpoint += '/' + args.verb
+    elif args.verb in ('watch-requests', 'requests'):
+        endpoint += '/execute/sync'
+        method = 'POST'
+        body = {'script': WATCH if args.verb == 'watch-requests' else REQUESTS, 'args': []}
+    elif args.verb == 'end':
+        method = 'DELETE'
+    value = request(args.url.rstrip('/') + endpoint, method, body)
+    if args.verb == 'session':
+        value = value['sessionId']
+    elif args.verb == 'find':
+        value = value['element-6066-11e4-a52e-4f735466cecf']
+    elif args.verb == 'screenshot':
+        Path(args.output).write_bytes(base64.b64decode(value, validate=True))
+        value = args.output
+    print(value if isinstance(value, str) else json.dumps(value))
+    return 0
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError) as error:
+        print('INCOMPLETE: ' + str(error), file=sys.stderr)
+        sys.exit(2)
