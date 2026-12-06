@@ -157,7 +157,7 @@ def make_dispatch_tree(src_hooks, label, stub_gates=False):
         "block-private-refs-in-public-repos.sh", "validate-pr-create.sh",
         "require-agdr-for-arch-pr.sh", "nudge-control-adversarial-test.sh",
         "block-unreviewed-merge.sh", "require-design-review-for-ui.sh",
-        "block-merge-on-red-ci.sh", "require-architecture-review.sh",
+        "block-merge-on-red-ci.sh", "require-architecture-review.sh", "require-works-verdict.sh",
         "detect-role-trigger.sh",
     ]
     gates = [

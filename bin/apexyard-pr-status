@@ -292,7 +292,7 @@ for f in "$MARKER_HOME"/.claude/session/active-reviewers/*/"${_prefix}"*; do
   ACTIVE_REVIEWS="${ACTIVE_REVIEWS}${ACTIVE_REVIEWS:+, }${f##*/"$_prefix"} (session $(basename "$(dirname "$f")"))"
 done
 
-# --- Run the four merge-gate hooks. --------------------------------------
+# --- Run the five merge-gate hooks. --------------------------------------
 PAYLOAD=$(jq -nc --arg c "gh pr merge ${PR} --repo ${REPO}" '{tool_name:"Bash",tool_input:{command:$c}}')
 # run_gate <hook> -> GATE_RC, GATE_MSG (first BLOCKED or NOTE line)
 run_gate() {
@@ -306,6 +306,7 @@ run_gate block-unreviewed-merge.sh;      G_REV_RC=$GATE_RC; G_REV_MSG=$GATE_MSG
 run_gate require-design-review-for-ui.sh; G_UI_RC=$GATE_RC;  G_UI_MSG=$GATE_MSG
 run_gate block-merge-on-red-ci.sh;       G_CI_RC=$GATE_RC;  G_CI_MSG=$GATE_MSG
 run_gate require-architecture-review.sh; G_ARC_RC=$GATE_RC; G_ARC_MSG=$GATE_MSG
+run_gate require-works-verdict.sh; G_WORKS_RC=$GATE_RC; G_WORKS_MSG=$GATE_MSG
 
 # carry <stored_sha> -> echoes true|false|unknown|timeout (shared memo).
 carry() {
@@ -448,6 +449,14 @@ gate_item "review gate" "$G_REV_RC" "$G_REV_MSG"
 gate_item "design gate" "$G_UI_RC" "$G_UI_MSG"
 gate_item "CI gate" "$G_CI_RC" "$G_CI_MSG"
 gate_item "architecture gate" "$G_ARC_RC" "$G_ARC_MSG"
+if [ "$G_WORKS_RC" = 0 ]; then
+  case "$G_WORKS_MSG" in
+    EVIDENCE:*) add_item gates "works verdict" "$S_OK" "$HEAD" "$G_WORKS_MSG" ;;
+    *) add_item gates "works verdict" "$S_NR" "" "${G_WORKS_MSG:-not required}" ;;
+  esac
+else
+  gate_item "works verdict" "$G_WORKS_RC" "$G_WORKS_MSG"
+fi
 
 # --- Forge: checks, reviews, branch rules, merge state. ------------------
 OWNER="${REPO%%/*}"; NAME="${REPO#*/}"
@@ -649,7 +658,7 @@ elif is_open "branch rules"; then
 elif is_open ceo; then
   NEXT="Human approval needed at ${H12}: the human approver runs /approve-merge ${PR}."
 else
-  for n in "review gate" "design gate" "CI gate" "architecture gate" "merge state"; do
+  for n in "review gate" "design gate" "CI gate" "architecture gate" "works verdict" "merge state"; do
     if is_open "$n"; then NEXT="Resolve the ${n}: $(detail_of "$n")."; break; fi
   done
 fi

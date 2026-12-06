@@ -266,3 +266,8 @@
 5 .claude/skills/update/tests/test_step_8a_wiring.sh
 70 .claude/hooks/tests/test_validate_branch_name_orbit_records.sh
 10 .claude/hooks/tests/test_scaffold_generate.sh
+
+300 .claude/hooks/tests/test_works_verdict_2236.sh
+250 .claude/hooks/tests/test_works_verdict_config_2236.sh
+250 .claude/hooks/tests/test_works_verdict_repos_2236.sh
+600 .claude/hooks/tests/test_works_verdict_budget_2236.sh
