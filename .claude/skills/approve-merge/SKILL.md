@@ -279,10 +279,10 @@ If `MERGE_RC` = 3 (`tracker.kind: none`, no host CLI configured):
 
 When the merged PR adds a slice record, print `Next: /orbit handoff --slice <path> to file the proposed slice.`
 
-### 9a. Remove the merged agent worktree and offer review cleanup
+### 9a. Remove the merged agent worktree
 
 Skip unless `MERGE_RC` is 0 without `--no-merge`. Follow docs/skills/approve-merge-worktree-offer.md.
-Run `.claude/skills/approve-merge/remove-worktree.sh` `list` and `list-copies` with `--merged-head "<merged-head-sha>"`, the verified PR head from step 4. For `owner unknown`, follow the linked release procedure. Never offer force release for an `alive` owner. Remove clean agent-made PR worktrees by default, as the linked procedure specifies. Propose other `ok` rows and their ignored files in one `AskUserQuestion`. On a yes, run `remove` or `remove-copy` from that doc. Remove only a listed path, never with `--force`.
+Run `.claude/skills/approve-merge/remove-worktree.sh` `list` and `list-copies` with `--merged-head "<merged-head-sha>"`, the verified PR head from step 4. For `owner unknown`, follow the linked release procedure. Never offer force release for an `alive` owner. Remove a clean agent-made PR worktree by default. Offer other `ok` rows and their ignored files in one `AskUserQuestion`. On a yes, run `remove` or `remove-copy` from that doc. Remove only a listed path, never with `--force`.
 
 ### 10. Optional: post-merge child-issue closure
 
