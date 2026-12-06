@@ -66,18 +66,26 @@ jobs:
           fi
           echo "tier=$tier" >> "$GITHUB_OUTPUT"
           if [ "$tier" = heavy ] || [ "$tier" = release ]; then
-            matrix='{"include":[{"os":"ubuntu-latest","label":"linux jq-1.7"},{"os":"ubuntu-latest","label":"linux jq-1.8"}]}'
+            labels='linux jq-1.7|linux jq-1.8'
           else
-            matrix='{"include":[{"os":"ubuntu-latest","label":"linux jq-1.7"}]}'
+            labels='linux jq-1.7'
           fi
+          # Each label runs as 3 weighted shards (#2248, AgDR-0337). One job ran
+          # past the 45-minute limit. bin/run-hook-tests.sh packs the shards by
+          # bin/hook-test-weights.txt (AgDR-0229).
+          matrix=$(printf '%s\n' "$labels" | tr '|' '\n' | jq -R -s -c '
+            [split("\n")[] | select(length > 0) as $label
+              | range(1; 4) as $i
+              | {os: "ubuntu-latest", label: $label, shard: $i, shards: 3}]
+            | {include: .}')
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   hook-tests:
     needs: tier
     if: needs.tier.outputs.tier != 'docs'
-    name: hook tests (${{ matrix.label }})
+    name: hook tests (${{ matrix.label }} ${{ matrix.shard }}/${{ matrix.shards }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.tier.outputs.matrix) }}
@@ -118,7 +126,11 @@ jobs:
           git config --global init.defaultBranch main
 
       - name: Run the hook test suite
+        env:
+          HOOK_TEST_SHARD: ${{ matrix.shard }}
+          HOOK_TEST_SHARDS: ${{ matrix.shards }}
         run: |
+          echo "hook test shard $HOOK_TEST_SHARD of $HOOK_TEST_SHARDS"
           jq --version
           command -v jq
           bash --version | head -1

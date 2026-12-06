@@ -179,6 +179,11 @@ This example shows selected defaults. Later examples show overrides.
 | `merge.rebase_carry_over` | `block-unreviewed-merge.sh`, `/approve-merge` (`rex_approval_carries_over`) | When `true`, a clean rebase carries the Rex and human approval markers over. Default: `true`. Set `false` to accept only base-merge carry-over. See [AgDR-0330](agdr/AgDR-0330-rebase-carry-over-and-change-fingerprint.md). |
 | `merge.dependents` | `/approve-merge` (`merge_refresh_required`) | Optional map from a path glob to the globs that depend on it. A base change on one side of a pair, with a PR file on the other side, requires the branch update. Default: `{}`. |
 | `merge.approval_quiz` | `/approve-merge` | When `true`, runs the opt-in comprehension check before the CEO marker write. Default: `false`. Pass `--quiz` for one run. See [Approval quiz](#approval-quiz-mergeapproval_quiz). |
+| `merge.convoy.enabled` | `/approve-merge` (`convoy_evidence_accepts`) | When `true`, the behind check can accept convoy evidence. Default: `false`. The pass path stays closed. |
+| `merge.convoy.workflows` | `/approve-merge` (`convoy_evidence_accepts`) | Workflow file names in the full CI lane. Default: `[]`. An empty list never accepts evidence. |
+| `merge.convoy.pr_scoped_checks` | `/approve-merge` (`convoy_evidence_accepts`) | Required check names that run only on a pull request. The evidence check skips them. Default: `[]`. |
+| `merge.convoy.max_age_minutes` | `/approve-merge` (`convoy_evidence_accepts`) | Maximum age of an evidence record, in minutes. Default: `180`. An older record does not accept. |
+| `merge.convoy.ci_timeout_minutes` | Convoy CI wait | Maximum wait for one convoy CI round, in minutes. Default: `90`. |
 | `leak_protection.public_framework_repos` | `check-private-refs-*.sh`, `block-private-refs-in-public-repos.sh` | Known-public `owner/repo` slugs. Origin identity is exempt when origin matches an entry. |
 | `leak_protection.origin_verified_public` | `check-private-refs-staged.sh`, `check-private-refs-runtime.sh` | Exact origin `owner/repo` slug recorded by `/setup` or `/update` after `gh` confirms visibility is PUBLIC. Hooks stay offline and fail closed when this key is missing or does not match origin. See AgDR-0190. |
 

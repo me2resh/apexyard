@@ -112,7 +112,15 @@
     "_comment_rebase_carry_over": "me2resh/apexyard#2192, AgDR-0330. Default true. The merge gate carries the Rex and human approval markers over a clean rebase: the new head must descend from the base tip, and its tree must equal an isolated `git merge-tree --write-tree` of the approved head and that tip. A conflict, a tree mismatch or a changed change fingerprint gives no carry-over. Set to false to accept only the base-merge carry-over, as before #2192. The human approval stays mandatory.",
     "rebase_carry_over": true,
     "_comment_approval_quiz": "me2resh/apexyard#1997, opt-in. When true, /approve-merge asks three questions about the change (AskUserQuestion) before it writes the CEO marker. Pass --quiz on one run to turn the check on without changing config. Default false: the quiz does not run. The marker format, the approval record and the merge-gate hooks do not change.",
-    "approval_quiz": false
+    "approval_quiz": false,
+    "_comment_convoy": "me2resh/apexyard#2239, AgDR-0336. Opt-in evidence for the behind check. enabled defaults to false, so the pass path stays closed until a project turns it on. workflows is the dispatch lane. An empty list never accepts evidence. pr_scoped_checks names required checks that run only on a pull request. The evidence check skips those names. max_age_minutes is the oldest evidence record the check will read. ci_timeout_minutes is the convoy CI wait. Slice 1 stores that key and does not wait on it.",
+    "convoy": {
+      "enabled": false,
+      "workflows": [],
+      "pr_scoped_checks": [],
+      "max_age_minutes": 180,
+      "ci_timeout_minutes": 90
+    }
   },
 
   "qa": {

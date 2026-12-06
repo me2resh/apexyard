@@ -1,11 +1,11 @@
 ---
 name: migration
-description: Create a labelled migration ticket + matching migration AgDR. The migration gate requires it.
+description: Create expand and contract migration tickets with a shared migration AgDR.
 argument-hint: "[<project>]"
 allowed-tools: Bash, Read, Write, AskUserQuestion
 ---
 
-# /migration: Create a Migration Ticket + AgDR
+# /migration: Create Migration Tickets + AgDR
 
 Read `.claude/rules/writing-standard.md`. Use the **controlled technical writing profile** for the
 migration ticket and AgDR. Lead with the outcome and keep required detail precise.
@@ -32,7 +32,7 @@ Defaults match today's single-fork layout (`./apexyard.projects.yaml`, `./projec
 ## Usage
 
 ```
-/migration                 # prompts for everything, creates ticket + AgDR in the current project
+/migration                 # prompts for expand and contract tickets plus an AgDR
 /migration sample-app      # explicitly target a registered project
 ```
 
@@ -109,14 +109,46 @@ Use the listed values as a numbered prose fallback only when the harness lacks t
 
 Re-prompt if rollback plan is empty, affected tables is empty, or priority is missing. These are the three fields with no safe default.
 
+### 2a. Choose the migration steps
+
+Default to two tickets: expand then contract.
+Expand adds the new shape while the running version still works.
+Contract removes the old shape after all consumers stop using it.
+For a column rename, add the new column first.
+Copy existing values to the new column.
+Keep writes compatible during the transition.
+Remove the old column only after consumers use the new column.
+Record consumer transition work in the expand ticket's scope.
+
+A single-step migration needs a reason in its AgDR.
+Record why the single step preserves compatibility with the running version.
+Do not treat convenience as a compatibility reason.
+
+Apply steps 3 through 6 to both tickets by default.
+Preview both tickets and their shared migration AgDR before confirmation.
+Run step 4 once to create the shared AgDR.
+Run step 5 once per ticket with an expand or contract title suffix.
+Preserve both references when step 6 updates the AgDR.
+Give each ticket its own scope, rollback plan, testing plan, and Ship plan.
+Use `backward-compatible` as the Ship plan route for both steps.
+File expand first.
+File contract second with a dependency on expand.
+Record the consumer transition checks that must pass before contract starts.
+Stop on a filing error.
+Report any ticket already created without filing a duplicate on retry.
+Link both ticket references in the shared AgDR.
+Return both ticket URLs in step 7.
+Use one ticket only when the AgDR records the single-step reason.
+
 ### 3. Preview
 
 Before creating anything, echo back a structured preview so the user can correct mistakes:
 
 ```
-Ticket:
+Tickets: expand, then contract
   Tracker:      <owner/repo>
-  Title:        [Migration] <type>: <summary>
+  Titles:       [Migration] <type>: <summary> - expand
+                [Migration] <type>: <summary> - contract
   Labels:       migration, <priority>
   Body:         (formatted: see below)
 
@@ -125,7 +157,9 @@ AgDR:
   Next number:  NNNN = max(existing AgDR ids in that dir) + 1
 ```
 
-Ask "Create ticket + AgDR? [y/N]". Only proceed on explicit `y`.
+Ask "Create expand and contract tickets + AgDR? [y/N]" by default.
+For a justified single step, ask "Create ticket + AgDR? [y/N]".
+Only proceed on explicit `y`.
 
 ### 4. Create the AgDR first (local write, reversible)
 
@@ -182,6 +216,10 @@ The CommonMark body must reference the AgDR so `require-migration-ticket.sh` can
 **Estimated downtime**: <level>: <reasoning>
 **Data volume**: <count or "unknown">
 **Priority**: <priority>
+
+## Ship plan
+
+backward-compatible: <how this step preserves the running version>
 
 ## Rollback Plan
 
@@ -271,20 +309,27 @@ GitLab it is auto-created when first applied.
 Open the AgDR written in step 4 and update (using the `ref` / `url` captured
 above):
 
-- Frontmatter `ticket: <owner/repo>#${ref}`
-- The Artifacts section: add the ticket `${url}`
+- For two tickets, set frontmatter `ticket` to the expand reference: `ticket: <owner/repo>#${expand_ref}`.
+- Add frontmatter `contract_ticket: <owner/repo>#${contract_ref}` for the contract reference.
+- For a single step, retain `ticket: <owner/repo>#${ref}`.
+- Add both ticket URLs to the Artifacts section for two tickets.
+- Add the single ticket URL for a justified single step.
 
 This lets a future reader land on the AgDR and find the ticket, and land on the ticket and find the AgDR.
 
 ### 7. Return a summary
 
-Single-line output (using the `ref` / `url` captured above):
+Report both ticket references captured above.
+For a justified single step, report its one ticket instead.
 
 ```
-Migration ticket: ${url}
+Expand ticket:   <expand-url>
+Contract ticket: <contract-url>
 Migration AgDR:   <relative-path-to-AgDR>
-Next step:        run /start-ticket <owner/repo>#${ref}, then begin editing the migration files
+Next step:        run /start-ticket <owner/repo>#${expand_ref} for the expand ticket first
 ```
+
+For a justified single step, use its `${ref}` in the next step.
 
 **Do NOT automatically run `/start-ticket`**. The user may have other context to set first, and the explicit handoff makes the workflow legible. The migration gate will block edits until the marker points at this ticket.
 

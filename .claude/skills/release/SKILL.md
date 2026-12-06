@@ -228,6 +228,11 @@ else
 fi
 ```
 
+If `CHANGELOG.md` already contains the target version, use that section as the edited draft.
+Compare its PR references with the generated draft before review.
+Preserve its breaking-change actions and guide links.
+In step 4, replace that section instead of prepending a duplicate.
+
 **Show the draft** (and both warnings, if any) and let the user edit interactively before proceeding. On `--dry-run`, print the draft and stop here with:
 
 ```
