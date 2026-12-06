@@ -5,6 +5,8 @@ disable-model-invocation: true
 argument-hint: "<owner/repo> <pr> [pr ...] | --cleanup <owner/repo>"
 ---
 
+Writing: read docs/skills/shared/writing-rule.md before you write a durable artifact.
+
 # /convoy
 
 This command tests each merge state of up to 4 approved PRs in one CI round.
