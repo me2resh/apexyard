@@ -269,3 +269,7 @@
 10 .claude/hooks/tests/test_scaffold_generate.sh
 
 30 .claude/hooks/tests/test_convoy.sh
+300 .claude/hooks/tests/test_works_verdict_2236.sh
+250 .claude/hooks/tests/test_works_verdict_config_2236.sh
+250 .claude/hooks/tests/test_works_verdict_repos_2236.sh
+600 .claude/hooks/tests/test_works_verdict_budget_2236.sh
