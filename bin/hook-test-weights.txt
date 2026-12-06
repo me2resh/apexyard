@@ -272,3 +272,9 @@
 250 .claude/hooks/tests/test_works_verdict_config_2236.sh
 250 .claude/hooks/tests/test_works_verdict_repos_2236.sh
 600 .claude/hooks/tests/test_works_verdict_budget_2236.sh
+
+10 .claude/hooks/tests/test_works_run_config_2178.sh
+50 .claude/hooks/tests/test_works_run_launcher_2237.sh
+5 .claude/hooks/tests/test_works_check_text_2237.sh
+5 .claude/hooks/tests/test_apexyard_wd_2178.sh
+30 .claude/hooks/tests/test_works_container_2238.sh

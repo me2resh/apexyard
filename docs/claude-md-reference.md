@@ -27,7 +27,7 @@ The per-clone `claudeMdExcludes` setting in `.claude/settings.local.json` keeps 
 
 See `docs/getting-started.md` for the integration model and for how to install the `.claude/` layer.
 
-### Available skills (76)
+### Available skills (77)
 
 Each row gives one line for a skill. The full text for each skill is in `.claude/skills/<name>/SKILL.md`.
 The count includes 4 deprecated aliases: `/spike-close`, `/prototype-close`, `/tickets-batch` (me2resh/apexyard#2028), and `/approach` (me2resh/apexyard#2208).
@@ -59,6 +59,7 @@ The `/approach` alias reads the `/tech-design` skill file. v6.1.0 removes it. Th
 | `/agdr` | Browses, searches, shows, and counts the AgDRs across the portfolio. |
 | `/drive-to-green` | Drives one PR through CI, review, fixes, and delta review. Stops before human approval. |
 | `/code-review` | Starts the Code Reviewer agent (Rex) on a PR. |
+| `/works-check` | Runs Salim against the running web app at the exact PR head SHA. |
 | `/verify` | Runs framework hook regressions and a skill smoke test. Reports evidence and blockers for the PR. |
 | `/security-review` | Starts the Security Reviewer agent (Hakim) on a PR. |
 | `/design-review` | Starts the Solution Architect agent (Tariq) on a technical design, migration AgDR, or feature spec. |

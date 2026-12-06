@@ -24,6 +24,9 @@ works_config() {
         | if ($w|type) != "object" then error("invalid works_check") else $w end
         | {required: ((.required // false | tostring | ascii_downcase) as $r
             | ["true","yes","on"] | index($r) != null), kind: (.kind // ""),
+           container: (.container // null), start: .start, ready: .ready, seed: (.seed // ""), env: (.env // []),
+           ready_timeout_seconds: (.ready_timeout_seconds // 180),
+           run_timeout_seconds: (.run_timeout_seconds // 1800),
            forge: (($project.tracker.review_kind // "")
              | if . == "" then ($project.tracker.kind // "") else . end)}
       end'

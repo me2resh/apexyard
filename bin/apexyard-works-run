@@ -1,0 +1,311 @@
+#!/usr/bin/env python3
+"""Run web or Linux desktop web view PR code at an exact SHA (AgDR-0335)."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import shutil
+import uuid
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.parse import urlparse
+
+ROOT = Path(__file__).resolve().parent.parent
+FIXED_PATH = '/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin'
+
+
+def command(args, **kwargs):
+    return subprocess.check_output(args, text=True, stderr=subprocess.DEVNULL,
+                                   timeout=kwargs.pop('timeout', 20), **kwargs).strip()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ('repo', 'pr', 'sha', 'checkout', 'registry', 'state-dir'):
+        parser.add_argument('--' + name, required=True)
+    args = parser.parse_args()
+    state = Path(args.state_dir).resolve()
+    state.mkdir(mode=0o700, parents=True, exist_ok=False)
+    processes = []
+    archive = None
+    worktree = state / 'worktree'
+    added = False
+    docker = None
+    container_name = None
+    image = None
+    reason = 'launcher-error'
+    log = None
+    secrets = []
+    started = time.monotonic()
+    deadline = None
+
+    def finish_signal(_signum, _frame):
+        raise RuntimeError('interrupted')
+
+    handled_signals = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
+    for sig in handled_signals:
+        signal.signal(sig, finish_signal)
+    home = state / 'home'
+    home.mkdir(mode=0o700)
+    git_env = {'PATH': FIXED_PATH, 'HOME': str(home)}
+
+    def git(*parts, timeout=20):
+        return command(['git', '-c', 'core.hooksPath=/dev/null', *parts],
+                       env=git_env, timeout=timeout)
+
+    try:
+        if not re.fullmatch('[0-9]+', args.pr):
+            raise RuntimeError('invalid-pr')
+        if not re.fullmatch('[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', args.repo):
+            raise RuntimeError('invalid-repo')
+        if not re.fullmatch('[0-9a-f]{40}', args.sha):
+            raise RuntimeError('invalid-sha')
+        config = json.loads(command(['/bin/bash', '-c',
+            '. "$1/.claude/hooks/_lib-works-verdict.sh"; works_config "$(cat "$2")" "$3"',
+            'works-run', str(ROOT), args.registry, args.repo.lower()]))
+        if config['kind'] not in ('web', 'desktop-webview'):
+            raise RuntimeError('native-ui-not-supported' if config['kind'] == 'native'
+                               else 'invalid-run-config')
+        # Trust comes from the forge, never a caller-supplied boolean.
+        trust = None
+        try:
+            trust = json.loads(command(['gh', 'api', f'repos/{args.repo}/pulls/{args.pr}']))
+            trusted = (trust['head']['repo']['full_name'].lower() == args.repo.lower()
+                       and trust['base']['repo']['full_name'].lower() == args.repo.lower()
+                       and trust['author_association'] in ('OWNER', 'MEMBER', 'COLLABORATOR'))
+        except (subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError, OSError):
+            trusted = False
+        container_mode = config['kind'] == 'desktop-webview' or not trusted
+        if (isinstance(trust, dict) and isinstance(trust.get('head'), dict)
+                and trust['head'].get('sha', args.sha) != args.sha):
+            raise RuntimeError('head-sha-mismatch')
+        if container_mode:
+            container = config.get('container')
+            if not isinstance(container, dict):
+                raise RuntimeError('invalid-container-config')
+            port_key = 'webdriver_port' if config['kind'] == 'desktop-webview' else 'app_port'
+            port = container.get(port_key)
+            if type(port) is not int or not 1 <= port <= 65535:
+                raise RuntimeError('invalid-container-config')
+            dockerfile = container.get('dockerfile')
+            if (not isinstance(dockerfile, str) or not dockerfile
+                    or Path(dockerfile).is_absolute() or '..' in Path(dockerfile).parts):
+                raise RuntimeError('invalid-container-config')
+            pids_limit = container.get('pids_limit', 512)
+            memory = container.get('memory', '2g')
+            if (type(pids_limit) is not int or pids_limit <= 0
+                    or not isinstance(memory, str)
+                    or not re.fullmatch(r'[1-9][0-9]*[bkmgBKMG]?', memory)):
+                raise RuntimeError('invalid-container-config')
+            docker = shutil.which('docker')
+            if not docker:
+                raise RuntimeError('no-container-runtime')
+        checkout = str(Path(args.checkout).resolve())
+        try:
+            git('-C', checkout, 'cat-file', '-e', args.sha + '^{commit}')
+        except subprocess.CalledProcessError:
+            raise RuntimeError('missing-commit')
+        for key in ('ready_timeout_seconds', 'run_timeout_seconds'):
+            if type(config[key]) is not int or config[key] <= 0:
+                raise RuntimeError('invalid-run-config')
+        if not isinstance(config['start'], str) or not config['start'].strip():
+            raise RuntimeError('invalid-run-config')
+        if not isinstance(config['seed'], str) or not isinstance(config['env'], list):
+            raise RuntimeError('invalid-run-config')
+        if not isinstance(config['ready'], str):
+            raise RuntimeError('invalid-ready-url')
+        url = urlparse(config['ready'])
+        if url.scheme not in ('http', 'https') or url.hostname not in ('127.0.0.1', 'localhost', '::1'):
+            raise RuntimeError('invalid-ready-url')
+        if container_mode and (url.port != port or url.hostname != '127.0.0.1'):
+            raise RuntimeError('invalid-ready-url')
+        env = {'PATH': FIXED_PATH, 'HOME': str(home)}
+        names = container.get('env', []) if container_mode and not trusted else config['env']
+        if not isinstance(names, list):
+            raise RuntimeError('invalid-container-config')
+        for name in names:
+            if not isinstance(name, str) or not re.fullmatch('[A-Za-z_][A-Za-z0-9_]*', name):
+                raise RuntimeError('invalid-env-name')
+            if (name in ('PATH', 'HOME', 'BASH_ENV', 'ENV', 'SHELLOPTS', 'BASHOPTS',
+                         'SSH_AUTH_SOCK')
+                    or name.startswith(('LD_', 'DYLD_', 'GH_', 'GITHUB_', 'AWS_', 'GOOGLE_', 'AZURE_'))):
+                raise RuntimeError('unsafe-env-name')
+            if name in os.environ:
+                env[name] = os.environ[name]
+                if env[name]:
+                    secrets.append(env[name])
+        deadline = started + config['run_timeout_seconds']
+
+        def check_time():
+            if time.monotonic() >= deadline:
+                raise RuntimeError('run-timeout')
+
+        # Refuse a pre-existing listener before starting PR code.
+        if subprocess.run(['/usr/bin/curl', '--noproxy', '*', '-s', '-o', '/dev/null',
+                           '--max-time', '1', config['ready']], env=env).returncode == 0:
+            raise RuntimeError('ready-port-in-use')
+        check_time()
+        if container_mode:
+            # Validate the recipe in the commit without materializing PR files.
+            recipe = Path(dockerfile).as_posix()
+            listing = git('-C', checkout, 'ls-tree', '-z', args.sha, '--', recipe)
+            entries = listing.rstrip('\0').split('\0')
+            if (len(entries) != 1 or '\t' not in entries[0]
+                    or entries[0].split('\t', 1)[1] != recipe
+                    or entries[0].split(' ', 1)[0] not in ('100644', '100755')):
+                raise RuntimeError('invalid-container-config')
+        else:
+            added = True  # Removal must also cover a partial or interrupted add.
+            git('-C', checkout, 'worktree', 'add', '--detach', '--no-checkout', str(worktree), args.sha,
+                timeout=max(0.01, deadline - time.monotonic()))
+            git('-C', str(worktree), 'checkout', '--detach', args.sha,
+                timeout=max(0.01, deadline - time.monotonic()))
+            if git('-C', str(worktree), 'rev-parse', 'HEAD') != args.sha:
+                raise RuntimeError('worktree-sha-mismatch')
+        log = tempfile.TemporaryFile()
+
+        def launch_command(argv, process_env, stdin=None, stdout=None):
+            check_time()
+            process = subprocess.Popen(argv,
+                                       cwd=checkout if container_mode else worktree, env=process_env,
+                                       stdin=stdin, stdout=log if stdout is None else stdout, stderr=log,
+                                       start_new_session=True)
+            processes.append(process)
+            return process
+
+        def launch(script):
+            return launch_command(['/bin/bash', '--noprofile', '--norc', '-c', script], env)
+
+        if container_mode:
+            suffix = uuid.uuid4().hex
+            label = 'apexyard.works=' + suffix
+            image = 'apexyard-works:' + suffix
+            container_name = 'apexyard-works-' + suffix
+            archive = launch_command(['git', '-c', 'core.hooksPath=/dev/null', '-C', checkout,
+                                      'archive', '--format=tar', args.sha], git_env,
+                                     stdout=subprocess.PIPE)
+            try:
+                build = launch_command([docker, 'build', '--force-rm', '--pull=false',
+                                        '--label', label, '--file', recipe,
+                                        '--tag', image, '-'], git_env, stdin=archive.stdout)
+            finally:
+                archive.stdout.close()
+            while build.poll() is None:
+                check_time()
+                time.sleep(0.1)
+            check_time()
+            while archive.poll() is None:
+                check_time()
+                time.sleep(0.1)
+            if build.returncode or archive.returncode:
+                raise RuntimeError('container-build-failed')
+            # No host mounts, socket, build secrets, or inherited container environment.
+            run = [docker, 'run', '--rm', '--name', container_name,
+                   '--label', label, '--cap-drop=ALL', '--security-opt', 'no-new-privileges',
+                   '--pids-limit', str(pids_limit), '--memory', memory, '--pull=never',
+                   '--publish', f'127.0.0.1:{port}:{port}']
+            for name in names:
+                if name in env:
+                    run.extend(['--env', name])
+            run.extend(['--entrypoint', '/bin/sh', image, '-c',
+                        'if [ -n "$1" ]; then /bin/sh -c "$1" || exit 76; fi; exec /bin/sh -c "$2"',
+                        'works-run', config['seed'], config['start']])
+            app = launch_command(run, env)
+        else:
+            if config['seed']:
+                seed = launch(config['seed'])
+                while seed.poll() is None:
+                    check_time()
+                    time.sleep(0.1)
+                if seed.returncode:
+                    raise RuntimeError('seed-failed')
+            app = launch(config['start'])
+        ready_deadline = time.monotonic() + config['ready_timeout_seconds']
+        while True:
+            check_time()
+            if app.poll() is not None:
+                raise RuntimeError('seed-failed' if container_mode and app.returncode == 76 else 'app-not-ready')
+            if time.monotonic() >= ready_deadline:
+                raise RuntimeError('app-not-ready')
+            remaining = min(deadline, ready_deadline) - time.monotonic()
+            result = subprocess.run(['/usr/bin/curl', '--noproxy', '*', '-fsS',
+                                     '--max-time', str(max(0.01, min(1, remaining))), config['ready']],
+                                    env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            if result.returncode == 0:
+                if config['kind'] != 'desktop-webview':
+                    break
+                try:
+                    if json.loads(result.stdout)['value']['ready'] is True:
+                        break
+                except (ValueError, KeyError, TypeError):
+                    pass
+            time.sleep(0.1)
+        (state / 'ready.json').write_text(json.dumps({'sha': args.sha, 'url': config['ready'],
+            'kind': config['kind'], 'mode': 'container' if container_mode else 'host'}))
+        print(json.dumps({'status': 'READY', 'sha': args.sha, 'url': config['ready']}), flush=True)
+        while not (state / 'stop').exists():
+            check_time()
+            if app.poll() is not None:
+                raise RuntimeError('app-exited')
+            time.sleep(0.1)
+        check_time()
+        reason = 'stopped'
+    except (RuntimeError, subprocess.SubprocessError, ValueError, KeyError, TypeError, OSError) as error:
+        reason = str(error) if isinstance(error, RuntimeError) else 'launcher-error'
+        if (isinstance(error, subprocess.TimeoutExpired) and deadline is not None
+                and time.monotonic() >= deadline):
+            reason = 'run-timeout'
+    finally:
+        for sig in handled_signals:
+            signal.signal(sig, signal.SIG_IGN)
+        for process in reversed(processes):
+            if process is archive and process.poll() is not None:
+                continue
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.wait()
+        if docker:
+            for operation in ([docker, 'rm', '--force', container_name] if container_name else [],
+                              [docker, 'image', 'rm', '--force', image] if image else []):
+                if not operation:
+                    continue
+                try:
+                    cleanup = subprocess.run(operation, env=git_env, stdout=subprocess.DEVNULL,
+                                             stderr=subprocess.DEVNULL, timeout=20)
+                    if cleanup.returncode:
+                        reason = 'cleanup-failed'
+                except (subprocess.SubprocessError, OSError):
+                    reason = 'cleanup-failed'
+        if added:
+            try:
+                cleanup = subprocess.run(
+                    ['git', '-c', 'core.hooksPath=/dev/null', '-C', args.checkout,
+                     'worktree', 'remove', '--force', str(worktree)], env=git_env,
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+                if cleanup.returncode:
+                    reason = 'cleanup-failed'
+            except (subprocess.SubprocessError, OSError):
+                reason = 'cleanup-failed'
+        if container_name or (worktree.exists() and not added):
+            shutil.rmtree(worktree, ignore_errors=True)
+        if log:
+            log.seek(0)
+            output = log.read().decode(errors='replace')
+            for secret in sorted(secrets, key=len, reverse=True):
+                output = output.replace(secret, '[REDACTED]')
+            (state / 'app.log').write_text('\n'.join(output.splitlines()[-50:]))
+            log.close()
+        result = {'sha': args.sha, 'status': 'STOPPED' if reason == 'stopped' else 'INCOMPLETE', 'reason': reason}
+        (state / 'result.json').write_text(json.dumps(result))
+        print(json.dumps(result), flush=True)
+    return 0 if reason == 'stopped' else 2
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1146,8 +1146,12 @@ Do not enable verbose HTTP tracing inside `create_command`, `list_command`, `rev
 A works verdict records runtime QA at one full PR head SHA.
 Each project can declare an optional `works_check` block in the registry.
 The default is off.
-Slice 2 provides the gate, but no supported tool posts its stamp yet.
-`required: true` has no supported use until slice 3 ships.
+Run `/works-check <pr>` after Rex approves the same head SHA.
+Trusted `web` PRs run on the host. Desktop web views always use containers.
+Fork PRs, outside authors, and failed trust lookups require container mode.
+Host mode uses a detached worktree. Both modes use a scratch HOME, a fixed PATH, and declared environment names.
+Container mode streams the PR archive to Docker without extracting files onto the host.
+The launcher stops the app and removes its worktree or container after the run or its time limit.
 
 ```yaml
 projects:
@@ -1163,6 +1167,9 @@ projects:
       ready_timeout_seconds: 180
       run_timeout_seconds: 1800
       container:
+        env: [QA_PUBLIC_FIXTURE]
+        pids_limit: 512
+        memory: 2g
         dockerfile: ci/works.Dockerfile
         webdriver_port: 4444
         app_port: 3000
@@ -1171,12 +1178,14 @@ projects:
 - `required` defaults to false. Values `true`, `yes` and `on` require the verdict.
 - `kind` accepts `web`, `desktop-webview` or `native`.
 - `native` never requires a verdict. A required entry with another or missing kind blocks.
-- `seed` runs before `start`. Both commands use the worktree root.
+- `seed` runs before `start`. Host commands use the worktree root. Container commands use the image working directory.
 - `ready` names an HTTP health URL. Desktop web views use the WebDriver status URL.
-- `env` lists variable names only. Values come from the operator shell.
+- `env` lists variable names for trusted PRs, including trusted desktop runs. Values come from the operator shell.
+- `container.env` lists names for untrusted PRs only. It defaults to an empty list.
+- `container.pids_limit` defaults to 512 processes. `container.memory` defaults to `2g`.
 - `ready_timeout_seconds` defaults to 180. `run_timeout_seconds` defaults to 1800 for the whole run.
-- `container.dockerfile` names the container recipe. Container support arrives in slice 4.
-- `container.webdriver_port` serves desktop web views. `container.app_port` serves web apps in slice 4.
+- `container.dockerfile` names the container recipe.
+- `container.webdriver_port` serves desktop web views. `container.app_port` serves web apps.
 
 The gate requires an unedited, trusted `WORKS` stamp at the exact current head.
 A new commit invalidates the previous verdict.
