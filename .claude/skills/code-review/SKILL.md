@@ -8,9 +8,6 @@ allowed-tools: Bash, Read, Grep, Glob
 
 # /code-review — Code Review
 
-Review quality and security.
-
-
 Call `progress_note_update "$tree" Completed 'Review verdict: <evidence and head SHA>'` after the observed result.
 Details: docs/progress-notes.md.
 
@@ -143,11 +140,18 @@ A denied or failed label call changes no verdict and no marker.
 
 ### 8. Offer pre-merge QA after APPROVED
 
-Run this step only after Rex posts an APPROVED verdict and the active-reviewer marker is clear.
+Require Rex's APPROVED verdict and a cleared active-reviewer marker.
 Do not offer QA after CHANGES REQUESTED or COMMENT.
 
-Resolve the ops root again. Shell variables from step 0 do not persist across Bash calls.
-Read the setting through the shared config reader:
+Read `works_check` through `works_config` and `portfolio_registry`.
+With a run config, call `/works-check <pr>` after Rex approves the same head.
+With `required: true`, call it without a question, regardless of `qa.pre_merge_offer`.
+Otherwise follow `qa.pre_merge_offer`, calling `/works-check` on yes or always.
+Unreadable config stops the handoff with INCOMPLETE.
+Use legacy QA below only without a run config.
+
+Resolve the ops root again for this Bash call.
+Read the QA offer setting:
 
 ```bash
 # Ops root: pin first, then walk up (docs/skills/shared/ops-root.md).
@@ -162,15 +166,15 @@ esac
 
 - `ask`: Ask: "Rex approved PR #<pr>. Run QA (Salim) against the acceptance criteria before merge? (yes / no)" Replace `<pr>` with the actual PR number.
   On `yes`, run Salim now. On `no`, leave QA for the existing post-merge `qa` label trigger.
-  If there is no answer, finish the review with the offer pending. Do not infer consent from silence.
+  Leave an unanswered offer pending. Never infer consent from silence.
 - `always`: Run Salim now without asking.
-- `never`: Skip this offer. Keep the existing post-merge QA flow.
+- `never`: Retain post-merge QA only.
 
-For `yes` or `always`, fetch the PR HEAD SHA from the forge.
+For `yes` or `always`, read the forge head SHA.
 Run Salim against the PR branch at the recorded HEAD SHA.
-Use a scratch checkout or a test deployment built from that SHA.
-Give Salim the linked ticket and comments.
-Salim must verify each acceptance criterion and return evidence for every result.
+Use that SHA’s scratch checkout or test deployment.
+Give Salim linked tickets and comments.
+Require evidence for each acceptance criterion.
 Salim tests each scenario in the ticket's `## Scenarios` section. Each gets PASS, FAIL, or INCOMPLETE with evidence.
 If the ticket has no acceptance criteria, report INCOMPLETE.
 If the PR HEAD changes during QA, discard the result.
@@ -178,9 +182,9 @@ Run Rex again before another QA attempt, unless the carry-over check returns `tr
 
 Post Salim's result on the PR with `tracker_review_submit <owner/repo> <pr> comment <body_file>`.
 Use the `comment` verdict, never `approve`.
-Include the full PR HEAD SHA, environment, criterion results, scenario results, and evidence.
-Start the body with `## Pre-merge QA (Salim)` so the post-merge role can identify it.
-For a complete PASS, include this line in the posted body. Replace the SHA placeholder with the full PR HEAD SHA tested:
+Include the full SHA, environment, criterion and scenario results, and evidence.
+Start with `## Pre-merge QA (Salim)`.
+For a complete PASS, stamp the tested full head SHA:
 
 ```text
 <!-- apexyard-pre-merge-qa: sha=<full-commit-sha> status=PASS -->
@@ -193,16 +197,15 @@ Accept reports only from the repository owner, a member or a collaborator, or th
 On GitHub, verify `author_association` of `OWNER`, `MEMBER` or `COLLABORATOR`, or the Rex account match.
 Otherwise, run post-merge QA as usual.
 
-Use `status=FAIL` or `status=INCOMPLETE` for failed or unverified criteria or scenarios.
-Never mark such a report PASS.
+Use `status=FAIL` for failures and `status=INCOMPLETE` for unverified checks.
 If posting fails, report the failure and do not claim a reusable QA result.
 Stop before requesting human merge approval when any criterion fails or cannot be verified.
-Give the author the findings and let them revise the PR.
+Return findings to the author for revision.
 A new commit needs a new Rex verdict and QA run.
 
 This offer is advisory. Never write or relax a merge marker, and never merge from this step.
 Only the human-invoked `/approve-merge` records merge approval and merges.
-A QA PASS does not grant approval. A QA failure stops this review flow but creates no mechanical merge gate.
+A QA PASS grants no approval. Legacy QA failure stops this flow and creates no merge gate.
 
 ## Review Checklist
 

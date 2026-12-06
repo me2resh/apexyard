@@ -1148,8 +1148,11 @@ Do not enable verbose HTTP tracing inside `create_command`, `list_command`, `rev
 A works verdict records runtime QA at one full PR head SHA.
 Each project can declare an optional `works_check` block in the registry.
 The default is off.
-Slice 2 provides the gate, but no supported tool posts its stamp yet.
-`required: true` has no supported use until slice 3 ships.
+Run `/works-check <pr>` after Rex approves the same head SHA.
+Slice 3 supports trusted `web` PRs on the host.
+Fork PRs, outside authors, and failed trust lookups return `INCOMPLETE reason=untrusted-needs-container` until slice 4.
+The launcher uses a detached worktree, a scratch HOME, a fixed PATH, and declared environment names.
+It stops the app and removes the worktree after the run or its time limit.
 
 ```yaml
 projects:
