@@ -118,5 +118,5 @@ json=$(apexyard_gh api graphql -f "query=$query" -f "owner=${repo%/*}" -f "name=
 rex=$(printf '%s' "$json" | jq -r '.data.viewer.login // empty' 2>/dev/null)
 stamp=$(printf '%s' "$json" | works_latest_stamp "$head" "$mode" "$app" "$rex" 2>/dev/null) || blocked 'Cannot parse works verdicts from GitHub.'
 status=$(printf '%s' "$stamp" | jq -r .status)
-[ "$status" = WORKS ] || blocked "No WORKS verdict at head $head. Latest status: $status."
+[ "$status" = WORKS ] || blocked "No WORKS verdict at head $head. Latest status: $status. Run /works-check $pr."
 printf '%s' "$stamp" | jq -r '"EVIDENCE: WORKS at \(.sha) by \(.author) \(.url)"' >&2

@@ -62,7 +62,10 @@ gate() {
   if [ "${4:-}" = silent ]; then
     [ -z "$output" ] && [ ! -s "$WORKS_CALLS" ] || { echo "FAIL: $1 off path: $output"; exit 1; }
   fi
-  case "$output" in *'/works-check'*) echo 'FAIL: slice 3 remedy'; exit 1 ;; esac
+  case "$output" in
+    *'No WORKS verdict'*)
+      case "$output" in *'Run /works-check 42.'*) ;; *) echo 'FAIL: missing slice 3 remedy'; exit 1 ;; esac ;;
+  esac
   echo "PASS: $1"
 }
 cmd='gh pr merge 42 --repo acme/web'

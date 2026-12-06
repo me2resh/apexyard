@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""Run trusted web PR code at an exact SHA (AgDR-0335, host slice)."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.parse import urlparse
+
+ROOT = Path(__file__).resolve().parent.parent
+FIXED_PATH = '/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin'
+
+
+def command(args, **kwargs):
+    return subprocess.check_output(args, text=True, stderr=subprocess.DEVNULL,
+                                   timeout=20, **kwargs).strip()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ('repo', 'pr', 'sha', 'checkout', 'registry', 'state-dir'):
+        parser.add_argument('--' + name, required=True)
+    args = parser.parse_args()
+    state = Path(args.state_dir).resolve()
+    state.mkdir(mode=0o700, parents=True, exist_ok=False)
+    processes = []
+    worktree = state / 'worktree'
+    added = False
+    reason = 'launcher-error'
+    log = None
+    secrets = []
+    started = time.monotonic()
+
+    def finish_signal(_signum, _frame):
+        raise RuntimeError('interrupted')
+
+    signal.signal(signal.SIGTERM, finish_signal)
+    signal.signal(signal.SIGINT, finish_signal)
+    try:
+        if not re.fullmatch('[0-9a-f]{40}', args.sha):
+            raise RuntimeError('invalid-sha')
+        config = json.loads(command(['/bin/bash', '-c',
+            '. "$1/.claude/hooks/_lib-works-verdict.sh"; works_config "$(cat "$2")" "$3"',
+            'works-run', str(ROOT), args.registry, args.repo.lower()]))
+        if config['kind'] != 'web':
+            raise RuntimeError('native-ui-not-supported' if config['kind'] == 'native'
+                               else 'container-mode-not-supported')
+        # Trust comes from the forge, never a caller-supplied boolean.
+        try:
+            trust = json.loads(command(['gh', 'api', f'repos/{args.repo}/pulls/{args.pr}']))
+            trusted = (trust['head']['repo']['full_name'].lower() == args.repo.lower()
+                       and trust['base']['repo']['full_name'].lower() == args.repo.lower()
+                       and trust['author_association'] in ('OWNER', 'MEMBER', 'COLLABORATOR'))
+        except (subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError, OSError):
+            trusted = False
+        if not trusted:
+            raise RuntimeError('untrusted-needs-container')
+        if trust['head']['sha'] != args.sha:
+            raise RuntimeError('head-sha-mismatch')
+        checkout = str(Path(args.checkout).resolve())
+        if command(['git', '-C', checkout, 'rev-parse', 'HEAD']) != args.sha:
+            raise RuntimeError('worktree-sha-mismatch')
+        for key in ('ready_timeout_seconds', 'run_timeout_seconds'):
+            if type(config[key]) is not int or config[key] <= 0:
+                raise RuntimeError('invalid-run-config')
+        if not isinstance(config['start'], str) or not config['start'].strip():
+            raise RuntimeError('invalid-run-config')
+        if not isinstance(config['seed'], str) or not isinstance(config['env'], list):
+            raise RuntimeError('invalid-run-config')
+        if not isinstance(config['ready'], str):
+            raise RuntimeError('invalid-ready-url')
+        url = urlparse(config['ready'])
+        if url.scheme not in ('http', 'https') or url.hostname not in ('127.0.0.1', 'localhost', '::1'):
+            raise RuntimeError('invalid-ready-url')
+        home = state / 'home'
+        home.mkdir(mode=0o700)
+        env = {'PATH': FIXED_PATH, 'HOME': str(home)}
+        for name in config['env']:
+            if not isinstance(name, str) or not re.fullmatch('[A-Za-z_][A-Za-z0-9_]*', name):
+                raise RuntimeError('invalid-env-name')
+            if name in ('PATH', 'HOME', 'BASH_ENV', 'ENV', 'SHELLOPTS', 'BASHOPTS') or name.startswith(('LD_', 'DYLD_')):
+                raise RuntimeError('unsafe-env-name')
+            if name in os.environ:
+                env[name] = os.environ[name]
+                if env[name]:
+                    secrets.append(env[name])
+        deadline = started + config['run_timeout_seconds']
+
+        def check_time():
+            if time.monotonic() >= deadline:
+                raise RuntimeError('run-timeout')
+
+        # Refuse a pre-existing listener before starting PR code.
+        if subprocess.run(['/usr/bin/curl', '--noproxy', '*', '-s', '-o', '/dev/null',
+                           '--max-time', '1', config['ready']], env=env).returncode == 0:
+            raise RuntimeError('ready-port-in-use')
+        check_time()
+        command(['git', '-C', checkout, 'worktree', 'add', '--detach', str(worktree), args.sha])
+        added = True
+        if command(['git', '-C', str(worktree), 'rev-parse', 'HEAD']) != args.sha:
+            raise RuntimeError('worktree-sha-mismatch')
+        log = tempfile.TemporaryFile()
+
+        def launch(script):
+            check_time()
+            process = subprocess.Popen(['/bin/bash', '--noprofile', '--norc', '-c', script],
+                                       cwd=worktree, env=env, stdout=log, stderr=log,
+                                       start_new_session=True)
+            processes.append(process)
+            return process
+
+        if config['seed']:
+            seed = launch(config['seed'])
+            while seed.poll() is None:
+                check_time()
+                time.sleep(0.1)
+            if seed.returncode:
+                raise RuntimeError('seed-failed')
+        app = launch(config['start'])
+        ready_deadline = time.monotonic() + config['ready_timeout_seconds']
+        while True:
+            check_time()
+            if app.poll() is not None:
+                raise RuntimeError('app-not-ready')
+            if time.monotonic() >= ready_deadline:
+                raise RuntimeError('app-not-ready')
+            remaining = min(deadline, ready_deadline) - time.monotonic()
+            result = subprocess.run(['/usr/bin/curl', '--noproxy', '*', '-fsS', '-o', '/dev/null',
+                                     '--max-time', str(max(0.01, min(1, remaining))), config['ready']],
+                                    env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if result.returncode == 0:
+                break
+            time.sleep(0.1)
+        (state / 'ready.json').write_text(json.dumps({'sha': args.sha, 'url': config['ready']}))
+        print(json.dumps({'status': 'READY', 'sha': args.sha, 'url': config['ready']}), flush=True)
+        while not (state / 'stop').exists():
+            check_time()
+            if app.poll() is not None:
+                raise RuntimeError('app-exited')
+            time.sleep(0.1)
+        check_time()
+        reason = 'stopped'
+    except (RuntimeError, subprocess.SubprocessError, ValueError, KeyError, TypeError, OSError) as error:
+        reason = str(error) if isinstance(error, RuntimeError) else 'launcher-error'
+    finally:
+        for process in reversed(processes):
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.wait()
+        if added:
+            try:
+                cleanup = subprocess.run(
+                    ['git', '-C', args.checkout, 'worktree', 'remove', '--force', str(worktree)],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+                if cleanup.returncode and reason == 'stopped':
+                    reason = 'cleanup-failed'
+            except (subprocess.SubprocessError, OSError):
+                if reason == 'stopped':
+                    reason = 'cleanup-failed'
+        if log:
+            log.seek(0)
+            output = log.read().decode(errors='replace')
+            for secret in sorted(secrets, key=len, reverse=True):
+                output = output.replace(secret, '[REDACTED]')
+            (state / 'app.log').write_text('\n'.join(output.splitlines()[-50:]))
+            log.close()
+        result = {'sha': args.sha, 'status': 'STOPPED' if reason == 'stopped' else 'INCOMPLETE', 'reason': reason}
+        (state / 'result.json').write_text(json.dumps(result))
+        print(json.dumps(result), flush=True)
+    return 0 if reason == 'stopped' else 2
+
+
+if __name__ == '__main__':
+    sys.exit(main())
