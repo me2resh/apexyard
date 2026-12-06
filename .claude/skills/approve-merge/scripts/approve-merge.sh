@@ -86,18 +86,14 @@ if [ "$REX_SHA" != "$HEAD_SHA" ]; then
   CARRY_OVER=$(rex_approval_carries_over "$PR_HOST_REPO" "$REX_SHA" "$HEAD_SHA" "$BASE") || fail 12 'Rex carry-over check failed.'
   [ "$CARRY_OVER" = true ] || fail 12 'Rex marker is stale. Re-run /code-review on the current HEAD.'
 fi
-PR_HEAD_BRANCH=$(gh pr view "$PR" --repo "$PR_HOST_REPO" --json headRefName -q '.headRefName') || fail 13 'Cannot read PR branch.'
-PR_TITLE=$(gh pr view "$PR" --repo "$PR_HOST_REPO" --json title -q '.title') || fail 13 'Cannot read PR title.'
-STRATEGY=squash
-SYNC_TITLE_PATTERN='^chore(\([^)]*\))?: sync ops fork with upstream'
-if [[ "$PR_HEAD_BRANCH" =~ ^(sync/main-to-dev-after-|chore/(#[^/]+-)?sync-upstream-(apexyard|dev)$) ]] ||
-   [[ "$PR_TITLE" =~ ^sync\( ]] || [[ "$PR_TITLE" =~ $SYNC_TITLE_PATTERN ]]; then
-  STRATEGY=merge
-fi
-RELEASE_CLASS=false
-if [[ "$PR_HEAD_BRANCH" =~ ^release/v[0-9]+\.[0-9]+\.[0-9]+$ ]] || [[ "$PR_TITLE" =~ ^release\( ]]; then
-  RELEASE_CLASS=true
-  [ -n "$PR_TITLE" ] || fail 13 "Cannot read the release PR's title. Retry /approve-merge."
+# shellcheck source=/dev/null
+source "$MARKER_HOME/.claude/hooks/_lib-convoy.sh" >&2 || fail 13 'Cannot load classification library.'
+# Do not call _convoy_load_deps here. It requires isolated git helpers that
+# classification does not use. A replaced behind-base library must still classify.
+CLASSIFICATION=$(merge_classify_pr "$PR_HOST_REPO" "$PR") || fail 13 'Cannot classify PR.'
+STRATEGY=$(jq -r '.strategy' <<< "$CLASSIFICATION")
+RELEASE_CLASS=$(jq -r '.release_class' <<< "$CLASSIFICATION")
+if [ "$RELEASE_CLASS" = true ]; then
   BODY=$(gh pr view "$PR" --repo "$PR_HOST_REPO" --json body -q '.body') || fail 13 "Cannot read the release PR's body. Retry /approve-merge."
   [ -n "$BODY" ] || fail 13 'Release body is empty. Refusing to drop the Released-From trailer.'
 fi
