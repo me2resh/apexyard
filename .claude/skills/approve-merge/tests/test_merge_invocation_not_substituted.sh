@@ -158,14 +158,17 @@ else
 fi
 
 # --- Case 8: /update sync shapes select the ancestry-preserving strategy ----
-# Sync-class detection lives in scripts/approve-merge.sh (steps 3a, 4, 6).
+# Sync-class detection lives in merge_classify_pr (.claude/hooks/_lib-convoy.sh,
+# AgDR-0336). scripts/approve-merge.sh and /convoy both call it.
 SCRIPT="$SRC_ROOT/.claude/skills/approve-merge/scripts/approve-merge.sh"
-if [ -f "$SCRIPT" ] \
-  && grep -qF 'sync/main-to-dev-after-' "$SCRIPT" \
-  && grep -qF 'sync\(' "$SCRIPT" \
-  && grep -qF 'sync-upstream-(apexyard|dev)' "$SCRIPT" \
-  && grep -qF 'sync ops fork with upstream' "$SCRIPT" \
-  && grep -qF 'STRATEGY=merge' "$SCRIPT"; then
+CLASSIFIER="$SRC_ROOT/.claude/hooks/_lib-convoy.sh"
+if [ -f "$SCRIPT" ] && [ -f "$CLASSIFIER" ] \
+  && grep -qF 'merge_classify_pr' "$SCRIPT" \
+  && grep -qF 'sync/main-to-dev-after-' "$CLASSIFIER" \
+  && grep -qF 'sync\(' "$CLASSIFIER" \
+  && grep -qF 'sync-upstream-(apexyard|dev)' "$CLASSIFIER" \
+  && grep -qF 'sync ops fork with upstream' "$CLASSIFIER" \
+  && grep -qF 'strategy=merge' "$CLASSIFIER"; then
   pass "/release-sync and /update sync branch and title shapes are classified as sync PRs"
 else
   fail "/release-sync and /update sync branch and title shapes are classified as sync PRs"
