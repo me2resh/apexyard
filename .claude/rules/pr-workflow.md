@@ -236,6 +236,32 @@ gate's marker and SHA checks stay unchanged. The stop happens inside
 
 This rule (and the rest of this file) uses "CEO" as the default human-approver display title. Override the printed word via `.claude/project-config.json` → `review_markers.human_approver_title` (default unchanged). The marker filename, structured fields, and gate logic are the same regardless (me2resh/apexyard#957).
 
+### Merge candidate (me2resh/apexyard#2162)
+
+Exactly one PR at a time is the merge candidate.
+Its reviews and verification are complete.
+The human approver is ready to approve that PR.
+A waiting PR is a ready PR that is not the merge candidate.
+One candidate avoids a second update after another PR merges.
+Do not update a waiting PR from the base branch.
+Do not rebase a waiting PR from the base branch.
+Leave each waiting PR unchanged until it becomes the candidate.
+A shared file is a file that the PR and the new base commits both change.
+Update the candidate only when the merge gate reports it behind with a shared file.
+When the base commits change no shared file, merge without an update.
+The base branch CI tests that merge.
+After an update, finish these steps before you choose another PR:
+
+1. Run CI.
+2. Run a short reviewer pass at the new head.
+3. Get the human approval.
+4. Merge the candidate.
+
+Merge no other PR between these steps.
+Then choose the next candidate.
+Prefer the host merge queue when one exists.
+A merge queue tests and merges PRs one at a time.
+
 ### Plan-level "go" is NOT merge approval
 
 A common failure mode: you present a multi-step plan that includes a merge as one of its steps. The user says "go" or "continue" or "ship it" or "execute the plan", and you execute all the steps *including the merge*. **This is wrong.** Plan-level authorization covers everything in the plan *except* merge steps. Merge steps always require an **explicit per-PR approval that names the PR**.

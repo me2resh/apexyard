@@ -6,6 +6,7 @@ Examples include a default, a scope cut, or a resolution of conflicting requirem
 ## Brief requirements
 
 Include the ticket, scope, constraints, reference paths, and required checks.
+Include the command note in `.claude/rules/agent-role-selection.md` § "Command text in briefs".
 Include known decisions and their reasons under `## Decisions made for you`.
 Require the agent to return the format below and record additional choices there.
 Use "None" only with a one-line reason.

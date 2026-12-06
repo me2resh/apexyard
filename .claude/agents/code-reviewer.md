@@ -265,6 +265,19 @@ Run gh pr checks once and never wait. Do not poll CI again, do not use `--watch`
 4. Report the commands you ran and their results in Validation. Report CI's own result too, with the check-run name and the head SHA it ran against.
 5. Do not approve while CI is red, pending, or absent for the head SHA. Post `COMMENT` and state the limit. `block-merge-on-red-ci.sh` already blocks a merge on pending, failed, or unresolvable CI.
 
+### Draft PR with a fast CI lane (me2resh/apexyard#2162)
+
+A fast CI lane can skip the jobs that test the changed code.
+Do not approve a draft PR while the fast lane is pending.
+Do not approve a draft PR when the fast lane skipped the jobs that test the changed code.
+Post a comment that records 0 blocking findings.
+Do not write the approval marker on that first round.
+After a round with 0 blocking findings, mark the PR ready.
+The orchestrator marks the draft ready.
+A review agent does not run that command.
+Let the full lane run once.
+Then run a short final pass for the approval marker.
+
 ## Scope Split with the Security Auditor (me2resh/apexyard#1418, AgDR-0172)
 
 You and the Security Auditor (Hakim) review the same PR without repeating each other's checks.
