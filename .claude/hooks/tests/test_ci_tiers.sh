@@ -131,23 +131,33 @@ function tier(event, paths, branch = '', title = '') {
   const output = fs.readFileSync(`${tmp}/output`, 'utf8').trim().split('\n');
   return { tier: output[0].slice(5), matrix: JSON.parse(output[1].slice(7)).include };
 }
+// Each label runs as 3 shards (#2248, AgDR-0337). Linux only, no macOS.
+function shardsOf(matrix, label) {
+  return matrix.filter(m => m.label === label).map(m => `${m.shard}/${m.shards}`);
+}
 for (const event of ['push', 'schedule', 'workflow_dispatch']) {
   const r = tier(event, 'README.md');
-  assert.equal(r.tier, 'heavy'); assert.equal(r.matrix.length, 2);
-  assert.deepEqual(r.matrix.map(m => m.label), ['linux jq-1.7', 'linux jq-1.8']);
-  assert.deepEqual(r.matrix.filter(m => m.shard), []);
+  assert.equal(r.tier, 'heavy'); assert.equal(r.matrix.length, 6);
+  assert.deepEqual([...new Set(r.matrix.map(m => m.label))], ['linux jq-1.7', 'linux jq-1.8']);
+  assert.deepEqual(shardsOf(r.matrix, 'linux jq-1.7'), ['1/3', '2/3', '3/3']);
+  assert.deepEqual(shardsOf(r.matrix, 'linux jq-1.8'), ['1/3', '2/3', '3/3']);
+  assert.ok(r.matrix.every(m => m.os === 'ubuntu-latest'));
 }
 assert.equal(tier('pull_request', 'README.md\ndocs/image.png').tier, 'docs');
 for (const path of ['.claude/skills/demo/SKILL.md', '.claude/hooks/example.sh', '.claude/hooks/_lib-tracker.sh']) {
   const r = tier('pull_request', path);
-  assert.equal(r.tier, 'light'); assert.equal(r.matrix.length, 1);
-  assert.equal(r.matrix[0].label, 'linux jq-1.7');
-  assert.equal(r.matrix[0].os, 'ubuntu-latest');
+  assert.equal(r.tier, 'light'); assert.equal(r.matrix.length, 3);
+  assert.deepEqual(shardsOf(r.matrix, 'linux jq-1.7'), ['1/3', '2/3', '3/3']);
+  assert.ok(r.matrix.every(m => m.os === 'ubuntu-latest'));
 }
 for (const [branch, title] of [['release/v1.0', 'docs'], ['feature/example', 'release(1.0): ship']]) {
   const r = tier('pull_request', 'README.md', branch, title);
-  assert.equal(r.tier, 'release'); assert.equal(r.matrix.length, 2);
+  assert.equal(r.tier, 'release'); assert.equal(r.matrix.length, 6);
 }
+// The run step passes the shard to the runner through its environment.
+const runStep = w.jobs['hook-tests'].steps.find(s => s.name === 'Run the hook test suite');
+assert.equal(runStep.env.HOOK_TEST_SHARD, '${{ matrix.shard }}');
+assert.equal(runStep.env.HOOK_TEST_SHARDS, '${{ matrix.shards }}');
 const summary = w.jobs['hook-test-suite'].steps[0].run;
 function check(tier, matrix, conform, tierResult = 'success', on = 'true') {
   return spawnSync('bash', ['-e', '-c', summary], { env: { ...process.env,
