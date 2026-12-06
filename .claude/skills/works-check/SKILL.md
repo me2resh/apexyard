@@ -46,6 +46,7 @@ Use a scrubbed environment and scratch HOME:
 env -i PATH=/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin HOME="$scratch_home" \
   git -c core.hooksPath=/dev/null fetch --no-tags origin "pull/$pr/head:refs/apexyard/works/$pr"
 ```
+
 Verify that the fetched commit equals the full forge head SHA.
 The launcher's hooks-off worktree is the first checkout.
 Never substitute a branch tip, deployment, or different SHA.
