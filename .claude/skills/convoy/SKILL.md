@@ -5,6 +5,8 @@ disable-model-invocation: true
 argument-hint: "<owner/repo> <pr> [pr ...] | --cleanup <owner/repo>"
 ---
 
+Writing: read docs/skills/shared/writing-rule.md before you write a durable artifact.
+
 # /convoy
 
 This slice builds prefix commits locally and reports their trees. A prefix commit integrates each preceding PR in order.
