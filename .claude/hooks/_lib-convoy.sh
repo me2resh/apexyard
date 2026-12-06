@@ -1,12 +1,15 @@
 #!/bin/bash
-# _lib-convoy.sh — convoy evidence check (me2resh/apexyard#2239, AgDR-0336).
+# _lib-convoy.sh — convoy evidence, rounds, and dispatch (me2resh/apexyard#2241, AgDR-0336).
 #
 # Slice 2 adds read-only preflight, prefix objects, and lock helpers.
-# The skill owns ref writes. Dispatch and merge orchestration remain absent.
+# Slice 3 adds one CI round, the round decision, and the post-merge compare.
+# The skill owns ref publication and the merge statement.
 #
 # convoy_evidence_accepts <owner/repo> <pr> <head_sha> <base_branch>
 #   Echoes true, false, unknown, or timeout. Exits 0.
-#   On true, sets CONVOY_EVIDENCE_LINE and prints that line on stderr.
+#   On true, sets CONVOY_EVIDENCE_LINE and CONVOY_EVIDENCE_BASE_TIP.
+#   The base tip is the forge ref used for the tree check. It prints the
+#   evidence line on stderr.
 #   true only when all nine conditions hold:
 #     1. merge.convoy.enabled is true in the config approve-merge reads.
 #     2. merge.convoy.workflows names at least one workflow file.
@@ -38,6 +41,7 @@ _convoy_verdict() {
     printf '%s\n' "$CONVOY_EVIDENCE_LINE" >&2
   else
     CONVOY_EVIDENCE_LINE=
+    CONVOY_EVIDENCE_BASE_TIP=
   fi
   printf '%s\n' "$1"
   return 0
@@ -423,6 +427,7 @@ convoy_evidence_accepts() {
   local base_enc evidence query qname forge_tree prefix_sha
 
   CONVOY_EVIDENCE_LINE=
+  CONVOY_EVIDENCE_BASE_TIP=
   if [ -z "$repo" ] || [ -z "$pr" ] || [ -z "$head" ] || [ -z "$base" ]; then
     _convoy_verdict unknown
     return 0
@@ -678,6 +683,8 @@ EOF
     return 0
   fi
 
+  # shellcheck disable=SC2034  # read by the convoy merge block, not in this file
+  CONVOY_EVIDENCE_BASE_TIP=$base_tip
   evidence=$(printf 'EVIDENCE: convoy %s run %s tree %s' "$convoy_id" "$run_ids" "$tree")
   _convoy_verdict true "$evidence"
 }
@@ -933,4 +940,421 @@ convoy_unlock() {
   local path="$1" id="$2"
   [ "$(jq -r '.convoy_id' "$path")" = "$id" ] || return 1
   rm -f "$path"
+}
+
+# Slice 3 (me2resh/apexyard#2241). Dispatch, round results, and the
+# post-merge tree check. Ref publication and the merge statement stay in
+# the skill, one literal command each, so this file never publishes a ref.
+
+# Echo green, red, or incomplete. Any result that is not green and not a
+# failure conclusion is incomplete. A missing required check is incomplete.
+# A check conclusion of failure, or a run conclusion of failure, is red
+# only when every other signal is green or red.
+convoy_classify_observation() {
+  printf '%s' "${1:-}" | jq -r '
+    . as $o
+    | if ($o | type) != "object"
+        or $o.unreadable == true
+        or (($o.workflows // []) | length) < 1 then "incomplete"
+      else
+        ([ ($o.workflows // [])[] as $wf
+           | [ ($o.runs // [])[]
+               | select(.workflow == $wf and .head_sha == $o.prefix_sha and .event == "workflow_dispatch")
+             ] as $m
+           | if ($m | length) != 1 then "incomplete"
+             elif $m[0].conclusion == "failure" then "red"
+             elif ($m[0].conclusion == "success" and $m[0].status == "completed") then "green"
+             else "incomplete" end
+         ]) as $rs
+        | ([ ($o.workflows // [])[] as $wf
+             | [ ($o.runs // [])[]
+                 | select(.workflow == $wf and .head_sha == $o.prefix_sha and .event == "workflow_dispatch")
+               ]
+             | if length == 1 then .[0].check_suite_id else empty end
+           ]) as $suites
+        | ([ ($o.required // [])[]
+             | select(. as $n | (($o.scoped // []) | index($n)) | not)
+             | . as $n
+             | [ ($o.checks // [])[]
+                 | select(.name == $n and (.check_suite_id as $id | ($suites | index($id)) != null))
+               ] as $c
+             | if ($c | length) < 1 then "incomplete"
+               elif any($c[]; .conclusion == "failure") then "red"
+               elif all($c[]; .conclusion == "success" and .status == "completed") then "green"
+               else "incomplete" end
+           ]) as $cs
+        | ($rs + $cs) as $all
+        | if ($all | length) < ($o.workflows | length) then "incomplete"
+          elif all($all[]; . == "green") then "green"
+          elif any($all[]; . == "incomplete") then "incomplete"
+          elif any($all[]; . == "red") then "red"
+          else "incomplete" end
+      end
+  '
+}
+
+# entries is a JSON array of {pr, verdict, run_url}.
+# action merge: every prefix is green.
+# action drop: the first prefix that is not green is red.
+# action stop: that prefix is incomplete. Later PRs stay unmerged.
+convoy_round_decision() {
+  printf '%s' "${1:-}" | jq -c '
+    if type != "array" or length < 1 then
+      {action:"stop", merge:[], drop:null, next:[], run_url:null, reason:"incomplete"}
+    else
+      . as $e
+      | [ range(0; length) | select($e[.].verdict != "green") ][0] as $i
+      | if $i == null then
+          {action:"merge", merge:[$e[].pr], drop:null, next:[], run_url:null, reason:"green"}
+        elif $e[$i].verdict == "red" then
+          {action:"drop",
+           merge:[ $e[0:$i][] | .pr ],
+           drop:$e[$i].pr,
+           next:[ $e[($i+1):][] | .pr ],
+           run_url:($e[$i].run_url // null),
+           reason:"red"}
+        else
+          {action:"stop",
+           merge:[ $e[0:$i][] | .pr ],
+           drop:null,
+           next:[],
+           run_url:($e[$i].run_url // null),
+           reason:"incomplete"}
+        end
+    end
+  '
+}
+
+# Echo refs/heads/convoy/<id>-pN that the remote still has. The skill
+# deletes each name with one literal command before the next publication.
+convoy_previous_refs() {
+  local clone="$1" id="$2" remote ref
+  printf '%s' "$id" | grep -qE '^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}$' || return 1
+  remote=$(git -C "$clone" ls-remote --heads origin "refs/heads/convoy/${id}-p*") || return 1
+  while read -r _ ref; do
+    [ -n "${ref:-}" ] || continue
+    printf '%s' "${ref#refs/heads/}" | grep -Eq "^convoy/${id}-p[1-4]$" || continue
+    printf '%s\n' "$ref"
+  done <<EOF
+$remote
+EOF
+}
+
+# Rewrite created_at when this convoy owns the lock. Each round calls this
+# so a later round does not look stale.
+convoy_refresh_lock() {
+  local path="$1" id="$2" tmp now
+  [ -f "$path" ] || return 1
+  [ "$(jq -er '.convoy_id' "$path" 2>/dev/null)" = "$id" ] || return 1
+  now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  tmp=$(mktemp "${path}.XXXXXX") || return 1
+  if ! jq --arg created "$now" '.created_at = $created' "$path" > "$tmp"; then
+    rm -f "$tmp"
+    return 1
+  fi
+  mv "$tmp" "$path"
+}
+
+convoy_evidence_path() {
+  local repo="$1" id="$2"
+  printf '%s' "$repo" | grep -qE '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' || return 1
+  printf '%s' "$id" | grep -qE '^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}$' || return 1
+  printf '%s/.claude/session/convoys/%s__%s.json\n' \
+    "$(_convoy_marker_home)" "${repo/\//__}" "$id"
+}
+
+# Write the pointer record. The evidence check reads facts from the forge.
+convoy_write_evidence() {
+  local repo="$1" id="$2" base="$3" round="$4" entries="$5" path body
+  path=$(convoy_evidence_path "$repo" "$id") || return 1
+  mkdir -p "$(dirname "$path")" || return 1
+  body=$(jq -cn \
+    --arg id "$id" --arg repo "$repo" --arg base "$base" \
+    --argjson round "$round" --arg created "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    --argjson entries "$entries" \
+    '{schema:1,convoy_id:$id,repo:$repo,base_branch:$base,round:$round,created_at:$created,entries:$entries}') || return 1
+  printf '%s' "$body" | jq -e '
+    (.entries | type == "array" and length >= 1)
+    and all(.entries[];
+      (.pr | type == "number")
+      and (.head_sha | test("^[0-9a-f]{40}$"))
+      and (.prefix_sha | test("^[0-9a-f]{40}$"))
+      and (.tree | test("^[0-9a-f]{40}$"))
+      and (.runs | type == "array" and length >= 1)
+      and all(.runs[];
+        (.workflow | type == "string")
+        and (.run_id | type == "number" and . > 0)
+        and (.run_attempt | type == "number" and . > 0)
+        and (.check_suite_id | type == "number" and . > 0)))
+  ' >/dev/null || return 1
+  printf '%s\n' "$body" > "$path"
+}
+
+# Keep only the entries the decision merges, in convoy order.
+convoy_evidence_entries() {
+  printf '%s' "${1:-}" | jq -c '
+    . as $c
+    | [ $c.entries[]
+        | select(.pr as $p | ($c.decision.merge // []) | index($p) != null)
+        | {pr, head_sha, prefix_sha, tree, runs} ]
+  '
+}
+
+# Drop merged and removed PRs. The next convoy_build uses the new base tip.
+convoy_continue_plan() {
+  local plan="$1" keep="$2" base="$3"
+  _convoy_sha40 "$base" || return 1
+  printf '%s' "$plan" | jq -e --argjson keep "$keep" --arg base "$base" '
+    .base_sha = $base
+    | .entries = [ .entries[] | select(.pr as $p | $keep | index($p) != null) ]
+  ' >/dev/null || return 1
+  printf '%s' "$plan" | jq -c --argjson keep "$keep" --arg base "$base" '
+    .base_sha = $base
+    | .entries = [ .entries[]
+        | select(.pr as $p | $keep | index($p) != null)
+        | {pr, head_sha} ]
+  '
+}
+
+# Return 0 when the forge commit has the tested tree and the checked base tip.
+convoy_commit_matches() {
+  local tree="$1" parent="$2" want_tree="$3" want_parent="$4"
+  _convoy_sha40 "$tree" || return 1
+  _convoy_sha40 "$parent" || return 1
+  _convoy_sha40 "$want_tree" || return 1
+  _convoy_sha40 "$want_parent" || return 1
+  [ "$tree" = "$want_tree" ] && [ "$parent" = "$want_parent" ]
+}
+
+_convoy_scoped_json() {
+  local raw
+  raw=$(config_get '.merge.convoy.pr_scoped_checks[]' 2>/dev/null) || raw=
+  printf '%s\n' "$raw" | jq -Rsc 'split("\n") | map(select(length > 0 and . != "null"))'
+}
+
+_convoy_required_name_json() {
+  local repo="$1" base="$2" enc rules prot rc names
+  enc=$(_convoy_url_encode "$base") || return 1
+  rules=$(_convoy_rest "repos/${repo}/rules/branches/${enc}")
+  rc=$?
+  if [ "$rc" -eq 4 ]; then
+    rules='[]'
+  elif [ "$rc" -ne 0 ]; then
+    return 1
+  fi
+  prot=$(_convoy_rest "repos/${repo}/branches/${enc}/protection")
+  rc=$?
+  if [ "$rc" -eq 4 ]; then
+    prot='{}'
+  elif [ "$rc" -ne 0 ]; then
+    return 1
+  fi
+  names=$(_convoy_rule_names "$rules") || return 1
+  names="${names}"$'\n'"$(_convoy_protection_names "$prot")" || return 1
+  printf '%s\n' "$names" | jq -Rsc 'split("\n") | map(select(length > 0)) | unique'
+}
+
+# Echo a JSON object. waiting is true when a run is still open and the
+# CI wait has not ended. A forge read error is not waiting.
+_convoy_observe_prefix() {
+  local repo="$1" base="$2" prefix="$3" wf_file="$4"
+  local wf body rc runs='[]' mapped waiting=0 fetch_bad=0 names
+  local required scoped checks obs
+  while IFS= read -r wf; do
+    [ -n "$wf" ] || continue
+    body=$(_convoy_rest "repos/${repo}/actions/workflows/${wf}/runs?head_sha=${prefix}&event=workflow_dispatch&per_page=100")
+    rc=$?
+    if [ "$rc" -ne 0 ]; then
+      fetch_bad=1
+      continue
+    fi
+    mapped=$(printf '%s' "$body" | jq -c --arg wf "$wf" '
+      if (.total_count | type) != "number" or (.workflow_runs | type) != "array" then {bad:true}
+      elif .total_count != (.workflow_runs | length) then {bad:true}
+      else [ .workflow_runs[] | {
+        workflow:$wf, run_id:.id, run_attempt, check_suite_id,
+        conclusion, status, event, head_sha, html_url
+      } ] end
+    ') || { fetch_bad=1; continue; }
+    if printf '%s' "$mapped" | jq -e '.bad == true' >/dev/null 2>&1; then
+      fetch_bad=1
+      continue
+    fi
+    runs=$(printf '%s' "$runs" | jq -c --argjson add "$mapped" '. + $add') || return 1
+  done < "$wf_file"
+  if [ "$fetch_bad" -eq 0 ]; then
+    # Wait only while a workflow has no run, or its one run is still open.
+    # Two finished runs are terminal and classify as incomplete.
+    names=$(jq -Rsc 'split("\n") | map(select(length > 0))' "$wf_file") || return 1
+    waiting=$(printf '%s' "$runs" | jq -r --argjson names "$names" '
+      . as $got
+      | if ($names | length) < 1 then 1
+        elif any($names[]; . as $wf
+          | [ $got[] | select(.workflow == $wf) ] as $m
+          | ($m | length) == 0 or (($m | length) == 1 and $m[0].status != "completed"))
+        then 1 else 0 end
+    ') || return 1
+  fi
+  if [ "$waiting" = 1 ] || [ "$waiting" = true ]; then
+    jq -cn --arg prefix "$prefix" '{waiting:true, prefix_sha:$prefix}'
+    return 0
+  fi
+  required='[]'
+  scoped='[]'
+  checks='[]'
+  if ! required=$(_convoy_required_name_json "$repo" "$base"); then
+    fetch_bad=1
+    required='[]'
+  fi
+  scoped=$(_convoy_scoped_json) || scoped='[]'
+  if [ "$fetch_bad" -eq 0 ]; then
+    body=$(_convoy_rest "repos/${repo}/commits/${prefix}/check-runs?per_page=100")
+    rc=$?
+    if [ "$rc" -ne 0 ]; then
+      fetch_bad=1
+    else
+      checks=$(printf '%s' "$body" | jq -c '
+        if (.total_count | type) != "number" or (.check_runs | type) != "array" then empty
+        elif .total_count != (.check_runs | length) then empty
+        else [ .check_runs[] | {name, conclusion, status, check_suite_id:.check_suite.id} ] end
+      ') || checks=
+      if [ -z "$checks" ]; then
+        fetch_bad=1
+        checks='[]'
+      fi
+    fi
+  fi
+  names=$(jq -Rsc 'split("\n") | map(select(length > 0))' "$wf_file") || return 1
+  obs=$(jq -cn \
+    --arg prefix "$prefix" \
+    --argjson names "$names" \
+    --argjson runs "$runs" \
+    --argjson required "$required" \
+    --argjson scoped "$scoped" \
+    --argjson checks "$checks" \
+    --argjson bad "$fetch_bad" \
+    '{waiting:false, unreadable:($bad == 1), prefix_sha:$prefix,
+      workflows:$names, runs:$runs, required:$required, scoped:$scoped, checks:$checks}') || return 1
+  printf '%s\n' "$obs"
+}
+
+# Dispatch one workflow run for every prefix. Echo {round, dispatches}.
+# The skill publishes the refs before this call. This function does not.
+convoy_dispatch_round() {
+  local repo="$1" id="$2" plan="$3" round="${4:-1}"
+  local wf_file entry_file entry wf k pr prefix ref out='[]'
+  printf '%s' "$repo" | grep -qE '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' || return 1
+  printf '%s' "$id" | grep -qE '^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}$' || return 1
+  case "$round" in ''|*[!0-9]*) return 1 ;; esac
+  command -v apexyard_gh >/dev/null 2>&1 || apexyard_gh() { gh "$@"; }
+  wf_file=$(mktemp) || return 1
+  entry_file=$(mktemp) || { rm -f "$wf_file"; return 1; }
+  if ! _convoy_workflow_names > "$wf_file"; then
+    rm -f "$wf_file" "$entry_file"
+    return 1
+  fi
+  if ! printf '%s' "$plan" | jq -c '.entries[]' > "$entry_file"; then
+    rm -f "$wf_file" "$entry_file"
+    return 1
+  fi
+  k=0
+  while IFS= read -r entry; do
+    [ -n "$entry" ] || continue
+    k=$((k + 1))
+    if [ "$k" -gt 4 ]; then
+      rm -f "$wf_file" "$entry_file"
+      return 1
+    fi
+    pr=$(printf '%s' "$entry" | jq -r '.pr') || { rm -f "$wf_file" "$entry_file"; return 1; }
+    prefix=$(printf '%s' "$entry" | jq -r '.prefix_sha') || { rm -f "$wf_file" "$entry_file"; return 1; }
+    if ! _convoy_sha40 "$prefix"; then
+      rm -f "$wf_file" "$entry_file"
+      return 1
+    fi
+    ref="convoy/${id}-p${k}"
+    while IFS= read -r wf; do
+      [ -n "$wf" ] || continue
+      if ! apexyard_gh workflow run "$wf" --repo "$repo" --ref "$ref"; then
+        rm -f "$wf_file" "$entry_file"
+        return 1
+      fi
+      out=$(printf '%s' "$out" | jq -c --argjson pr "$pr" --arg wf "$wf" --arg ref "$ref" --arg prefix "$prefix" \
+        '. + [{pr:$pr, workflow:$wf, ref:$ref, prefix_sha:$prefix}]') || {
+        rm -f "$wf_file" "$entry_file"
+        return 1
+      }
+    done < "$wf_file"
+  done < "$entry_file"
+  rm -f "$wf_file" "$entry_file"
+  jq -cn --argjson d "$out" --argjson round "$round" '{round:$round, dispatches:$d}'
+}
+
+# Read every prefix. Echo {"state":"waiting"} or a ready round with a decision.
+# started_epoch is seconds. A wait past ci_timeout_minutes is incomplete.
+convoy_collect_round() {
+  local repo="$1" base="$2" id="$3" plan="$4" started="${5:-}"
+  local wf_file now limit timed=0 entry_json prefix pr head tree names
+  local obs waiting verdict run_url runs_out entries='[]' row decision
+  printf '%s' "$repo" | grep -qE '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' || return 1
+  printf '%s' "$id" | grep -qE '^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}$' || return 1
+  case "$base" in ''|*..*|*[!A-Za-z0-9._/+-]*) return 1 ;; esac
+  command -v apexyard_gh >/dev/null 2>&1 || apexyard_gh() { gh "$@"; }
+  now=$(date -u +%s)
+  if [ -z "$started" ]; then
+    started=$now
+  fi
+  case "$started" in ''|*[!0-9]*) return 1 ;; esac
+  limit=$(config_get_or '.merge.convoy.ci_timeout_minutes' 90) || return 1
+  case "$limit" in ''|*[!0-9]*) return 1 ;; esac
+  if [ $((now - started)) -gt $((limit * 60)) ]; then
+    timed=1
+  fi
+  wf_file=$(mktemp) || return 1
+  if ! _convoy_workflow_names > "$wf_file"; then
+    rm -f "$wf_file"
+    return 1
+  fi
+  while IFS= read -r entry_json; do
+    [ -n "$entry_json" ] || continue
+    prefix=$(printf '%s' "$entry_json" | jq -r '.prefix_sha') || { rm -f "$wf_file"; return 1; }
+    pr=$(printf '%s' "$entry_json" | jq -r '.pr') || { rm -f "$wf_file"; return 1; }
+    head=$(printf '%s' "$entry_json" | jq -r '.head_sha') || { rm -f "$wf_file"; return 1; }
+    tree=$(printf '%s' "$entry_json" | jq -r '.tree') || { rm -f "$wf_file"; return 1; }
+    obs=$(_convoy_observe_prefix "$repo" "$base" "$prefix" "$wf_file") || { rm -f "$wf_file"; return 1; }
+    waiting=$(printf '%s' "$obs" | jq -r '.waiting') || { rm -f "$wf_file"; return 1; }
+    if [ "$waiting" = true ] && [ "$timed" -eq 0 ]; then
+      rm -f "$wf_file"
+      printf '%s\n' '{"state":"waiting"}'
+      return 0
+    fi
+    if [ "$waiting" = true ]; then
+      names=$(jq -Rsc 'split("\n") | map(select(length > 0))' "$wf_file") || { rm -f "$wf_file"; return 1; }
+      obs=$(jq -cn --argjson names "$names" --arg prefix "$prefix" \
+        '{waiting:false, unreadable:false, prefix_sha:$prefix, workflows:$names,
+          runs:[], required:[], scoped:[], checks:[]}') || { rm -f "$wf_file"; return 1; }
+    fi
+    verdict=$(convoy_classify_observation "$obs") || { rm -f "$wf_file"; return 1; }
+    case "$verdict" in
+      green|red|incomplete) ;;
+      *) rm -f "$wf_file"; return 1 ;;
+    esac
+    run_url=$(printf '%s' "$obs" | jq -r '
+      ([.runs[] | select(.conclusion == "failure" or .conclusion == "startup_failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | .html_url][0]
+       // [.runs[] | .html_url][0] // empty)
+    ') || run_url=
+    runs_out=$(printf '%s' "$obs" | jq -c '[.runs[] | {workflow, run_id, run_attempt, check_suite_id}]') || { rm -f "$wf_file"; return 1; }
+    row=$(jq -cn --argjson pr "$pr" --arg head "$head" --arg prefix "$prefix" --arg tree "$tree" \
+      --arg verdict "$verdict" --arg url "$run_url" --argjson runs "$runs_out" \
+      '{pr:$pr, head_sha:$head, prefix_sha:$prefix, tree:$tree, verdict:$verdict, run_url:(if $url == "" then null else $url end), runs:$runs}') || {
+      rm -f "$wf_file"
+      return 1
+    }
+    entries=$(printf '%s' "$entries" | jq -c --argjson row "$row" '. + [$row]') || { rm -f "$wf_file"; return 1; }
+  done <<EOF
+$(printf '%s' "$plan" | jq -c '.entries[]')
+EOF
+  rm -f "$wf_file"
+  decision=$(convoy_round_decision "$entries") || return 1
+  jq -cn --argjson entries "$entries" --argjson decision "$decision" \
+    '{state:"ready", entries:$entries, decision:$decision}'
 }
