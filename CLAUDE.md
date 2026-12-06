@@ -36,7 +36,7 @@ To rename Hadi, edit this persona line (and the role-trigger examples if wanted)
 
 ### Departments
 
-Each role has a **persona name** — a short identifier used in conversation, PR comments, and demo scripts. The persona name lives as a bold line at the top of the role file (e.g. `**Persona name**: Hisham`). Agents carry the same identifier as a `persona_name` YAML frontmatter field. Rationale: [AgDR-0018](docs/agdr/AgDR-0018-persona-naming-convention.md). The current roster of 15 agents: [AgDR-0301](docs/agdr/AgDR-0301-agent-roster-15.md).
+Each role has a **persona name** — a short identifier used in conversation, PR comments, and demo scripts. The persona name lives as a bold line at the top of the role file (e.g. `**Persona name**: Hisham`). Agents carry the same identifier as a `persona_name` YAML frontmatter field. Rationale: [AgDR-0018](docs/agdr/AgDR-0018-persona-naming-convention.md). The roster holds 16 agents after [AgDR-0301](docs/agdr/AgDR-0301-agent-roster-15.md) and [AgDR-0334](docs/agdr/AgDR-0334-bulk-reader-agent.md).
 
 | Department | Roles (with persona names) | Path |
 |------------|----------------------------|------|
@@ -45,6 +45,7 @@ Each role has a **persona name** — a short identifier used in conversation, PR
 | Product | Mariam (PM) | `roles/product/` |
 | Design | Nour (UI Designer) | `roles/design/` |
 | Security | Hakim (Security Auditor), Hamza (Pen Tester) | `roles/security/` |
+| Utility | Sami (Bulk Reader), Rex (Code Reviewer), Munir (Dependency Auditor), Naqid (Contrarian) | `.claude/agents/` |
 | Data | Anwar (Data Engineer) | `roles/data/` |
 
 There are no department-head agents. Head-level approvals go to the human approver (AgDR-0301).
