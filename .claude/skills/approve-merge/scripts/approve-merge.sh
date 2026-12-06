@@ -36,6 +36,16 @@ if [ "$REQUIRE_UP_TO_DATE" != false ]; then
       if [ "$REFRESH" = skippable ]; then
         printf '%s\n' 'Refresh skipped: base changes overlap no PR file, shared file pattern or mapped dependent.' >&2
       else
+        # Convoy evidence can accept this behind PR (AgDR-0336). Any other
+        # verdict keeps the refresh stop. A missing library keeps it too.
+        _convoy_verdict=false
+        if [ -r "$MARKER_HOME/.claude/hooks/_lib-convoy.sh" ]; then
+          # shellcheck source=/dev/null
+          if . "$MARKER_HOME/.claude/hooks/_lib-convoy.sh" >&2; then
+            _convoy_verdict=$(convoy_evidence_accepts "$REPO" "$PR" "$HEAD_SHA" "$BASE") || _convoy_verdict=unknown
+          fi
+        fi
+        if [ "$_convoy_verdict" != true ]; then
         fail 10 "PR #$PR is the merge candidate. It is behind its base branch ($BASE). The base commits touch a shared file.
 Leave other waiting PRs unchanged.
 Update only this PR: gh pr update-branch $PR --repo $REPO
@@ -46,6 +56,7 @@ Write no marker by hand.
 Get the human approval.
 Merge no other PR between these steps.
 Run /approve-merge $PR again."
+        fi
       fi
       ;;
     *) fail 11 "PR #$PR's behind-base check could not run (the compare API call failed). Retry or verify $BASE manually, then run /approve-merge again." ;;
