@@ -545,7 +545,9 @@ Next code review, Rex globs both `handbooks/architecture/*.md` AND `<private>/cu
 
 ### Centralised agent routing: `agent-routing.yaml`
 
-ApexYard ships 15 Claude Code sub-agents (10 role-derived personas plus utility and review agents: Rex, Hakim, Munir, Tariq, Naqid, per AgDR-0301). The framework picks sensible per-agent model defaults from the tier map in [`.claude/harness-models.json`](../.claude/harness-models.json). The map started from the matrix in [AgDR-0050 § Axis 2](agdr/AgDR-0050-agent-runtime-overhaul.md). See [Agent model and effort](agents/effort.md). These use Opus for depth + reasoning, Sonnet for the majority + tool-use-heavy, Haiku for checklist-shaped repeatable work. Adopters override those defaults via a single YAML file kept in the private portfolio repo. Overrides include switching the QA Engineer to Opus for deeper AC runs or routing the Data Engineer through a local Ollama endpoint. They also include raising the Pen Tester's invocation timeout.
+ApexYard ships 16 Claude Code sub-agents: 10 role-derived personas and six utility and review agents.
+The utility and review agents are Rex, Hakim, Munir, Tariq, Naqid, and Sami.
+See [AgDR-0301](agdr/AgDR-0301-agent-roster-15.md) and [AgDR-0334](agdr/AgDR-0334-bulk-reader-agent.md). The framework picks sensible per-agent model defaults from the tier map in [`.claude/harness-models.json`](../.claude/harness-models.json). The map started from the matrix in [AgDR-0050 § Axis 2](agdr/AgDR-0050-agent-runtime-overhaul.md). See [Agent model and effort](agents/effort.md). These use Opus for depth + reasoning, Sonnet for the majority + tool-use-heavy, Haiku for checklist-shaped repeatable work. Adopters override those defaults via a single YAML file kept in the private portfolio repo. Overrides include switching the QA Engineer to Opus for deeper AC runs or routing the Data Engineer through a local Ollama endpoint. They also include raising the Pen Tester's invocation timeout.
 
 This pattern follows **Custom templates** (path-mirroring overrides, see AgDR-0023) and **Custom skills + handbooks** above. It puts every adopter-specific routing choice in one centrally-edited surface, source-controlled in the private repo, never leaking to the public fork.
 
@@ -1140,3 +1142,55 @@ Do not enable verbose HTTP tracing inside `create_command`, `list_command`, `rev
 - `.claude/rules/isolated-builds.md`: worktrees, build isolation, and [more than one session on one project](../.claude/rules/isolated-builds.md#run-more-than-one-session-on-one-project)
 - `.claude/skills/projects/SKILL.md`: the `/projects` skill spec
 - `.claude/skills/handover/SKILL.md`: the `/handover` skill spec
+
+## Works verdict configuration
+
+A works verdict records runtime QA at one full PR head SHA.
+Each project can declare an optional `works_check` block in the registry.
+The default is off.
+Slice 2 provides the gate, but no supported tool posts its stamp yet.
+`required: true` has no supported use until slice 3 ships.
+
+```yaml
+projects:
+  - name: example-app
+    repo: your-org/example-app
+    works_check:
+      required: false
+      kind: web
+      seed: "npm run seed:qa"
+      start: "npm run start:qa"
+      ready: "http://127.0.0.1:3000/health"
+      env: [QA_DATABASE_URL]
+      ready_timeout_seconds: 180
+      run_timeout_seconds: 1800
+      container:
+        dockerfile: ci/works.Dockerfile
+        webdriver_port: 4444
+        app_port: 3000
+```
+
+- `required` defaults to false. Values `true`, `yes` and `on` require the verdict.
+- `kind` accepts `web`, `desktop-webview` or `native`.
+- `native` never requires a verdict. A required entry with another or missing kind blocks.
+- `seed` runs before `start`. Both commands use the worktree root.
+- `ready` names an HTTP health URL. Desktop web views use the WebDriver status URL.
+- `env` lists variable names only. Values come from the operator shell.
+- `ready_timeout_seconds` defaults to 180. `run_timeout_seconds` defaults to 1800 for the whole run.
+- `container.dockerfile` names the container recipe. Container support arrives in slice 4.
+- `container.webdriver_port` serves desktop web views. `container.app_port` serves web apps in slice 4.
+
+The gate requires an unedited, trusted `WORKS` stamp at the exact current head.
+A new commit invalidates the previous verdict.
+Required checks support GitHub only. Forge errors block the merge.
+Registry parsing uses `yq`, or `python3` with PyYAML. An unreadable project configuration blocks the check.
+The gate reads the last 100 comments and reviews, with conservative truncation limits.
+It reports the stamp author and URL when it allows the merge.
+
+Use `--repo` for merge commands when any registry entry contains `works_check:`.
+A leading `cd` can identify the repo only in a clone with one remote named `origin`.
+A PR URL, `GH_REPO`, or another selected remote makes that form ambiguous.
+The gate then asks for `--repo`.
+Without a `works_check:` token, this gate blocks no command on a working install.
+A missing portfolio library blocks merges because the gate cannot resolve its configuration.
+See [AgDR-0335](agdr/AgDR-0335-works-verdict.md) for the owner-approved exceptions.
