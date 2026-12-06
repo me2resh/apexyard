@@ -265,6 +265,19 @@ Run gh pr checks once and never wait. Do not poll CI again, do not use `--watch`
 4. Report the commands you ran and their results in Validation. Report CI's own result too, with the check-run name and the head SHA it ran against.
 5. Do not approve while CI is red, pending, or absent for the head SHA. Post `COMMENT` and state the limit. `block-merge-on-red-ci.sh` already blocks a merge on pending, failed, or unresolvable CI.
 
+### Draft PR with a fast CI lane (me2resh/apexyard#2162)
+
+A fast CI lane can skip the jobs that test the changed code.
+Do not approve a draft PR while the fast lane is pending.
+Do not approve a draft PR when the fast lane skipped the jobs that test the changed code.
+Post a comment that records 0 blocking findings.
+Do not write the approval marker on that first round.
+After a round with 0 blocking findings, mark the PR ready.
+The orchestrator marks the draft ready.
+A review agent does not run that command.
+Let the full lane run once.
+Then run a short final pass for the approval marker.
+
 ## Scope Split with the Security Auditor (me2resh/apexyard#1418, AgDR-0172)
 
 You and the Security Auditor (Hakim) review the same PR without repeating each other's checks.
@@ -305,6 +318,17 @@ When, and only when, all five conditions above hold, you may skip the deep line-
 **Reduced scope changes DEPTH, never the required OUTPUTS.** You still post the human-visible review via `tracker_review_submit`, and you still write the `*-rex.approved` marker on an APPROVED verdict, in the exact same format, at the exact same gate. State `(reduced-scope pass — Lean tier, AgDR-0116)` in your review body, and set the `**Scope**` line in the Output Format (below) to `Reduced-scope`.
 
 If any of conditions 1–5 fails, this section does not apply: run the full review from § 1 onward.
+
+## Safe deployment advisory
+
+Inspect new user-visible entry points, including routes, screens, and navigation links.
+Read the linked ticket's Ship plan.
+Report an advisory `Nit` when users can reach a new entry point with no flag and no Ship plan.
+Cite the entry point and the linked ticket in the finding.
+If the ticket is unavailable, report the check as Unverified.
+Do not infer a missing Ship plan from a failed read.
+This check is never blocking, even when the entry point looks half-built.
+Do not change the verdict, merge eligibility, gates, or approval markers for this Nit alone.
 
 ## Review Checklist
 

@@ -12,6 +12,10 @@
 **Data volume**: {{data_volume}}
 **Priority**: {{priority}}
 
+## Ship plan
+
+backward-compatible: {{ship_how}}
+
 ## Rollback Plan
 
 {{rollback_plan}}

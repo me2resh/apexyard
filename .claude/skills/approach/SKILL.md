@@ -11,7 +11,7 @@ Writing: read docs/skills/shared/writing-rule.md before you write a durable arti
 # /approach: Deprecated Alias for `/tech-design`
 
 `/approach` is deprecated (me2resh/apexyard#2208). Use `/tech-design`.
-This alias is removed in the next minor release.
+This alias is removed in v6.1.0.
 This alias reads a file. It does not run `/tech-design`, so `Skill(approach)` is enough for the alias. The new command `/tech-design` needs `Skill(tech-design)`.
 
 ## Usage
@@ -26,7 +26,7 @@ This alias reads a file. It does not run `/tech-design`, so `Skill(approach)` is
 1. Print this note to the operator first:
 
    ```
-   Note: /approach is renamed to /tech-design. This alias is removed in the next minor release.
+   Note: /approach is renamed to /tech-design. This alias is removed in v6.1.0.
    ```
 
 2. Read the skill file `.claude/skills/tech-design/SKILL.md`. Use the ops-root path, or the path `../tech-design/SKILL.md` relative to this skill's directory.

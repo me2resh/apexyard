@@ -14,6 +14,7 @@
 #   everywhere.md   architecture "Rules that apply everywhere"
 #   concerns.md     architecture "Concern index"
 #   sources.txt     extra source files, one path per line
+#   references.tsv  section heading and human rule reference, separated by a tab
 #   areas/<area>.md     body of one area map (large repos)
 #   areas/<area>.paths  globs of that area, one per line
 #
@@ -23,7 +24,7 @@
 # new map. With --refresh, a missing note keeps the current text.
 #
 # Files: AGENTS.md (marked section only), CLAUDE.md (only when absent),
-# docs/harness-map/architecture.md, docs/harness-map/areas/*.md, and the
+# docs/harness-map/{architecture,decision-rules}.md, area maps, and the
 # harness rule files from rule-files.sh. Prints each changed path.
 #
 # Exit codes: 0 done, 2 usage, 3 a file that a person wrote blocks the
@@ -59,13 +60,14 @@ if [ -n "$notes" ] && [ ! -d "$notes" ]; then
   exit 2
 fi
 
+DECISIONS=docs/harness-map/decision-rules.md
 ARCH="$repo/$HM_ARCH"
 GEN_NOTE='<!-- Written by /harness-map.'
 
 # Refuse a symlink anywhere on a path that this script reads or writes,
 # before the first read. A hostile repo must not redirect a write, or pull
 # an outside file into its map (AgDR-0326).
-for rel in AGENTS.md "$HM_ARCH" "$HM_AREAS" .claude/rules .cursor/rules; do
+for rel in AGENTS.md "$DECISIONS" "$HM_ARCH" "$HM_AREAS" .claude/rules .cursor/rules; do
   hm_safe_target "$repo" "$rel" || exit 5
 done
 # CLAUDE.md is written only when absent. A relative symlink to an existing
@@ -81,6 +83,10 @@ fi
 if [ "$refresh" = 1 ] && [ ! -f "$ARCH" ]; then
   echo "write-map: no map in $repo. Run /harness-map map first." >&2
   exit 2
+fi
+if [ -f "$repo/$DECISIONS" ] && ! grep -qF "$GEN_NOTE" "$repo/$DECISIONS"; then
+  echo "write-map: $DECISIONS exists and /harness-map did not write it. Left unchanged." >&2
+  exit 3
 fi
 if [ -f "$ARCH" ] && ! grep -qF "$GEN_NOTE" "$ARCH"; then
   echo "write-map: $HM_ARCH exists and /harness-map did not write it. Left unchanged." >&2
@@ -110,13 +116,18 @@ snapshot > "$work/before"
 
 # Text of one part: the note, else the current text (refresh), else "unknown".
 part() { # note-name current-file heading
-  local note=$1 file=$2 heading=$3 cur=""
+  local note=$1 file=$2 heading=$3 cur="" ref
+  ref=$(reference "$heading")
+  if [ -n "$ref" ]; then
+    printf 'See AGENTS.md: %s.\n' "$ref"
+    return 0
+  fi
   if [ -n "$notes" ] && [ -s "$notes/$note" ]; then
     cat "$notes/$note"
     return 0
   fi
   if [ "$refresh" = 1 ]; then
-    cur=$(hm_section "$file" "$heading")
+    cur=$(hm_section "$file" "$heading" | sed '/^<!-- harness-map:reference /d')
     if [ "$heading" = "Rules that apply everywhere" ]; then
       cur=$(printf '%s\n' "$cur" | awk '/^### Decision records$/ { exit } { print }' | awk 'NF { last = NR } { l[NR] = $0 } END { for (i = 1; i <= last; i++) print l[i] }')
     fi
@@ -136,6 +147,18 @@ if [ -f "$AG" ]; then
 else
   : > "$work/agents-current"
 fi
+
+# Record explicit human-rule references inside the generated section.
+if [ -n "$notes" ] && [ -f "$notes/references.tsv" ]; then
+  cat "$notes/references.tsv" > "$work/references"
+elif [ "$refresh" = 1 ]; then
+  sed -n 's/^<!-- harness-map:reference \(.*\) -->$/\1/p' "$work/agents-current" > "$work/references"
+else
+  : > "$work/references"
+fi
+reference() {
+  awk -F '\t' -v h="$1" '$1 == h { print $2; exit }' "$work/references"
+}
 
 "$HM_SCRIPT_DIR/ci-commands.sh" "$repo" > "$work/commands"
 "$HM_SCRIPT_DIR/decision-rules.sh" "$repo" > "$work/rules"
@@ -166,12 +189,23 @@ last_verified="Last verified: $today at $head_sha."
   printf '## What this repo is\n\n'
   part summary.md "$work/agents-current" "What this repo is"
   printf '\n## Rules before you build\n\n'
-  printf '1. Search the code for an existing helper, config reader or test fixture before you add one.\n'
-  printf '2. Reuse existing code before you add new code. The concern index in `%s` shows where each concern lives.\n' "$HM_ARCH"
-  printf '3. Obey each rule in `%s`. A review finding names a broken rule by its rule id.\n' "$HM_ARCH"
-  printf '\n## Commands\n\n'
-  printf 'These commands come from the CI configuration. "unknown" means that the script found no such step in the CI configuration.\n\n'
-  commands_md
+  if [ -n "$(reference 'Rules before you build')" ]; then
+    printf 'See AGENTS.md: %s.\n' "$(reference 'Rules before you build')"
+  else
+    printf '1. Search the code for an existing helper, config reader or test fixture before you add one.\n'
+    printf '2. Reuse existing code before you add new code. The concern index in `%s` shows where each concern lives.\n' "$HM_ARCH"
+  fi
+  printf 'Use grep to search the rule files by rule id, area or keyword: `%s` and `%s`.\n' "$HM_ARCH" "$DECISIONS"
+  printf 'Do not read the rule files whole. Apply the rules that match the change.\n'
+  if [ "$(reference Commands)" != omit ]; then
+    printf '\n## Commands\n\n'
+    if [ -n "$(reference Commands)" ]; then
+      printf 'See AGENTS.md: %s.\n' "$(reference Commands)"
+    else
+      printf 'These commands come from the CI configuration. "unknown" means that the script found no such step in the CI configuration.\n\n'
+      commands_md
+    fi
+  fi
   printf '\n## Layout\n\n'
   part layout.md "$work/agents-current" "Layout"
   printf '\n## Conventions\n\n'
@@ -179,9 +213,16 @@ last_verified="Last verified: $today at $head_sha."
   printf '\n## Known traps\n\n'
   part traps.md "$work/agents-current" "Known traps"
   printf '\n## Keep this map current\n\n'
-  printf -- '- Change this section and `docs/harness-map/` in the same PR as the code that they describe.\n'
-  printf -- '- Run `/harness-map refresh` when a map file is past its `stale_after` date.\n'
+  if [ -n "$(reference 'Keep this map current')" ]; then
+    printf 'See AGENTS.md: %s.\n' "$(reference 'Keep this map current')"
+  else
+    printf -- '- Change this section and `docs/harness-map/` in the same PR as the code that they describe.\n'
+    printf -- '- Run `/harness-map refresh` when a map file is past its `stale_after` date.\n'
+  fi
   printf -- '- %s\n' "$last_verified"
+  while IFS= read -r ref; do
+    [ -n "$ref" ] && printf '\n<!-- harness-map:reference %s -->\n' "$ref"
+  done < "$work/references"
 } > "$work/agents-section"
 
 section_lines=$(($(wc -l < "$work/agents-section") + 2))
@@ -210,15 +251,14 @@ yaml_quote() {
   printf '"%s"' "$v"
 }
 
-# Sources: CI files, decision records, the agent's list and the current list.
+# Sources: CI files, note sources and retained architecture sources.
 {
   awk -F'\t' '$3 != "" { print $3 }' "$work/commands"
-  awk -F'\t' '{ print $3 }' "$work/rules"
   if [ -n "$notes" ] && [ -f "$notes/sources.txt" ]; then
     cat "$notes/sources.txt"
   fi
   if [ "$refresh" = 1 ]; then
-    kb_fm_list "$(kb_front_matter_body "$ARCH")" sources
+    kb_fm_list "$(kb_front_matter_body "$ARCH")" sources | grep -viE '(^|/)(agdr|adr|adrs|decisions)/'
   fi
 } | while IFS= read -r s; do
   [ -n "$s" ] && [ -e "$repo/$s" ] && printf '%s\n' "$s"
@@ -345,9 +385,6 @@ EOF
   part blocks.md "$ARCH" "Building blocks"
   printf '\n## Rules that apply everywhere\n\n'
   part everywhere.md "$ARCH" "Rules that apply everywhere"
-  printf '\n### Decision records\n\n'
-  printf 'Each decision record in the repo is a rule. A review finding names the rule by its rule id.\n\n'
-  rules_md
   printf '\n## Concern index\n\n'
   part concerns.md "$ARCH" "Concern index"
   if [ -n "$areas_index" ]; then
@@ -360,6 +397,17 @@ EOF
 hm_safe_target "$repo" "$HM_ARCH" || exit 5
 mkdir -p "$(dirname "$ARCH")"
 cat "$work/arch" > "$ARCH"
+
+awk -F'\t' '{ print $3 }' "$work/rules" > "$work/decision-sources"
+{
+  front_matter "$work/decision-sources"
+  printf '%s Run /harness-map refresh to update this file. -->\n\n' "$GEN_NOTE"
+  printf '# Decision rules\n\n'
+  rules_md
+  printf '\n## Last verified\n\n%s\n' "$last_verified"
+} > "$work/decisions"
+hm_safe_target "$repo" "$DECISIONS" || exit 5
+cat "$work/decisions" > "$repo/$DECISIONS"
 
 "$HM_SCRIPT_DIR/merge-section.sh" "$AG" "$work/agents-section" '# AGENTS.md' "$repo" || exit $?
 total=$(wc -l < "$AG" | tr -d ' ')
