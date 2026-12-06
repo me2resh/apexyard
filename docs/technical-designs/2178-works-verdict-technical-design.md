@@ -5,11 +5,11 @@
 - Change types: New feature, New pattern, Public API or contract, New integration, New or retired vendor or dependency, Infrastructure or CI, Auth, permissions or secrets
 - Author: Tech Lead (Hisham)
 - Date: 2026-12-05
-- Status: Decisions resolved on 5 Dec 2026. Awaits Solution Architect review.
+- Status: Decisions resolved on 5 Dec 2026. The owner approved the AC8 departure on 6 Dec 2026. Awaits Solution Architect review.
 
 This design proposes an opt-in works verdict. Salim starts the app from the PR head SHA, walks the PR scenarios, sweeps new controls, and posts a SHA-stamped verdict. A new merge-gate hook reads that verdict only for a project that turns the setting on. The default stays off, so no current gate changes.
 
-The owner resolved all 13 decisions on 5 Dec 2026. [AgDR-0335](../agdr/AgDR-0335-works-verdict.md) records them. Next action: the Solution Architect reviews this design with `/design-review`. No code starts before that review.
+The owner resolved all 13 decisions on 5 Dec 2026. The owner approved one departure from AC8 on 6 Dec 2026. [AgDR-0335](../agdr/AgDR-0335-works-verdict.md) records them. Next action: the Solution Architect reviews this design with `/design-review`. No code starts before that review.
 
 ## Context
 
@@ -322,7 +322,7 @@ The change holds to three records:
 
 ## Key decisions
 
-The owner resolved each decision below on 5 Dec 2026. Each choice is the option that this design recommended. [AgDR-0335](../agdr/AgDR-0335-works-verdict.md) records the decisions and the four places where they depart from earlier records.
+The owner resolved each decision below on 5 Dec 2026. Each choice is the option that this design recommended. The Solution Architect review of PR #2231 added rules that complete these decisions. Those rules do not change a choice. [AgDR-0335](../agdr/AgDR-0335-works-verdict.md) records the decisions, marks the review additions, and lists five departures from earlier records and the ticket.
 
 ### D1: Run config shape and location
 
@@ -465,8 +465,10 @@ Hook steps. Steps 1 to 3 are the off path. They load no library except `_lib-ext
 1. Exit 0 when the command is not a merge command. Use `is_merge_command` from `_lib-extract-pr.sh`. `block-unreviewed-merge.sh` already requires this library, so a fault in it blocks every merge on dev today.
 2. Resolve the registry path with `portfolio_registry`. Exit 0 when the file is absent, or when a fixed-string search finds no `works_check:` token in it.
 3. Get the merge repo from an explicit form only (see "Merge repo" below). Block and ask for `--repo` when no explicit form names a repo. Then scan the registry text for the merge repo's own entry:
-   - Exit 0 when the merge repo slug does not occur in the registry text.
-   - Exit 0 when the scan places the slug in a supported entry that has no `works_check:` key.
+   - Normalise the merge repo value and each registry `repo:` and `repos:` value with the rule in "Merge repo".
+   - Exit 0 when the lowercased registry text does not contain the normalised merge repo.
+   - Exit 0 when each line that contains it is a supported `repo:` value or `repos:` item whose normalised value differs from the merge repo. An example is `acme/web-admin` for the merge repo `acme/web`.
+   - Exit 0 when the scan places the merge repo in a supported entry that has no `works_check:` key.
    - In every other case, go to step 4.
    - Supported shapes: a block-style `- name:` entry with a `repo:` value or a block-style `repos:` list, and `works_check:` as a block key of that entry.
    - A flow-style list such as `repos: [a/b, c/d]`, an inline map, or unusual indentation goes to step 4. A malformed entry for another project does not stop the scan.
@@ -475,7 +477,7 @@ Hook steps. Steps 1 to 3 are the off path. They load no library except `_lib-ext
 6. Block when the forge is not GitHub (D7).
 7. Read the head SHA with `resolve_pr_head`. It reads the dispatcher's prefetch snapshot first (AgDR-0256). A snapshot miss makes one forge call. A failure blocks.
 8. Read the PR's last 100 comments and last 100 reviews in one GraphQL call through `apexyard_gh`. Read `pageInfo.hasPreviousPage` for each list.
-9. Keep only stamps that pass the D2 parse rule and carry the head SHA. Drop a stamp from an untrusted author (D3). Drop a stamp with a non-null `lastEditedAt` (D3). A list with `hasPreviousPage` true has a cut-off time: its oldest item read. Drop each stamp older than a cut-off time. Take the latest by `createdAt` or `submittedAt`.
+9. Keep only stamps that pass the D2 parse rule and carry the head SHA. Drop a stamp from an untrusted author (D3). Drop a stamp with a non-null `lastEditedAt` (D3). A list with `hasPreviousPage` true has a cut-off time. For each list, the cut-off time is the `createdAt` of its oldest item read. Drop each stamp older than a cut-off time. Take the latest by `createdAt` or `submittedAt`.
 10. Exit 0 with an EVIDENCE line when that stamp says `WORKS`. The line names the author and the comment URL.
 11. Otherwise block. Name the missing works verdict at the head and the latest status found.
 
@@ -488,13 +490,30 @@ Merge repo. The hook takes the merge repo only from these explicit forms, in thi
 
 The hook never calls `resolve_merge_repo` for this value. Its last fallback runs `gh pr view` on the current branch of the working directory. That fallback is a forge call, and it can name the ops fork, another project or a contributor fork. A wrong repo would make step 3 exit 0 for a required project.
 
+Normalisation rule. The flag value is raw text, and `gh` accepts several spellings of one repo. GitHub slugs also ignore case. The hook normalises a value in these steps:
+
+1. Remove a scheme such as `https://` or `ssh://`, and a `git@<host>:` prefix.
+2. Remove a host segment such as `github.com/`, so that only `owner/name` stays.
+3. Remove a trailing `.git` and a trailing `/`.
+4. Change all letters to lowercase.
+
+With this rule, `-R github.com/acme/web` and `--repo Acme/Web` both match a registry entry `acme/web`.
+
+The `cd` form. `gh` does not always merge into the `origin` repo. It prefers an `upstream` remote, and `gh repo set-default` can select another remote. So the hook accepts the origin slug only when `origin` is the only remote of the clone. It blocks and asks for `--repo` in these cases:
+
+- The clone has an `upstream` remote, or any remote other than `origin`.
+- A `remote.<name>.gh-resolved` git config key names a remote other than `origin`.
+- The `cd` target is not a git work tree.
+
+These checks read local git config only (`git -C <dir> remote` and `git -C <dir> config --get-regexp`). Steps 1 to 3 still make no forge call.
+
 When no explicit form names a repo, the hook blocks and asks for `--repo`. This block applies only when the registry text has a `works_check:` token, because step 2 exits 0 first otherwise. The same block applies when `_lib-pr-repo.sh` cannot load and the command has only a `cd` target. Later steps use the same repo value for every forge call.
 
 Block message by slice. In slice 2, no tool posts a works stamp yet. The slice 2 message says that no works verdict exists at the head. It does not name `/works-check`. Slice 3 adds "Run `/works-check <pr>`" to the message. The slice 2 registry docs state that `required: true` has no supported use until slice 3 ships.
 
 AC8. A merge with an explicit repo, whose own entry has no `works_check` key, gets exit 0, no output and no forge call. This holds when another entry sets `works_check`, and when another entry has a syntax fault. A registry with no `works_check:` token changes nothing for any merge command.
 
-This design has two new blocks on the off path. Each is a departure from AC8, and AgDR-0335 decision 5 records both:
+This design has two new blocks on the off path. Each is a departure from AC8. AgDR-0335 decision 5 records both, and the owner approved them on 6 Dec 2026:
 
 - A merge command with no explicit repo blocks while any registry entry has a `works_check:` token. This applies even when the merge targets a project with no setting. On dev at `ddc94b6f`, that merge passes. `/approve-merge` always passes `--repo`, so this block applies only to a merge command typed without one.
 - A broken install where `_lib-portfolio-paths.sh` cannot load blocks. The leak hooks and `require-orbit-slice-for-ticket.sh` load the same library.
@@ -558,7 +577,7 @@ With option A, step 8 runs the works check without a question when `required` is
 Contracts:
 
 - W3C WebDriver HTTP endpoints on the container port: `/status`, `/session`, element, action, screenshot and execute calls.
-- GitHub GraphQL: one query on `repository.pullRequest` for `comments(last: 100)` and `reviews(last: 100)`. Each node gives `body`, `author.login`, `authorAssociation`, `createdAt` or `submittedAt`, `lastEditedAt` and `url`. Each list also gives `pageInfo.hasPreviousPage`. A stamp outside the last 100 items does not count. When `hasPreviousPage` is true for a list, a stamp older than the oldest item read from that list does not count either. The gate then blocks, and a new works run is necessary.
+- GitHub GraphQL: one query on `repository.pullRequest` for `comments(last: 100)` and `reviews(last: 100)`. Each node gives `body`, `author.login`, `author.__typename`, `authorAssociation`, `createdAt`, `lastEditedAt` and `url`. A review node also gives `submittedAt`. Each list also gives `pageInfo.hasPreviousPage`. A stamp outside the last 100 items does not count. When `hasPreviousPage` is true for a list, a stamp older than the `createdAt` of the oldest item read from that list does not count either. The gate then blocks, and a new works run is necessary.
 - The stamp line in D2.
 
 Authentication:
@@ -625,8 +644,8 @@ The owner decided on 5 Dec 2026 that slices 2 to 4 each get one ticket and one P
 | AC4 | Live run on a fixture PR with two scenarios. The report has one row per scenario with evidence. |
 | AC5 | Live run on a fixture app with a save button that sends no request and changes nothing. The verdict is `FAIL` and names the button, the expected effect and the actual result. |
 | AC6 | Parse cases for the stamp shape: a valid stamp, a short SHA, an uppercase SHA, an unknown status and extra text. Body cases: a stamp that does not start a line, no Salim heading, two stamps, and a quoted stamp in a Rex review. Only the valid stamp counts. |
-| AC7 | Gate cases with the setting on: `WORKS` at the head allows. No stamp blocks. `WORKS` at an older SHA blocks. A later `FAIL` at the head blocks, with comment and review stamps in `createdAt` and `submittedAt` order. An edited stamp at the head blocks. An untrusted author blocks. A forge failure blocks. A non-GitHub forge blocks. A `gh` stub that stalls makes the hook block within 20 s. Repo cases: `cd <required project> && gh pr merge <N>` resolves that project and blocks with no stamp. A merge with no repo, run from a directory whose current-branch PR belongs to another repo, blocks. Window case: a cut-off comment list drops an older `WORKS` review stamp. App case: a GraphQL `Bot` author that matches `app_slug` allows. Registry shape cases: a flow-style `repos:` list member and a block-style `repos:` list member with `required: true` each need the verdict. |
-| AC8 | Gate cases with no registry, no `works_check`, and `required: false`. A mixed registry: another entry has `required: true` and this repo has no block. A mixed, malformed registry: the same case with a malformed entry for the other project. A merge with no repo and no `works_check:` token anywhere. Each case gives exit 0, empty output, and a stub `gh` that records zero calls. The current merge-gate suites pass unchanged. |
+| AC7 | Gate cases with the setting on: `WORKS` at the head allows. No stamp blocks. `WORKS` at an older SHA blocks. A later `FAIL` at the head blocks, with comment and review stamps in `createdAt` and `submittedAt` order. An edited stamp at the head blocks. An untrusted author blocks. A forge failure blocks. A non-GitHub forge blocks. A `gh` stub that stalls makes the hook block within 20 s. Repo cases: `cd <required project> && gh pr merge <N>` resolves that project and blocks with no stamp. A merge with no repo, run from a directory whose current-branch PR belongs to another repo, blocks with zero recorded `gh` calls. `-R github.com/<owner>/<repo>` for a required project blocks with no stamp. A `--repo` value with different capitals for a required project blocks with no stamp. A `cd` into a clone with `origin` on a fork and `upstream` on the required repo blocks and asks for `--repo`. Window case: a cut-off comment list drops an older `WORKS` review stamp. App case: a GraphQL `Bot` author that matches `app_slug` allows. Registry shape cases: a flow-style `repos:` list member and a block-style `repos:` list member with `required: true` each need the verdict. |
+| AC8 | Gate cases with no registry, no `works_check`, and `required: false`. A mixed registry: another entry has `required: true` and this repo has no block. A mixed, malformed registry: the same case with a malformed entry for the other project. A merge with no repo and no `works_check:` token anywhere. A merge for `acme/web` with no entry, while `acme/web-admin` sets `required: true`. Each case gives exit 0, empty output, and a stub `gh` that records zero calls. The current merge-gate suites pass unchanged. |
 | AC9 | The diff has no change to `block-unreviewed-merge.sh`, `_lib-review-markers.sh` or the Rex marker text. The Rex suites pass. |
 | AC10 | The new test files run in `bin/run-hook-tests.sh` and have entries in `bin/hook-test-weights.txt`. |
 
@@ -636,7 +655,7 @@ Limit: AC2, AC4 and AC5 depend on agent behaviour. Static tests cannot prove the
 
 ## Open questions
 
-No owner decision stays open. The owner resolved every item on 5 Dec 2026, each as recommended.
+No owner decision stays open. The owner resolved every item below on 5 Dec 2026, each as recommended. On 6 Dec 2026 the owner approved the AC8 departure that the review added (D5, AgDR-0335 decision 5).
 
 | ID | Question | Decision, 5 Dec 2026 |
 |---|---|---|
