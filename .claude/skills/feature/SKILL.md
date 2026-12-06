@@ -132,6 +132,14 @@ Priority?
 Anything explicitly out of scope? (or press Enter to skip)
 ```
 
+### Ship plan
+
+Ask: "How does this ship safely on merge?"
+Record the answer in `## Ship plan` as a route and one line of how.
+Use `invisible`, `backward-compatible`, or `complete` from `.claude/rules/workflow-gates.md`.
+For a screen that needs later tickets, record `invisible: behind a flag` when the operator chooses that protection.
+Keep this section in resolved templates, adopter overrides, and inline fallbacks.
+
 ### 4. Resolve the feature body template
 
 Resolve the feature body template via the portfolio helper so adopter overrides win when present:
@@ -160,6 +168,9 @@ Here's the ticket I'll create:
 
 ## User Story
 As a {persona}, I want {goal} so that {benefit}.
+
+## Ship plan
+{route}: {one line of how}
 
 ## Acceptance Criteria
 - [ ] {criterion 1}

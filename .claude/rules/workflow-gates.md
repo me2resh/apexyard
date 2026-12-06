@@ -16,6 +16,21 @@
 This table is the one source for gate numbers. `CLAUDE.md` and `AGENTS.md` link here.
 [Gate state contract](../../docs/gate-state-contract.md) lists the records that the gates read and write.
 
+## Safe to deploy on merge
+
+Each ticket must be safe to deploy to production on merge.
+Record one route and one line of how in the ticket's `## Ship plan` section:
+
+- **invisible**: hide unfinished work behind a flag, an unlinked entry point, or an admin-only path.
+- **backward-compatible**: expand first, contract later for schema and API changes.
+- **complete**: deliver the whole user-visible change in one ticket.
+
+Expand adds the new shape while the running version still works.
+Contract removes the old shape after consumers stop using it.
+An unlinked route qualifies only when users cannot reach unfinished work directly.
+See [Shipping dark](../../docs/how-to/shipping-dark.md) for examples.
+This rule adds no gate or marker check.
+
 ## One Ticket at a Time
 
 Work on **one** ticket at a time. Complete it fully before starting the next. Each PR = one ticket only.
