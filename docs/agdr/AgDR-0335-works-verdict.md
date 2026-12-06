@@ -77,7 +77,7 @@ A sub-item marked "Review addition" came from the Solution Architect review of P
 12. **Flaky steps.** Salim retries a failed step once after a fresh page load. A failure on both attempts is `FAIL`. A pass on the retry counts, and the report names the flaky step.
 13. **Delivery.** Each delivery slice gets one ticket and one PR.
 
-The new gate stays inside AgDR-0267. It is opt-in and it changes no current gate. With no `works_check:` token in the registry, it blocks no command. It does not claim to stop a hostile actor. In single-account mode the verdict is a structured self-check with an audit trail, not separation of duties (AgDR-0104).
+The new gate stays inside AgDR-0267. It is opt-in and it changes no current gate. With no `works_check:` token in the registry, it blocks no command on a working install. It does not claim to stop a hostile actor. In single-account mode the verdict is a structured self-check with an audit trail, not separation of duties (AgDR-0104).
 
 ## Consequences
 

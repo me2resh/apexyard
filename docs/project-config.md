@@ -549,3 +549,14 @@ It contains `removed` and `skipped` arrays with `path` and `reason` entries.
 Skipped entries include failed removals. Exit codes match text mode.
 Apply checks only saved paths again and retains dirty worktrees.
 The schema string changes its version number only on a breaking change.
+
+## Works verdict identity
+
+A works verdict records runtime QA at one full PR head SHA.
+The optional `review_identity.app_slug` sets the trusted GitHub App login for this verdict.
+Set it when `review_identity.kind` is `github_app`.
+The gate removes a trailing `[bot]` suffix before comparing the GraphQL `Bot` login.
+An empty app slug blocks a required works check.
+Operator mode accepts OWNER, MEMBER or COLLABORATOR stamps, or the operator account that posts Rex reviews.
+The gate rejects edited comments and reviews in every mode.
+See [the registry configuration](multi-project.md#works-verdict-configuration) for the opt-in flag.
