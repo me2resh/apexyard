@@ -183,6 +183,11 @@ if grep -qE 'record-menu-approval|_lib-menu-approval|menu_approval_write_record'
   exit 2
 fi
 
+# APEXYARD_DISPATCH_GATE: Bash|gh pr merge *|require-works-verdict.sh
+# APEXYARD_DISPATCH_GATE: Bash|gh api *|require-works-verdict.sh
+# APEXYARD_DISPATCH_GATE: Bash|glab mr merge *|require-works-verdict.sh
+# APEXYARD_DISPATCH_GATE: Bash|glab api *|require-works-verdict.sh
+# APEXYARD_DISPATCH_GATE: Bash|tracker_pr_merge *|require-works-verdict.sh
 # APEXYARD_DISPATCH_GATE: Bash|*|block-protected-target-writes.sh
 # APEXYARD_DISPATCH_GATE: Bash|*|block-ambient-tracker-repo.sh
 # APEXYARD_DISPATCH_GATE: Bash|*|block-privileged-escalation.sh
@@ -443,6 +448,7 @@ run_merge_gates() {
   run_merge_gate_hook require-design-review-for-ui.sh
   run_merge_gate_hook block-merge-on-red-ci.sh
   run_merge_gate_hook require-architecture-review.sh
+  run_merge_gate_hook require-works-verdict.sh
   if [ "${_prmeta_have_snapshot:-0}" = 1 ]; then
     recheck_pr_head
   fi

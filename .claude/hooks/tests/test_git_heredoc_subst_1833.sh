@@ -95,7 +95,7 @@ ALWAYS = [
     "validate-pr-create.sh", "require-agdr-for-arch-pr.sh",
     "nudge-control-adversarial-test.sh", "block-unreviewed-merge.sh",
     "require-design-review-for-ui.sh", "block-merge-on-red-ci.sh",
-    "require-architecture-review.sh", "detect-role-trigger.sh",
+    "require-architecture-review.sh", "require-works-verdict.sh", "detect-role-trigger.sh",
 ]
 GATES = [
     "block-main-push.sh", "validate-branch-name.sh", "pre-push-gate.sh",
