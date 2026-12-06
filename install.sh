@@ -55,6 +55,8 @@ tar -xzf "$work/$name.tar.gz" -C "$work/extracted"
 mkdir -p "$prefix/share/apexyard" "$prefix/bin"
 mv "$work/extracted/$name" "$dest"
 ln -sfn "$dest/bin/apexyard" "$prefix/bin/apexyard"
+printf '%s\n' curl > "$dest/bin/install-channel"
+chmod 644 "$dest/bin/install-channel"
 # Exit 1 is a warning (for example gh missing). Only exit 2 stops here.
 rc=0
 bash "$dest/.claude/skills/preflight/preflight.sh" --dependencies || rc=$?

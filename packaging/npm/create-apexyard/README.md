@@ -18,6 +18,7 @@ Run `npx create-apexyard --help` to see every option.
 
 The CLI goes to `~/.local/share/apexyard/<tag>`.
 The launcher links `~/.local/bin/apexyard` to it.
+The launcher sets the install channel to `npx`.
 Set `APEXYARD_PREFIX` to use a different directory.
 
 ## Requirements
@@ -28,3 +29,6 @@ Set `APEXYARD_PREFIX` to use a different directory.
 
 For other paths than Homebrew, `apexyard doctor` offers missing-tool installs after an explicit yes.
 Non-interactive runs install nothing and print the required commands.
+
+`apexyard init` sends one anonymous install event to `https://apexyard.ai/i`.
+Set `APEXYARD_TELEMETRY=0` to disable the ping.
