@@ -31,7 +31,8 @@ Operator guide: [docs/harness-map.md](../../../docs/harness-map.md).
 |------|-------|---------|
 | `AGENTS.md` | Marked section only | What the repo is, rules before you build, CI commands, layout, conventions, known traps, "Keep this map current" |
 | `CLAUDE.md` | Written only when absent | The single line `@AGENTS.md` |
-| `docs/harness-map/architecture.md` | `/harness-map` | Features and tests, building blocks, rules that apply everywhere, decision records as rules, concern index, `Last verified` |
+| `docs/harness-map/architecture.md` | `/harness-map` | Features and tests, building blocks, rules that apply everywhere, concern index, `Last verified` |
+| `docs/harness-map/decision-rules.md` | `/harness-map` | Decision rules and their sources |
 | `docs/harness-map/areas/<area>.md` | `/harness-map` | One area of a large repo, with a `paths:` list |
 | `.claude/rules/harness-map-<area>.md` | Generated | Only when the repo has a `.claude/` folder |
 | `.cursor/rules/harness-map-<area>.mdc` | Generated | Only when the repo has a `.cursor/` folder |
@@ -143,7 +144,7 @@ HM="$ops_root/.claude/skills/harness-map/scripts"
 
     ```bash
     cd "$REPO" || exit 1
-    git add AGENTS.md CLAUDE.md docs/harness-map/architecture.md   # only the printed paths
+    git add AGENTS.md CLAUDE.md docs/harness-map/architecture.md docs/harness-map/decision-rules.md   # only the printed paths
     git commit -m "docs: add the harness map (AGENTS.md and docs/harness-map)"
     git push -u origin <branch>
     gh pr create --base <default-branch> --head <branch> \
@@ -171,7 +172,7 @@ HM="$ops_root/.claude/skills/harness-map/scripts"
    bash "$HM/write-map.sh" "$REPO" --refresh --notes "<notes-dir>"
    ```
 
-   The script always recomputes the CI commands, the decision-record rules, the front matter and the `Last verified` line.
+   The script recomputes CI commands unless the notes record a Commands choice. It always updates decision rules and verification metadata.
 5. Commit, push and open one PR as in `map` step 10.
 
 ## Check script
@@ -200,3 +201,27 @@ No gate blocks on the check. The `--changed` warning is advisory only.
 - `CLAUDE.md` is only a pointer. It holds no content of its own.
 - The area `paths:` lists are the neutral source for path-scoped rules. `rule-files.sh` generates harness rule files only for the harness folders that the repo already has.
 - This skill has the same shape as the other framework skills. The adapter sync scripts pick it up with no adapter change.
+
+## Compact maps
+
+`docs/harness-map/decision-rules.md` contains the decision rules and their sources.
+Search the rule files with grep by rule id, area or keyword.
+Do not read the rule files whole.
+The script reads commands from every workflow except release, deploy, publish, stale, labeler, dependabot and auto-merge workflows.
+The script still reads a workflow whose name also has a build, test or CI word.
+The script strips leading environment assignments, then keeps build, test and lint commands.
+It skips checkout, cache, install-only steps and shell setup.
+Typecheck commands use the Build row.
+
+Record human-rule references in `references.tsv` in the notes directory.
+Use one section heading, a tab, and a human rule reference per line.
+For example, use `Conventions<TAB>rule 3`, with a literal tab in place of `<TAB>`.
+Supported headings are What this repo is, Layout, Conventions, Known traps, Commands, Rules before you build, and Keep this map current.
+The generated section points to that human rule instead of repeating its text.
+Check the human text before you record a reference.
+Use `Commands<TAB>omit` to omit the Commands section.
+The generated section stores these choices in reference comments.
+Refresh keeps the choices without the notes directory.
+Supply a new references.tsv to replace all choices.
+Supply an empty references.tsv to restore the defaults.
+Decision rules always remain in their separate file.

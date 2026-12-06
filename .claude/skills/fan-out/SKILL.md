@@ -170,6 +170,7 @@ Each agent's prompt must be **self-contained**: sub-agents do not inherit the pa
 - The task description verbatim
 - Any reference paths the agent needs to read
 - The expected output format (what to return to the parent)
+- The command note in `.claude/rules/agent-role-selection.md` § "Command text in briefs"
 - For build tasks: use [the build-agent format](../../../docs/skills/build-agent-hand-back.md), including `## Decisions made for you`
 - The isolation mode selected by the orchestrator at spawn time
 - Constraints inherited from the parent (e.g. "don't push", "use specific git add")

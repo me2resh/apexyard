@@ -16,7 +16,8 @@ source "$MARKER_HOME/.claude/hooks/_lib-read-config.sh" >&2 || fail 1 'Cannot lo
 _CONFIG_ROOT_CACHE="$MARKER_HOME"
 _CONFIG_ROOT_CACHE_SET=1
 STATE=$(gh pr view "$PR" --repo "$REPO" --json state,isDraft,mergeable,headRefOid,mergeStateStatus,baseRefName) || fail 1 'Cannot read PR state.'
-jq -e '.state == "OPEN" and .isDraft == false and .mergeable != "CONFLICTING" and (.headRefOid | type == "string" and length > 0) and (.baseRefName | type == "string" and length > 0)' <<< "$STATE" >/dev/null || fail 1 'PR state does not permit approval.'
+jq -e '.state == "OPEN" and .mergeable != "CONFLICTING" and (.headRefOid | type == "string" and length > 0) and (.baseRefName | type == "string" and length > 0)' <<< "$STATE" >/dev/null || fail 1 'PR state does not permit approval.'
+IS_DRAFT=$(jq -r '.isDraft' <<< "$STATE") || fail 1 'Cannot read draft state.'
 HEAD_SHA=$(jq -r '.headRefOid' <<< "$STATE") || fail 1 'Cannot read head SHA.'
 BASE=$(jq -r '.baseRefName' <<< "$STATE") || fail 1 'Cannot read base branch.'
 REQUIRE_UP_TO_DATE=$(config_get_or '.merge.require_up_to_date' 'true') || fail 1 'Cannot read merge configuration.'
@@ -35,17 +36,26 @@ if [ "$REQUIRE_UP_TO_DATE" != false ]; then
       if [ "$REFRESH" = skippable ]; then
         printf '%s\n' 'Refresh skipped: base changes overlap no PR file, shared file pattern or mapped dependent.' >&2
       else
-        fail 10 "PR #$PR is behind its base branch ($BASE) and the base's new commits touch a file this PR shares.
-Before this can merge:
-  1. Update the branch: gh pr update-branch $PR --repo $REPO
-  2. Wait for green CI on the updated branch.
-  3. Run rex_approval_carries_over first. Request a Rex delta review unless it returns true. Write no marker by hand.
-  4. Run /approve-merge $PR again."
+        fail 10 "PR #$PR is the merge candidate. It is behind its base branch ($BASE). The base commits touch a shared file.
+Leave other waiting PRs unchanged.
+Update only this PR: gh pr update-branch $PR --repo $REPO
+Wait for green CI on the updated branch.
+Run rex_approval_carries_over before a reviewer pass.
+Request a short reviewer pass at the new head unless carry-over returns true.
+Write no marker by hand.
+Get the human approval.
+Merge no other PR between these steps.
+Run /approve-merge $PR again."
       fi
       ;;
     *) fail 11 "PR #$PR's behind-base check could not run (the compare API call failed). Retry or verify $BASE manually, then run /approve-merge again." ;;
   esac
 fi
+case "$IS_DRAFT" in
+  false) ;;
+  true) fail 1 'PR state does not permit approval. Check behind before you mark a draft PR ready. Mark the PR ready before the merge question.' ;;
+  *) fail 1 'PR state does not permit approval.' ;;
+esac
 # shellcheck source=/dev/null
 source "$MARKER_HOME/.claude/hooks/_lib-review-markers.sh" >&2 || fail 12 'Cannot load marker library.'
 PR_HOST_REPO=$(pr_base_repo "$PR" "$REPO") || fail 12 'Cannot resolve PR host repo.'

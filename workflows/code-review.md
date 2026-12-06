@@ -77,6 +77,19 @@ Closes #[ticket-id]
 4. **Check security**. Check for validation gaps, authorization errors, and leaked sensitive data.
 5. **Check tests**. Confirm that tests cover the behavior and protect against regressions. Read CI's own check-run result for the head SHA first. Run only the tests for changed files plus a fail-before proof for each new test. Check a sample of the builder's pasted evidence. Do not reproduce all of it (see `.claude/rules/pr-quality.md` § "Builder Evidence").
 
+### Draft PR with a fast CI lane (me2resh/apexyard#2162)
+
+A fast CI lane can skip the jobs that test the changed code.
+Do not approve a draft PR while the fast lane is pending.
+Do not approve a draft PR when the fast lane skipped the jobs that test the changed code.
+Post a comment that records 0 blocking findings.
+Do not write the approval marker on that first round.
+After a round with 0 blocking findings, mark the PR ready.
+The orchestrator marks the draft ready.
+A review agent does not run that command.
+Let the full lane run once.
+Then run a short final pass for the approval marker.
+
 ### Giving Feedback
 
 **Be constructive**:

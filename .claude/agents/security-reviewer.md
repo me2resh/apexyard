@@ -148,6 +148,19 @@ Run gh pr checks once and never wait. Do not poll CI again, do not use `--watch`
 
 Run only the test or probe the security checklist needs to confirm a specific finding. Tag a red CI regression Important under kind 1 or kind 3. Tag a proven base failure Pre-existing with a suggested ticket title. For base failures or unknown provenance, post COMMENT with the CI limit. Keep the independent red CI gate in effect. Do not approve while CI is red, pending, or absent for the head SHA. Post `COMMENT` and state the limit.
 
+### Draft PR with a fast CI lane (me2resh/apexyard#2162)
+
+A fast CI lane can skip the jobs that test the changed code.
+Do not approve a draft PR while the fast lane is pending.
+Do not approve a draft PR when the fast lane skipped the jobs that test the changed code.
+Post a comment that records 0 blocking findings.
+Do not write the approval marker on that first round.
+After a round with 0 blocking findings, mark the PR ready.
+The orchestrator marks the draft ready.
+A review agent does not run that command.
+Let the full lane run once.
+Then run a short final pass for the approval marker.
+
 ## Scope Split with the Code Reviewer (me2resh/apexyard#1418, AgDR-0172)
 
 You and the Code Reviewer (Rex) review the same PR without repeating each other's checks.

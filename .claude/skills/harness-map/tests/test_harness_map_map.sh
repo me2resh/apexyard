@@ -26,7 +26,7 @@ printf -- '- `src/`: the app code.\n' > "$N/layout.md"
 "$SCRIPTS/write-map.sh" "$R" --notes "$N" > "$SB/changed" 2> "$SB/err"
 rc=$?
 check 'map exits 0' test "$rc" = 0
-printf 'AGENTS.md\nCLAUDE.md\ndocs/harness-map/architecture.md\n' > "$SB/want"
+printf 'AGENTS.md\nCLAUDE.md\ndocs/harness-map/architecture.md\ndocs/harness-map/decision-rules.md\n' > "$SB/want"
 check 'map changes exactly AGENTS.md, the pointer file and the architecture map' cmp -s "$SB/changed" "$SB/want"
 check 'pointer file is one line: @AGENTS.md' test "$(cat "$R/CLAUDE.md")" = '@AGENTS.md'
 check 'AGENTS.md lists "make test" as the test command' grep -qF -- '- Test: `make test` (source: `.github/workflows/ci.yml`)' "$R/AGENTS.md"
@@ -52,8 +52,9 @@ for h in 'Features and tests' 'Building blocks' 'Rules that apply everywhere' 'C
 done
 
 # --- Scenario: decision records become rules ---
-check 'decision record becomes a rule with rule-id' grep -qF 'rule-id: docs/agdr/AgDR-0001-use-postgres' "$A"
-check 'rule line carries the record title' grep -qF -- '- AgDR-0001: Use Postgres (rule-id: docs/agdr/AgDR-0001-use-postgres)' "$A"
+D="$R/docs/harness-map/decision-rules.md"
+check 'decision record becomes a rule with rule-id' grep -qF 'rule-id: docs/agdr/AgDR-0001-use-postgres' "$D"
+check 'rule line carries the record title' grep -qF -- '- AgDR-0001: Use Postgres (rule-id: docs/agdr/AgDR-0001-use-postgres)' "$D"
 mkdir -p "$SB/adr/doc/adr"
 printf '# 1. Record decisions\n' > "$SB/adr/doc/adr/0001-record-decisions.md"
 printf '# Template\n' > "$SB/adr/doc/adr/template.md"
@@ -83,7 +84,7 @@ commit_all "$E" init
 check 'all commands read unknown when there is no CI configuration' test "$("$SCRIPTS/ci-commands.sh" "$E" | cut -f2 | sort -u)" = unknown
 "$SCRIPTS/write-map.sh" "$E" > /dev/null 2>&1
 check 'prose parts read unknown without notes' test "$(awk '/^## What this repo is$/{f=1;next} f&&NF{print;exit}' "$E/AGENTS.md")" = unknown
-check 'no decision records reads as such' grep -qx 'No decision records found.' "$E/docs/harness-map/architecture.md"
+check 'no decision records reads as such' grep -qx 'No decision records found.' "$E/docs/harness-map/decision-rules.md"
 
 # --- Line limit ---
 L="$SB/long"

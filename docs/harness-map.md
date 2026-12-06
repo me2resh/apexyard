@@ -29,6 +29,7 @@ The five scan groups are:
 | `AGENTS.md` | The skill writes only the section between `<!-- harness-map:begin -->` and `<!-- harness-map:end -->`. Text outside the markers never changes. |
 | `CLAUDE.md` | The skill writes the line `@AGENTS.md` only when the file does not exist. |
 | `docs/harness-map/architecture.md` | Features and tests, building blocks, rules, the concern index and `Last verified`. |
+| `docs/harness-map/decision-rules.md` | Decision rules and their sources. |
 | `docs/harness-map/areas/<area>.md` | One file for each area of a repo with more than 500 source files. Each has a `paths:` list. |
 | `.claude/rules/harness-map-<area>.md` | Generated from the area `paths:` list, only when the repo has a `.claude/` folder. |
 | `.cursor/rules/harness-map-<area>.mdc` | Generated from the area `paths:` list, only when the repo has a `.cursor/` folder. |
@@ -100,3 +101,27 @@ The workflow has these properties:
 - Change the map in the same PR as the code that it describes.
 - Run `/harness-map refresh` when the check reports a stale map.
 - A moved decision record changes its rule id. `refresh` writes the new id.
+
+## Compact maps
+
+`docs/harness-map/decision-rules.md` contains the decision rules and their sources.
+Search the rule files with grep by rule id, area or keyword.
+Do not read the rule files whole.
+The script reads commands from every workflow except release, deploy, publish, stale, labeler, dependabot and auto-merge workflows.
+The script still reads a workflow whose name also has a build, test or CI word.
+The script strips leading environment assignments, then keeps build, test and lint commands.
+It skips checkout, cache, install-only steps and shell setup.
+Typecheck commands use the Build row.
+
+Record human-rule references in `references.tsv` in the notes directory.
+Use one section heading, a tab, and a human rule reference per line.
+For example, use `Conventions<TAB>rule 3`, with a literal tab in place of `<TAB>`.
+Supported headings are What this repo is, Layout, Conventions, Known traps, Commands, Rules before you build, and Keep this map current.
+The generated section points to that human rule instead of repeating its text.
+Check the human text before you record a reference.
+Use `Commands<TAB>omit` to omit the Commands section.
+The generated section stores these choices in reference comments.
+Refresh keeps the choices without the notes directory.
+Supply a new references.tsv to replace all choices.
+Supply an empty references.tsv to restore the defaults.
+Decision rules always remain in their separate file.
