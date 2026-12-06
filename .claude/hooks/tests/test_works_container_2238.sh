@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory() as temp:
     git('init', '-q')
     (repo / 'works.Dockerfile').write_text('FROM fixture\n')
     (repo / 'escape.Dockerfile').symlink_to('/etc/passwd')
-    git('add', 'works.Dockerfile', 'escape.Dockerfile')
+    git('add', 'works.Dockerfile')
     tree = git('write-tree')
     fixture_env = dict(os.environ, GIT_AUTHOR_NAME='Fixture', GIT_AUTHOR_EMAIL='fixture@example.test',
                        GIT_COMMITTER_NAME='Fixture', GIT_COMMITTER_EMAIL='fixture@example.test')
@@ -42,16 +42,18 @@ with tempfile.TemporaryDirectory() as temp:
 import json, os, sys, time
 from pathlib import Path
 args = sys.argv[1:]
-with open(os.environ['CALLS'], 'a') as stream:
-    stream.write(json.dumps({'args': args, 'qa': os.environ.get('QA_VALUE'), 'failed': os.environ.get('RUN_FAIL')}) + '\\n')
+base = Path(__file__).parent.parent
+options = json.loads((base / 'options').read_text())
+with open(base / 'calls', 'a') as stream:
+    stream.write(json.dumps({'args': args, 'qa': os.environ.get('QA_VALUE'), 'failed': options.get('RUN_FAIL'), 'env': dict(os.environ)}) + '\\n')
 if args[0] == 'build':
     assert Path(args[-1], 'works.Dockerfile').is_file()
     assert Path(args[args.index('--file') + 1]).is_file()
-    if os.environ.get('BUILD_FAIL'): sys.exit(1)
-    if os.environ.get('BUILD_WAIT'): time.sleep(100)
+    if options.get('BUILD_FAIL'): sys.exit(1)
+    if options.get('BUILD_WAIT'): time.sleep(100)
 if args[0] == 'run':
     print(os.environ.get('QA_VALUE', ''), flush=True)
-    if os.environ.get('RUN_FAIL'): sys.exit(int(os.environ['RUN_FAIL']))
+    if options.get('RUN_FAIL'): sys.exit(int(options['RUN_FAIL']))
     time.sleep(100)
 ''')
     docker.chmod(0o755)
@@ -74,17 +76,25 @@ else: print('{"value":{"ready":true}}')
     source = source.replace("'/usr/bin/curl'", repr(str(curl)))
     launcher.write_text(source)
     launcher.chmod(0o755)
+    real_git = subprocess.check_output(['which', 'git'], text=True).strip()
+    probe = base / 'git-probe'
+    probe.write_text('#!/bin/sh\ncase " $* " in *" checkout "*|*" worktree add "*) exit 99;; esac\nexec ' + real_git + ' "$@"\n')
+    probe.chmod(0o755)
+    source = source.replace("['git',", '[' + repr(str(probe)) + ',')
+    launcher.write_text(source)
     original = {'head': {'sha': sha, 'repo': {'full_name': 'acme/web'}},
                 'base': {'repo': {'full_name': 'acme/web'}}, 'author_association': 'MEMBER'}
     fork = copy.deepcopy(original)
     fork['head']['repo']['full_name'] = 'outside/web'
     env = dict(os.environ, PATH=str(stubs) + ':' + os.environ['PATH'], TRUST_FILE=str(trust_file),
-               CALLS=str(calls), QA_VALUE='redact-container-2238', GH_TOKEN='do-not-forward')
+               CALLS=str(calls), QA_VALUE='redact-container-2238', GH_TOKEN='do-not-forward', GITHUB_TOKEN='github-probe', SSH_AUTH_SOCK='socket-probe',
+               AWS_SECRET_ACCESS_KEY='aws-probe', GOOGLE_TOKEN='google-probe', AZURE_TOKEN='azure-probe')
     index = 0
     def launch(kind='web', trust=fork, container=None, extra=None, **overrides):
         global index
         index += 1
         calls.write_text('')
+        (base / 'options').write_text(json.dumps(extra or {}))
         trust_file.write_text(json.dumps(trust))
         cfg = dict(kind=kind, required=True, seed='echo seed; exit 0', start='echo start; sleep 100',
                    env=['QA_VALUE'], ready='http://127.0.0.1:39872/status',
@@ -121,6 +131,11 @@ else: print('{"value":{"ready":true}}')
         (state / 'stop').touch()
         rec = finish(proc, state, 'stopped')
         build, run = (next(r for r in rec if r['args'][0] == x) for x in ('build', 'run'))
+        for record in rec:
+            observed = record['env']
+            assert not any(k.startswith(('GH_', 'GITHUB_', 'AWS_', 'GOOGLE_', 'AZURE_')) or k == 'SSH_AUTH_SOCK' for k in observed), observed
+            assert observed['HOME'] == str(state / 'home')
+            assert observed['PATH'] == '/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin'
         assert build['args'][-1] == str(state / 'worktree')
         assert '--env' not in build['args'] and '--build-arg' not in build['args']
         args = run['args']
@@ -175,6 +190,15 @@ else: print('{"value":{"ready":true}}')
     finish(proc, state, 'invalid-ready-url')
     proc, state = launch(kind='native')
     finish(proc, state, 'native-ui-not-supported')
+    assert not records()
+    # Reject an archive containing a symlink outside the build context.
+    git('add', 'escape.Dockerfile')
+    tree = git('write-tree')
+    sha = subprocess.check_output(['git', '-C', str(repo), 'commit-tree', tree, '-m', 'unsafe archive fixture'],
+                                  env=fixture_env, text=True).strip()
+    fork['head']['sha'] = sha
+    proc, state = launch(container={'dockerfile': 'escape.Dockerfile', 'app_port': 39872})
+    finish(proc, state, 'invalid-container-config')
     assert not records()
     print('PASS: build failure/timeout, app exit, seed failure, missing Docker, failed forge read, false desktop readiness, whole-run timeout, signal, invalid config, native refusal')
 PY

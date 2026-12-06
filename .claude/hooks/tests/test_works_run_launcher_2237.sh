@@ -5,6 +5,11 @@
 set -eu
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 [ -x "$root/bin/apexyard-works-run" ]
+if [ -z "${WORKS_REGRESSION:-}" ]; then
+    for regression in git-isolation head-independent missing-commit slow-add credential-names api-inputs sighup; do
+        WORKS_REGRESSION=$regression /bin/bash "$0"
+    done
+fi
 python3 - "$root" <<'PY'
 import json
 import os
@@ -86,6 +91,98 @@ with tempfile.TemporaryDirectory() as temp:
         assert result['reason'] == reason, result
         assert not (state / 'worktree').exists()
         print('PASS:', reason)
+    # Each regression can run independently against the archived base.
+    regression = os.environ.get('WORKS_REGRESSION')
+    if regression:
+        import signal
+        config()
+        if regression == 'git-isolation':
+            hooks = repo / '.githooks'
+            hooks.mkdir()
+            leak = base / 'hook-env'
+            hook = hooks / 'post-checkout'
+            hook.write_text('#!/bin/sh\nprintenv > ' + str(leak) + '\n')
+            hook.chmod(0o755)
+            git('add', '.githooks')
+            tree = git('write-tree')
+            sha = subprocess.check_output(['git', '-C', str(repo), 'commit-tree', tree, '-m', 'hook fixture'],
+                                          env=fixture_env, text=True).strip()
+            git('update-ref', 'HEAD', sha)
+            original['head']['sha'] = sha
+            git('config', 'core.hooksPath', '.githooks')
+            real_git = subprocess.check_output(['which', 'git'], text=True).strip()
+            audit = base / 'git-env'
+            wrapper = base / 'git-probe'
+            wrapper.write_text('#!/bin/sh\nprintenv >> ' + str(audit) + '\nexec ' + real_git + ' "$@"\n')
+            wrapper.chmod(0o755)
+            launcher.write_text(source.replace("['git',", '[' + repr(str(wrapper)) + ','))
+            env.update(SSH_AUTH_SOCK='socket-probe', AWS_SECRET_ACCESS_KEY='aws-probe',
+                       GOOGLE_TOKEN='google-probe', AZURE_TOKEN='azure-probe', GITHUB_TOKEN='github-probe')
+            expect('app-not-ready')
+            assert not leak.exists(), 'post-checkout hook ran'
+            observed = audit.read_text()
+            for name in ('GH_TOKEN', 'GITHUB_TOKEN', 'SSH_AUTH_SOCK', 'AWS_SECRET_ACCESS_KEY',
+                         'GOOGLE_TOKEN', 'AZURE_TOKEN', 'BASH_ENV', 'QA_VALUE'):
+                assert name + '=' not in observed, name
+            assert 'HOME=' + env['HOME'] + '\n' not in observed
+            assert 'PATH=/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin' in observed
+        elif regression == 'head-independent':
+            git('update-ref', 'HEAD', '0' * 40, sha)
+            expect('app-not-ready')
+        elif regression == 'missing-commit':
+            missing = json.loads(json.dumps(original))
+            missing['head']['sha'] = 'b' * 40
+            expect('missing-commit', missing, sha='b' * 40)
+        elif regression == 'slow-add':
+            real_git = subprocess.check_output(['which', 'git'], text=True).strip()
+            wrapper = base / 'slow-git'
+            wrapper.write_text('#!/bin/sh\n' + real_git + ' "$@"\nstatus=$?\ncase " $* " in *" worktree add "*) exec sleep 30;; esac\nexit "$status"\n')
+            wrapper.chmod(0o755)
+            launcher.write_text(source.replace("['git',", '[' + repr(str(wrapper)) + ','))
+            config(run_timeout_seconds=1)
+            before = time.monotonic()
+            proc, state = launch()
+            proc.communicate(timeout=24)
+            assert not (state / 'worktree').exists(), 'partial add survived'
+            assert json.loads((state / 'result.json').read_text())['reason'] == 'run-timeout'
+            assert time.monotonic() - before < 5, 'add ignored run deadline'
+            assert str(state / 'worktree') not in git('worktree', 'list', '--porcelain')
+        elif regression == 'credential-names':
+            for name in ('GH_TOKEN', 'GITHUB_TOKEN', 'GH_CUSTOM', 'GITHUB_CUSTOM',
+                         'SSH_AUTH_SOCK', 'AWS_SECRET_ACCESS_KEY', 'GOOGLE_TOKEN', 'AZURE_TOKEN'):
+                config(env=[name])
+                expect('unsafe-env-name')
+        elif regression == 'api-inputs':
+            expect('invalid-pr', pr='../1')
+            expect('invalid-repo', repo='acme/web/pulls')
+        elif regression == 'sighup':
+            curl.write_text('#!/bin/sh\ngrep -qx start "$HOME/../worktree/order" 2>/dev/null || exit 7\nexit 0\n')
+            config(run_timeout_seconds=10)
+            proc, state = launch()
+            for _ in range(150):
+                if (state / 'ready.json').exists() or proc.poll() is not None:
+                    break
+                time.sleep(.05)
+            assert (state / 'ready.json').exists()
+            proc.send_signal(signal.SIGHUP)
+            proc.communicate(timeout=5)
+            try:
+                assert not (state / 'worktree').exists()
+                assert json.loads((state / 'result.json').read_text())['reason'] == 'interrupted'
+            finally:
+                # The base has no HUP cleanup. Reap its fixture process and worktree.
+                child_file = state / 'worktree' / 'child'
+                if child_file.exists():
+                    child = int(child_file.read_text())
+                    try:
+                        os.killpg(os.getpgid(child), signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    git('worktree', 'remove', '--force', str(state / 'worktree'))
+        else:
+            raise AssertionError(regression)
+        print('PASS regression:', regression)
+        sys.exit(0)
     config()
     fork = json.loads(json.dumps(original))
     fork['head']['repo']['full_name'] = 'outside/web'
@@ -106,7 +203,7 @@ with tempfile.TemporaryDirectory() as temp:
     expect('head-sha-mismatch', sha='a' * 40)
     different = json.loads(json.dumps(original))
     different['head']['sha'] = 'b' * 40
-    expect('worktree-sha-mismatch', different, sha='b' * 40)
+    expect('missing-commit', different, sha='b' * 40)
     config(run_timeout_seconds=0)
     expect('invalid-run-config')
     config(env=['BASH_ENV'])

@@ -11,6 +11,7 @@ import uuid
 import subprocess
 import sys
 import tempfile
+import tarfile
 import time
 from urllib.parse import urlparse
 
@@ -20,7 +21,7 @@ FIXED_PATH = '/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin'
 
 def command(args, **kwargs):
     return subprocess.check_output(args, text=True, stderr=subprocess.DEVNULL,
-                                   timeout=20, **kwargs).strip()
+                                   timeout=kwargs.pop('timeout', 20), **kwargs).strip()
 
 
 def main():
@@ -40,13 +41,27 @@ def main():
     log = None
     secrets = []
     started = time.monotonic()
+    deadline = None
 
     def finish_signal(_signum, _frame):
         raise RuntimeError('interrupted')
 
-    signal.signal(signal.SIGTERM, finish_signal)
-    signal.signal(signal.SIGINT, finish_signal)
+    handled_signals = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
+    for sig in handled_signals:
+        signal.signal(sig, finish_signal)
+    home = state / 'home'
+    home.mkdir(mode=0o700)
+    git_env = {'PATH': FIXED_PATH, 'HOME': str(home)}
+
+    def git(*parts, timeout=20):
+        return command(['git', '-c', 'core.hooksPath=/dev/null', *parts],
+                       env=git_env, timeout=timeout)
+
     try:
+        if not re.fullmatch('[0-9]+', args.pr):
+            raise RuntimeError('invalid-pr')
+        if not re.fullmatch('[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', args.repo):
+            raise RuntimeError('invalid-repo')
         if not re.fullmatch('[0-9a-f]{40}', args.sha):
             raise RuntimeError('invalid-sha')
         config = json.loads(command(['/bin/bash', '-c',
@@ -84,8 +99,10 @@ def main():
             if not docker:
                 raise RuntimeError('no-container-runtime')
         checkout = str(Path(args.checkout).resolve())
-        if command(['git', '-C', checkout, 'rev-parse', 'HEAD']) != args.sha:
-            raise RuntimeError('worktree-sha-mismatch')
+        try:
+            git('-C', checkout, 'cat-file', '-e', args.sha + '^{commit}')
+        except subprocess.CalledProcessError:
+            raise RuntimeError('missing-commit')
         for key in ('ready_timeout_seconds', 'run_timeout_seconds'):
             if type(config[key]) is not int or config[key] <= 0:
                 raise RuntimeError('invalid-run-config')
@@ -100,13 +117,13 @@ def main():
             raise RuntimeError('invalid-ready-url')
         if container_mode and (url.port != port or url.hostname != '127.0.0.1'):
             raise RuntimeError('invalid-ready-url')
-        home = state / 'home'
-        home.mkdir(mode=0o700)
         env = {'PATH': FIXED_PATH, 'HOME': str(home)}
         for name in config['env']:
             if not isinstance(name, str) or not re.fullmatch('[A-Za-z_][A-Za-z0-9_]*', name):
                 raise RuntimeError('invalid-env-name')
-            if name in ('PATH', 'HOME', 'BASH_ENV', 'ENV', 'SHELLOPTS', 'BASHOPTS') or name.startswith(('LD_', 'DYLD_')):
+            if (name in ('PATH', 'HOME', 'BASH_ENV', 'ENV', 'SHELLOPTS', 'BASHOPTS',
+                         'SSH_AUTH_SOCK')
+                    or name.startswith(('LD_', 'DYLD_', 'GH_', 'GITHUB_', 'AWS_', 'GOOGLE_', 'AZURE_'))):
                 raise RuntimeError('unsafe-env-name')
             if name in os.environ:
                 env[name] = os.environ[name]
@@ -123,10 +140,30 @@ def main():
                            '--max-time', '1', config['ready']], env=env).returncode == 0:
             raise RuntimeError('ready-port-in-use')
         check_time()
-        command(['git', '-C', checkout, 'worktree', 'add', '--detach', str(worktree), args.sha])
-        added = True
-        if command(['git', '-C', str(worktree), 'rev-parse', 'HEAD']) != args.sha:
-            raise RuntimeError('worktree-sha-mismatch')
+        if container_mode:
+            # Archive data without checking out PR code or running checkout filters.
+            worktree.mkdir(mode=0o700)
+            with tempfile.TemporaryFile() as archive:
+                subprocess.run(['git', '-c', 'core.hooksPath=/dev/null', '-C', checkout,
+                                'archive', '--format=tar', args.sha], env=git_env,
+                               stdout=archive, stderr=subprocess.DEVNULL, check=True,
+                               timeout=max(0.01, deadline - time.monotonic()))
+                archive.seek(0)
+                try:
+                    with tarfile.open(fileobj=archive) as contents:
+                        for member in contents:
+                            check_time()
+                            contents.extract(member, worktree, filter='data')
+                except tarfile.TarError:
+                    raise RuntimeError('invalid-container-config')
+        else:
+            added = True  # Removal must also cover a partial or interrupted add.
+            git('-C', checkout, 'worktree', 'add', '--detach', '--no-checkout', str(worktree), args.sha,
+                timeout=max(0.01, deadline - time.monotonic()))
+            git('-C', str(worktree), 'checkout', '--detach', args.sha,
+                timeout=max(0.01, deadline - time.monotonic()))
+            if git('-C', str(worktree), 'rev-parse', 'HEAD') != args.sha:
+                raise RuntimeError('worktree-sha-mismatch')
         log = tempfile.TemporaryFile()
 
         def launch_command(argv, process_env):
@@ -148,7 +185,7 @@ def main():
             image = 'apexyard-works:' + suffix
             container_name = 'apexyard-works-' + suffix
             build = launch_command([docker, 'build', '--file', str(candidate),
-                                    '--tag', image, str(worktree)], os.environ.copy())
+                                    '--tag', image, str(worktree)], git_env)
             while build.poll() is None:
                 check_time()
                 time.sleep(0.1)
@@ -164,7 +201,7 @@ def main():
             run.extend(['--entrypoint', '/bin/sh', image, '-c',
                         'if [ -n "$1" ]; then /bin/sh -c "$1" || exit 76; fi; exec /bin/sh -c "$2"',
                         'works-run', config['seed'], config['start']])
-            app = launch_command(run, dict(os.environ, **{k: env[k] for k in config['env'] if k in env}))
+            app = launch_command(run, env)
         else:
             if config['seed']:
                 seed = launch(config['seed'])
@@ -206,7 +243,12 @@ def main():
         reason = 'stopped'
     except (RuntimeError, subprocess.SubprocessError, ValueError, KeyError, TypeError, OSError) as error:
         reason = str(error) if isinstance(error, RuntimeError) else 'launcher-error'
+        if (isinstance(error, subprocess.TimeoutExpired) and deadline is not None
+                and time.monotonic() >= deadline):
+            reason = 'run-timeout'
     finally:
+        for sig in handled_signals:
+            signal.signal(sig, signal.SIG_IGN)
         for process in reversed(processes):
             try:
                 os.killpg(process.pid, signal.SIGKILL)
@@ -219,7 +261,7 @@ def main():
                 if not operation:
                     continue
                 try:
-                    cleanup = subprocess.run(operation, stdout=subprocess.DEVNULL,
+                    cleanup = subprocess.run(operation, env=git_env, stdout=subprocess.DEVNULL,
                                              stderr=subprocess.DEVNULL, timeout=20)
                     if cleanup.returncode and reason == 'stopped':
                         reason = 'cleanup-failed'
@@ -229,13 +271,16 @@ def main():
         if added:
             try:
                 cleanup = subprocess.run(
-                    ['git', '-C', args.checkout, 'worktree', 'remove', '--force', str(worktree)],
+                    ['git', '-c', 'core.hooksPath=/dev/null', '-C', args.checkout,
+                     'worktree', 'remove', '--force', str(worktree)], env=git_env,
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
                 if cleanup.returncode and reason == 'stopped':
                     reason = 'cleanup-failed'
             except (subprocess.SubprocessError, OSError):
                 if reason == 'stopped':
                     reason = 'cleanup-failed'
+        if container_name or (worktree.exists() and not added):
+            shutil.rmtree(worktree, ignore_errors=True)
         if log:
             log.seek(0)
             output = log.read().decode(errors='replace')
