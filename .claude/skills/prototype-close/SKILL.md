@@ -10,7 +10,7 @@ Writing: read docs/skills/shared/writing-rule.md before you write a durable arti
 # /prototype-close: Deprecated Alias for `/prototype --close`
 
 `/prototype-close` has deprecated status (me2resh/apexyard#2028). Use `/prototype --close`.
-This alias ships deprecated in v5.11.0. v5.12.0 removes it.
+This alias ships deprecated in v6.0.0. v6.1.0 removes it.
 This alias reads a file. It does not run `/prototype`, so `Skill(prototype-close)` is enough for the alias. The new command `/prototype --close` runs `/prototype` and needs `Skill(prototype)`.
 
 ## Usage
@@ -26,7 +26,7 @@ This alias reads a file. It does not run `/prototype`, so `Skill(prototype-close
 
    ```
    Note: /prototype-close is deprecated. Use /prototype --close --promote|--discard [ticket].
-   v5.12.0 removes the alias. The new command needs a Skill(prototype) permission.
+   v6.1.0 removes the alias. The new command needs a Skill(prototype) permission.
    ```
 
 2. Read the mode file in this table. Use the ops-root path, or the path relative to this skill's directory:

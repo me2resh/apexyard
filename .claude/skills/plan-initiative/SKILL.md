@@ -413,11 +413,24 @@ skill_marker=$(active_issue_skill_marker_path "$marker_home") || { echo "A sessi
 echo "plan-initiative" > "$skill_marker"
 ```
 
-For each accepted milestone, build the Feature body with the sections that `validate-issue-structure.sh` requires. Use topological order to file blockers before their dependants:
+For each accepted milestone, ask: "How does this ship safely on merge?"
+Record the answer in `## Ship plan` as a route and one line of how.
+Use `invisible`, `backward-compatible`, or `complete` from `.claude/rules/workflow-gates.md`.
+Resolve `tickets/feature.md` through `portfolio_resolve_template` when filing each milestone.
+File the resolved Feature template body, including its Scenarios and Glossary sections.
+Use the inline body below only when the resolver returns no template.
+Keep the Ship plan section in adopter overrides and the inline fallback.
+
+Build each Feature body with the sections that `validate-issue-structure.sh` requires.
+File blockers before their dependants.
+The inline fallback follows:
 
 ```markdown
 ## User Story
 As an operator working on the {initiative-name} initiative, I want {milestone-name} so that {success criterion}.
+
+## Ship plan
+{route}: {one line of how}
 
 ## Acceptance Criteria
 - [ ] {success criterion as a checkbox}
