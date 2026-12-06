@@ -22,10 +22,10 @@ is_merge_command "$command" || exit 0
 load_lib _lib-portfolio-paths.sh
 registry=$(portfolio_registry) || blocked 'Cannot resolve the works registry.'
 [ -f "$registry" ] || exit 0
-scan_rc=0
-grep -Fq 'works_check:' "$registry" || scan_rc=$?
-[ "$scan_rc" != 1 ] || exit 0
-[ "$scan_rc" = 0 ] || blocked 'Cannot read the works registry.'
+# A YAML comment never turns the gate on. Drop full-line and trailing
+# comments, then look for the key in any form (plain, quoted, flow).
+scan=$(sed -e 's/^[[:space:]]*#.*//' -e 's/[[:space:]]#.*//' "$registry") || blocked 'Cannot read the works registry.'
+case "$scan" in *works_check*) : ;; *) exit 0 ;; esac
 
 repo=$(extract_explicit_repo_from_command "$command")
 if [ -z "$repo" ]; then
@@ -68,7 +68,7 @@ candidate=$(awk -v want="$repo" '
   { all=all $0 "\n" }
   /^  - name:/ { emit(); active=1 }
   active { block=block $0 "\n" }
-  /^    works_check:/ { setting=1 }
+  /^    ["\047]?works_check["\047]?[[:space:]]*:/ { setting=1 }
   /^    repo:/ { s=$0; sub(/^    repo:[[:space:]]*/,"",s); if(norm(s)==want) hit=1; next }
   /^    repos:[[:space:]]*(#.*)?$/ { inrepos=1; next }
   inrepos && /^      - / { s=$0; sub(/^      - /,"",s); if(norm(s)==want) hit=1; next }
