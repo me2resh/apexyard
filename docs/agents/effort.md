@@ -50,6 +50,7 @@ An agent uses the effort of its tier unless the map gives an agent effort.
 | Product Manager | build | medium | Authors requirements, the roadmap, and research (AgDR-0301). The human approver makes the strategy decision. |
 | QA Engineer | build | medium | Runs exact-commit checks before merge. |
 | Dependency Auditor | build | unset | Retains inherited effort for utility checks. |
+| Bulk Reader (Sami) | build | unset | Summarizes supplied files for focused questions. |
 
 No shipped agent uses the `light` tier after AgDR-0301. The tier stays in the map for adopter routing and future agents.
 

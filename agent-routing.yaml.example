@@ -2,8 +2,9 @@
 # ApexYard agent-routing config — adopter's per-agent model + endpoint overrides
 # =============================================================================
 #
-# This file is the **adopter customisation surface** for ApexYard's 15
-# Claude Code sub-agents (10 role-derived personas + 5 utility and review agents, AgDR-0301).
+# This file is the **adopter customisation surface** for ApexYard's 16
+# Claude Code sub-agents (10 role-derived personas + 6 utility and review agents).
+# AgDR-0301 records the previous roster. AgDR-0334 adds the sixteenth agent.
 # It lets you override the framework's shipped per-agent model defaults
 # (e.g. switch the QA Engineer from Sonnet to Opus, or route the Data
 # Engineer through a local Ollama endpoint) in ONE central file kept in
@@ -178,3 +179,8 @@ agents: {}
 #       model: opus
 #       timeout_seconds: 180     # framework default is 60s; allow
 #                                # deeper adversarial exploration
+
+# Bulk reader: adopters who pay per token can route it to a smaller model.
+#   agents:
+#     bulk-reader:
+#       model: haiku
