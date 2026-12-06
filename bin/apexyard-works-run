@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Run trusted web PR code at an exact SHA (AgDR-0335, host slice)."""
+"""Run web or Linux desktop web view PR code at an exact SHA (AgDR-0335)."""
 import argparse
 import json
 import os
 from pathlib import Path
 import re
 import signal
+import shutil
+import uuid
 import subprocess
 import sys
 import tempfile
@@ -31,6 +33,9 @@ def main():
     processes = []
     worktree = state / 'worktree'
     added = False
+    docker = None
+    container_name = None
+    image = None
     reason = 'launcher-error'
     log = None
     secrets = []
@@ -47,10 +52,11 @@ def main():
         config = json.loads(command(['/bin/bash', '-c',
             '. "$1/.claude/hooks/_lib-works-verdict.sh"; works_config "$(cat "$2")" "$3"',
             'works-run', str(ROOT), args.registry, args.repo.lower()]))
-        if config['kind'] != 'web':
+        if config['kind'] not in ('web', 'desktop-webview'):
             raise RuntimeError('native-ui-not-supported' if config['kind'] == 'native'
-                               else 'container-mode-not-supported')
+                               else 'invalid-run-config')
         # Trust comes from the forge, never a caller-supplied boolean.
+        trust = None
         try:
             trust = json.loads(command(['gh', 'api', f'repos/{args.repo}/pulls/{args.pr}']))
             trusted = (trust['head']['repo']['full_name'].lower() == args.repo.lower()
@@ -58,10 +64,25 @@ def main():
                        and trust['author_association'] in ('OWNER', 'MEMBER', 'COLLABORATOR'))
         except (subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError, OSError):
             trusted = False
-        if not trusted:
-            raise RuntimeError('untrusted-needs-container')
-        if trust['head']['sha'] != args.sha:
+        container_mode = config['kind'] == 'desktop-webview' or not trusted
+        if (isinstance(trust, dict) and isinstance(trust.get('head'), dict)
+                and trust['head'].get('sha', args.sha) != args.sha):
             raise RuntimeError('head-sha-mismatch')
+        if container_mode:
+            container = config.get('container')
+            if not isinstance(container, dict):
+                raise RuntimeError('invalid-container-config')
+            port_key = 'webdriver_port' if config['kind'] == 'desktop-webview' else 'app_port'
+            port = container.get(port_key)
+            if type(port) is not int or not 1 <= port <= 65535:
+                raise RuntimeError('invalid-container-config')
+            dockerfile = container.get('dockerfile')
+            if (not isinstance(dockerfile, str) or not dockerfile
+                    or Path(dockerfile).is_absolute() or '..' in Path(dockerfile).parts):
+                raise RuntimeError('invalid-container-config')
+            docker = shutil.which('docker')
+            if not docker:
+                raise RuntimeError('no-container-runtime')
         checkout = str(Path(args.checkout).resolve())
         if command(['git', '-C', checkout, 'rev-parse', 'HEAD']) != args.sha:
             raise RuntimeError('worktree-sha-mismatch')
@@ -76,6 +97,8 @@ def main():
             raise RuntimeError('invalid-ready-url')
         url = urlparse(config['ready'])
         if url.scheme not in ('http', 'https') or url.hostname not in ('127.0.0.1', 'localhost', '::1'):
+            raise RuntimeError('invalid-ready-url')
+        if container_mode and (url.port != port or url.hostname != '127.0.0.1'):
             raise RuntimeError('invalid-ready-url')
         home = state / 'home'
         home.mkdir(mode=0o700)
@@ -106,37 +129,73 @@ def main():
             raise RuntimeError('worktree-sha-mismatch')
         log = tempfile.TemporaryFile()
 
-        def launch(script):
+        def launch_command(argv, process_env):
             check_time()
-            process = subprocess.Popen(['/bin/bash', '--noprofile', '--norc', '-c', script],
-                                       cwd=worktree, env=env, stdout=log, stderr=log,
+            process = subprocess.Popen(argv,
+                                       cwd=worktree, env=process_env, stdout=log, stderr=log,
                                        start_new_session=True)
             processes.append(process)
             return process
 
-        if config['seed']:
-            seed = launch(config['seed'])
-            while seed.poll() is None:
+        def launch(script):
+            return launch_command(['/bin/bash', '--noprofile', '--norc', '-c', script], env)
+
+        if container_mode:
+            candidate = (worktree / dockerfile).resolve()
+            if worktree.resolve() not in candidate.parents or not candidate.is_file():
+                raise RuntimeError('invalid-container-config')
+            suffix = uuid.uuid4().hex
+            image = 'apexyard-works:' + suffix
+            container_name = 'apexyard-works-' + suffix
+            build = launch_command([docker, 'build', '--file', str(candidate),
+                                    '--tag', image, str(worktree)], os.environ.copy())
+            while build.poll() is None:
                 check_time()
                 time.sleep(0.1)
-            if seed.returncode:
-                raise RuntimeError('seed-failed')
-        app = launch(config['start'])
+            check_time()
+            if build.returncode:
+                raise RuntimeError('container-build-failed')
+            # No host mounts, socket, build secrets, or inherited container environment.
+            run = [docker, 'run', '--rm', '--name', container_name,
+                   '--publish', f'127.0.0.1:{port}:{port}']
+            for name in config['env']:
+                if name in env:
+                    run.extend(['--env', name])
+            run.extend(['--entrypoint', '/bin/sh', image, '-c',
+                        'if [ -n "$1" ]; then /bin/sh -c "$1" || exit 76; fi; exec /bin/sh -c "$2"',
+                        'works-run', config['seed'], config['start']])
+            app = launch_command(run, dict(os.environ, **{k: env[k] for k in config['env'] if k in env}))
+        else:
+            if config['seed']:
+                seed = launch(config['seed'])
+                while seed.poll() is None:
+                    check_time()
+                    time.sleep(0.1)
+                if seed.returncode:
+                    raise RuntimeError('seed-failed')
+            app = launch(config['start'])
         ready_deadline = time.monotonic() + config['ready_timeout_seconds']
         while True:
             check_time()
             if app.poll() is not None:
-                raise RuntimeError('app-not-ready')
+                raise RuntimeError('seed-failed' if container_mode and app.returncode == 76 else 'app-not-ready')
             if time.monotonic() >= ready_deadline:
                 raise RuntimeError('app-not-ready')
             remaining = min(deadline, ready_deadline) - time.monotonic()
-            result = subprocess.run(['/usr/bin/curl', '--noproxy', '*', '-fsS', '-o', '/dev/null',
+            result = subprocess.run(['/usr/bin/curl', '--noproxy', '*', '-fsS',
                                      '--max-time', str(max(0.01, min(1, remaining))), config['ready']],
-                                    env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                    env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
             if result.returncode == 0:
-                break
+                if config['kind'] != 'desktop-webview':
+                    break
+                try:
+                    if json.loads(result.stdout)['value']['ready'] is True:
+                        break
+                except (ValueError, KeyError, TypeError):
+                    pass
             time.sleep(0.1)
-        (state / 'ready.json').write_text(json.dumps({'sha': args.sha, 'url': config['ready']}))
+        (state / 'ready.json').write_text(json.dumps({'sha': args.sha, 'url': config['ready'],
+            'kind': config['kind'], 'mode': 'container' if container_mode else 'host'}))
         print(json.dumps({'status': 'READY', 'sha': args.sha, 'url': config['ready']}), flush=True)
         while not (state / 'stop').exists():
             check_time()
@@ -154,6 +213,19 @@ def main():
             except ProcessLookupError:
                 pass
             process.wait()
+        if docker:
+            for operation in ([docker, 'rm', '--force', container_name] if container_name else [],
+                              [docker, 'image', 'rm', '--force', image] if image else []):
+                if not operation:
+                    continue
+                try:
+                    cleanup = subprocess.run(operation, stdout=subprocess.DEVNULL,
+                                             stderr=subprocess.DEVNULL, timeout=20)
+                    if cleanup.returncode and reason == 'stopped':
+                        reason = 'cleanup-failed'
+                except (subprocess.SubprocessError, OSError):
+                    if reason == 'stopped':
+                        reason = 'cleanup-failed'
         if added:
             try:
                 cleanup = subprocess.run(

@@ -89,18 +89,18 @@ with tempfile.TemporaryDirectory() as temp:
     config()
     fork = json.loads(json.dumps(original))
     fork['head']['repo']['full_name'] = 'outside/web'
-    expect('untrusted-needs-container', fork)
+    expect('invalid-container-config', fork)
     for field in ('head', 'author_association'):
         missing = dict(original)
         del missing[field]
-        expect('untrusted-needs-container', missing)
+        expect('invalid-container-config', missing)
     malformed = json.loads(json.dumps(original))
     malformed['head']['repo']['full_name'] = None
-    expect('untrusted-needs-container', malformed)
+    expect('invalid-container-config', malformed)
     outside = dict(original, author_association='CONTRIBUTOR')
-    expect('untrusted-needs-container', outside)
+    expect('invalid-container-config', outside)
     (stubs / 'gh').write_text('#!/bin/sh\nexit 1\n')
-    expect('untrusted-needs-container')
+    expect('invalid-container-config')
     (stubs / 'gh').write_text('#!/bin/sh\ncat "$TRUST_FILE"\n')
     expect('invalid-sha', sha='123')
     expect('head-sha-mismatch', sha='a' * 40)
@@ -116,7 +116,7 @@ with tempfile.TemporaryDirectory() as temp:
     config(ready='https://example.test/health')
     expect('invalid-ready-url')
     config(kind='desktop-webview')
-    expect('container-mode-not-supported')
+    expect('invalid-container-config')
     config()
     expect('app-not-ready')
     curl.write_text('#!/bin/sh\ngrep -qx start "$HOME/../worktree/order" 2>/dev/null || exit 7\necho ready >> "$HOME/../worktree/order"\nexit 0\n')

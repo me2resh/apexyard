@@ -1,6 +1,6 @@
 ---
 name: works-check
-description: Check a running web PR at its exact head SHA and post Salim's works verdict.
+description: Check a running web or Linux desktop web view PR at its exact head SHA and post Salim's works verdict.
 argument-hint: <pr>
 ---
 
@@ -28,11 +28,11 @@ Do not read run commands from the PR checkout.
 An unreadable config gives `INCOMPLETE` with `reason=invalid-run-config`.
 An absent block gives `INCOMPLETE` with `reason=no-run-config`.
 `kind: native` gives `INCOMPLETE: native UI not supported yet`, with `reason=native-ui-not-supported`.
-`kind: desktop-webview` gives `INCOMPLETE` with `reason=container-mode-not-supported` until slice 4.
+Native UI never requires the check, including with `required: true`.
 A missing or empty PR `## Scenarios` section gives `INCOMPLETE` with `reason=no-scenarios`.
 The literal `none (no behaviour change)` requires the smoke run below.
 
-## Run the web app
+## Run the app
 
 Use a local checkout whose HEAD equals the full forge head SHA.
 Resolve that commit locally without executing checkout code.
@@ -48,10 +48,20 @@ Start the launcher as a background tool session:
 ```
 
 The launcher independently reads GitHub trust metadata.
-A fork, outside author, or failed trust lookup gives `INCOMPLETE` with `reason=untrusted-needs-container`.
-Do not bypass this refusal or run those commands yourself.
+A fork, outside author, or failed trust lookup requires container mode for web apps.
+Desktop web view apps always require container mode.
+Never run their seed or start commands on the host.
+Missing container settings give `INCOMPLETE` with `reason=invalid-container-config`.
+Missing Docker gives `INCOMPLETE` with `reason=no-container-runtime`.
+Use `templates/works/web.Dockerfile` or `templates/works/desktop-webview.Dockerfile` as a project reference.
+The Dockerfile builds dependencies and the app from the detached worktree.
+The container runs registry seed, then start, without host mounts or the Docker socket.
+Web start must listen on `0.0.0.0` inside the container.
+The launcher publishes `container.app_port` or `container.webdriver_port` on `127.0.0.1` only.
+Set `ready` to that loopback port.
+Desktop readiness requires WebDriver `value.ready` to equal `true`.
 The launcher creates a detached worktree and a scratch HOME.
-It uses `env -i` semantics: fixed PATH, scratch HOME, and declared environment names only.
+Host mode uses `env -i` semantics: fixed PATH, scratch HOME, and declared environment names only.
 It runs seed, start, and the ready check in that order.
 It refuses a checkout or forge head at another SHA.
 Read `ready.json` before opening the app.
@@ -63,8 +73,12 @@ The whole-run limit defaults to 1800 seconds and includes the scenario walk and 
 
 Spawn `qa-engineer`, Salim, with the exact SHA, ready URL, PR scenarios, diff, and linked criteria.
 Require the role's **Works verdict** procedure.
-Salim uses browser MCP tools for rendered evidence.
-A missing browser tool gives `INCOMPLETE`, never inferred success.
+For `kind: web`, Salim uses browser MCP tools on the ready URL, including container mode.
+For `kind: desktop-webview`, Salim uses `bin/apexyard-wd` on the published WebDriver port.
+Supply project-specific session capabilities and the application binary path from the container build.
+Read `templates/works/README.md` for the fixed client commands.
+Require `end` before creating `$state/stop`, including failure paths.
+A missing browser tool or failed WebDriver session gives `INCOMPLETE`, never inferred success.
 Require one result per PR scenario and evidence for each result.
 Require a control sweep of touched pages, including every new or changed control.
 For `none (no behaviour change)`, require start, ready, and a touched-page sweep.
