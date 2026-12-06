@@ -71,12 +71,29 @@ to record your agent tool. Add `--dry-run` to see the plan only.
 To update later, run `apexyard update`. It shows which files change and who
 owns them, then starts `/update`. Use `apexyard update --check` to preview only.
 
-The install ping is a dry run in this release. `apexyard init` prints the install event and sends nothing.
-The CLI sends the event only when you set `APEXYARD_TELEMETRY_URL` to an endpoint.
-The event has four fields: a random install id, the CLI version, your operating system, and the agent tool.
-It never holds a repo, organisation, user name, path or code.
-Set `APEXYARD_TELEMETRY=0` to switch the ping off. The CLI prints a notice on first run.
-The notice says what happens in your setup: the CLI sends nothing, or it sends the four fields to your endpoint.
+An install ping is one anonymous event that `apexyard init` sends.
+The default endpoint is `https://apexyard.ai/i`.
+The ping has five fields.
+The fields are a random install id, the CLI version, your operating system, the agent tool, and the install channel.
+The install channel is `brew`, `npx`, `curl`, or `unknown`.
+Homebrew sets the channel to `brew`.
+The npm launcher sets the channel to `npx`.
+The curl installer sets the channel to `curl`.
+The ping never holds a repository, organisation, user name, path, or code.
+The service stores no IP address.
+The website's CDN access logs record the IP of each request for 90 days.
+Set `APEXYARD_TELEMETRY_URL` to send the ping to another endpoint.
+Set `APEXYARD_TELEMETRY` to `0`, `false`, `off`, or `no` to switch the ping off.
+These values ignore letter case.
+`DO_NOT_TRACK=1` also switches the ping off.
+On the first run, the CLI prints a notice.
+The notice names the five fields, the endpoint, and the opt-out.
+The ping becomes a dry run when `CI` is `true`, `1`, `yes`, or `on`, ignoring letter case.
+A nonempty `JENKINS_URL`, `TF_BUILD`, or `GITHUB_ACTIONS` also selects a dry run.
+`APEXYARD_TELEMETRY_DRY_RUN` selects a dry run for `1`, `true`, `TRUE`, `yes`, or `YES`.
+These dry-run rules apply only to the default endpoint.
+The CLI prints the event and sends nothing in that mode.
+A custom `APEXYARD_TELEMETRY_URL` still receives the event.
 
 Go to Step 2.
 
