@@ -25,6 +25,14 @@ function finish(result, label) {
   process.exit(result.status === null ? 1 : result.status);
 }
 
+function cliEnv() {
+  return Object.assign({}, process.env, { APEXYARD_INSTALL_CHANNEL: 'npx' });
+}
+
+function writeInstallChannel(dir) {
+  fs.writeFileSync(path.join(dir, 'bin', 'install-channel'), 'npx\n', { mode: 0o644 });
+}
+
 // Read the bundled archive and refuse it unless it matches the stamped hash.
 function verifiedArchive() {
   const tag = typeof pin.tag === 'string' ? pin.tag : '';
@@ -65,7 +73,7 @@ if (has('-h', '--help')) {
   let result;
   try {
     const release = extract(data, tag, work);
-    result = spawnSync('bash', [path.join(release, 'bin', 'apexyard'), 'init', '--help'], { stdio: 'inherit' });
+    result = spawnSync('bash', [path.join(release, 'bin', 'apexyard'), 'init', '--help'], { stdio: 'inherit', env: cliEnv() });
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }
@@ -112,6 +120,7 @@ if (current === null || current.isSymbolicLink()) {
 } else {
   console.error(`create-apexyard: ${link} is not a symlink. It was not changed.`);
 }
+writeInstallChannel(dest);
 
 // Exit 1 is a warning (for example gh missing). Only exit 2 stops init.
 const check = spawnSync('bash', [path.join(dest, '.claude', 'skills', 'preflight', 'preflight.sh'), '--dependencies'], { stdio: 'inherit' });
@@ -121,7 +130,7 @@ if (check.error || (check.status !== 0 && check.status !== 1)) finish(check, 'de
 // git clone fails when the tag is missing, and init then removes the folder.
 // An explicit --ref from the caller wins.
 const ref = args.includes('--ref') ? [] : ['--ref', tag];
-const init = spawnSync('bash', [cli, 'init', ...ref, ...args], { stdio: 'inherit' });
+const init = spawnSync('bash', [cli, 'init', ...ref, ...args], { stdio: 'inherit', env: cliEnv() });
 const bin = path.join(prefix, 'bin');
 if (!(process.env.PATH || '').split(path.delimiter).includes(bin)) {
   console.error(`create-apexyard: add this directory to PATH to run apexyard later: ${bin}`);

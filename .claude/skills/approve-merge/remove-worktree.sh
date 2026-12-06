@@ -2,6 +2,9 @@
 # Offer and perform the removal of a merged PR's linked worktree.
 #
 # Usage:
+#   remove-worktree.sh list-finished <source-tree> <branch> --merged-head <sha>
+#   remove-worktree.sh remove-finished <source-tree> <path> <branch> --merged-head <sha>
+#   Finished modes require agent paths and an exact final head or remote preservation.
 #   remove-worktree.sh list   <source-tree> <merged-head-branch> [--merged-head <sha>]
 #   remove-worktree.sh remove <source-tree> <worktree-path> <merged-head-branch> [--merged-head <sha>]
 #   remove-worktree.sh list-copies <source-tree> --merged-head <sha> [--pr-commit <sha>]...
@@ -71,6 +74,11 @@ done
 unset _git_local_env _git_var
 
 MODE="${1:-}"
+EXACT_HEAD=0
+case "$MODE" in
+  list-finished) MODE=list; EXACT_HEAD=1 ;;
+  remove-finished) MODE=remove; EXACT_HEAD=1 ;;
+esac
 SOURCE="${2:-}"
 ARG="${3:-}"
 MERGED_BRANCH="${4:-}"
@@ -200,7 +208,7 @@ fi
 # Inspect without refreshing the index, starting FSMonitor or hiding work.
 preservation_state() {
   local path="$1" status ahead
-  if ! status=$(GIT_OPTIONAL_LOCKS=0 git -c core.fsmonitor=false -C "$path" status --porcelain --untracked-files=normal 2>/dev/null); then
+  if ! status=$(GIT_OPTIONAL_LOCKS=0 git -c core.fsmonitor=false -C "$path" status --porcelain --untracked-files=all -- . ":(exclude).claude/session/" 2>/dev/null); then
     printf 'unknown:checkout unknown\n'
     return
   fi
@@ -224,6 +232,16 @@ refusal_for() {
   # cannot run, so every candidate is refused.
   if [ -z "$SESSION_TREE" ] || [ -z "$OPS_REAL" ]; then echo "cannot tell the session's own tree or the ops root"; return; fi
   [ "$i" != 0 ] || { echo "main worktree"; return; }
+  if [ "$EXACT_HEAD" = 1 ]; then
+    local main_path
+    main_path=${WT_PATHS[0]}
+    case "$real" in "$main_path.worktrees/"*|"$main_path/.claude/worktrees/"*) ;;
+      *) echo "outside agent worktree paths"; return ;;
+    esac
+    if [ -n "$(find "$real" -name .env -print -quit)" ]; then
+      echo ".env present"; return
+    fi
+  fi
   [ "${WT_LOCKED[$i]}" != 1 ] || { echo "locked"; return; }
   [ -z "$SESSION_TREE" ] || [ "$real" != "$SESSION_TREE" ] || { echo "the session's own tree"; return; }
   case "$OPS_REAL/" in
@@ -245,7 +263,10 @@ refusal_for() {
     dirty) echo "uncommitted changes" ;;
     unknown:*) echo "preservation $preservation" ;;
     unpushed)
-      if [ -n "$MERGED_HEAD" ] && git -C "$p" merge-base --is-ancestor HEAD "$MERGED_HEAD" 2>/dev/null; then
+      if [ -n "$MERGED_HEAD" ] && {
+        { [ "$EXACT_HEAD" = 1 ] && [ "$(git -C "$p" rev-parse HEAD)" = "$MERGED_HEAD" ]; } ||
+        { [ "$EXACT_HEAD" = 0 ] && git -C "$p" merge-base --is-ancestor HEAD "$MERGED_HEAD" 2>/dev/null; };
+      }; then
         return
       fi
       echo "unpushed commits" ;;
@@ -314,6 +335,17 @@ remove_checked() {
     fi
     released_own=1
   fi
+  # Only disposable session state is excluded from the clean check.
+  # Refuse tracked session files before deleting this folder.
+  if [ -n "$(git -C "$path" ls-files -- .claude/session)" ]; then
+    echo "remove-worktree: refused, tracked session files: $path" >&2
+    exit 1
+  fi
+  if [ -L "$path/.claude" ] || [ -L "$path/.claude/session" ]; then
+    echo "remove-worktree: refused, session symlink: $path" >&2
+    exit 1
+  fi
+  rm -rf -- "$path/.claude/session"
   if git -C "$COMMON" worktree remove "$path"; then
     log_removal "$kind" "$path" "$detail"
     echo "removed $path"
