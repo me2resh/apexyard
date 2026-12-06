@@ -17,7 +17,7 @@ The directory holds the Claude Code parts that make the markdown process into a 
 | Hooks | `.claude/hooks/` | Shell scripts that enforce SDLC rules. They enforce ticket-first edits, ORBIT slices, migrations, automatic code review, merge gates, and red-CI blocks. They also check commit format, AgDRs, branch and PR titles, secrets, onboarding config, upstream drift, leak protection, skill intent, and review markers. Bootstrap skills are exempt from the ticket-first gate. |
 | Rules | `.claude/rules/` | 23 modular rule files. Planning and process: AgDR triggers, plan mode, loop mode, parallel work, right-size ceremony, reconcile before build, workflow gates. Agents and roles: agent role selection, role triggers, skill first, isolated builds, build-handbook discovery. Git and PRs: git conventions, PR quality, PR workflow, external-write retry, leak protection, ticket vocabulary. Writing and reporting: writing standard, reporting style, evidence grounding, glossary lookup, code standards. |
 | Handbooks | `handbooks/` | Coding standards that the adopter writes. Rex reads them during code review. `architecture/` and `general/` always load. `language/<lang>/` loads when the diff matches. Handbooks are advisory unless they carry the `ENFORCEMENT: blocking` marker. See [`handbooks/README.md`](../handbooks/README.md). |
-| Agents | `.claude/agents/` | 15 sub-agents: 4 utility agents (Rex, Hakim, Munir, Naqid), 6 engineering, 1 architecture (Tariq), 2 product and design, and 2 security and data. See AgDR-0050, AgDR-0054, AgDR-0078, AgDR-0105, and AgDR-0301. |
+| Agents | `.claude/agents/` | 16 sub-agents: 5 utility agents (Rex, Hakim, Munir, Naqid, Sami), 6 engineering, 1 architecture (Tariq), 2 product and design, and 2 security and data. See AgDR-0050, AgDR-0054, AgDR-0078, AgDR-0105, AgDR-0301, and AgDR-0334. |
 | Skills | `.claude/skills/` | Slash commands. The full list follows. |
 | Settings | `.claude/settings.json` | Connects the hooks to the Claude Code hook events: `PreToolUse`, `PostToolUse`, `SessionStart`, `UserPromptSubmit`, and `ConfigChange`. |
 
@@ -27,7 +27,7 @@ The per-clone `claudeMdExcludes` setting in `.claude/settings.local.json` keeps 
 
 See `docs/getting-started.md` for the integration model and for how to install the `.claude/` layer.
 
-### Available skills (77)
+### Available skills (79)
 
 Each row gives one line for a skill. The full text for each skill is in `.claude/skills/<name>/SKILL.md`.
 The count includes 4 deprecated aliases: `/spike-close`, `/prototype-close`, `/tickets-batch` (me2resh/apexyard#2028), and `/approach` (me2resh/apexyard#2208).
@@ -36,6 +36,7 @@ The `/approach` alias reads the `/tech-design` skill file. v6.1.0 removes it. Th
 
 | Skill | Purpose |
 |-------|---------|
+| `/bulk-reader` | Summarize supplied files through Sami when `bulk_read.enabled` is true. Defaults to off. |
 | `/preflight` | Read-only environment checks before setup. Also available as `apexyard doctor`. |
 | `/setup` | First-run bootstrap. Configures `onboarding.yaml` in 3 exchanges. |
 | `/launch-check` | Quick 10-dimension go/no-go check at milestones. On WARN or FAIL, it names and offers the matching full audit. `--workflow` runs in parallel. |
@@ -60,6 +61,7 @@ The `/approach` alias reads the `/tech-design` skill file. v6.1.0 removes it. Th
 | `/drive-to-green` | Drives one PR through CI, review, fixes, and delta review. Stops before human approval. |
 | `/code-review` | Starts the Code Reviewer agent (Rex) on a PR. |
 | `/convoy` | Builds the integration states of up to 4 approved PRs. Human-only; this release runs a dry run. |
+| `/works-check` | Runs Salim against the running web app at the exact PR head SHA. |
 | `/verify` | Runs framework hook regressions and a skill smoke test. Reports evidence and blockers for the PR. |
 | `/security-review` | Starts the Security Reviewer agent (Hakim) on a PR. |
 | `/design-review` | Starts the Solution Architect agent (Tariq) on a technical design, migration AgDR, or feature spec. |

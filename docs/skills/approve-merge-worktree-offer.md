@@ -6,7 +6,7 @@ This is the full text of step 9a. The skill keeps a short form.
 
 Skip this step when `MERGE_RC` is not 0, and when `--no-merge` was passed.
 
-A merged PR often leaves a linked worktree on disk. Removing it also removes its ticket marker, because the marker lives in the worktree's git dir. Offer the removal. Never do it without a yes.
+A merged PR often leaves a linked worktree on disk. Removing it also removes its ticket marker, because the marker lives in the worktree's git dir. Remove eligible agent-made PR worktrees by default. Ask before removing other worktrees or review copies.
 
 The step covers three items in one proposal (#2070):
 
@@ -70,7 +70,12 @@ A standalone scratch clone or a `git archive` export is not a linked worktree. T
    It prints the same `ok` and `refused (<reason>)` rows and applies the same checks as `list`.
    An earlier commit counts as preserved only when it is an ancestor of the merged head or a remote holds it.
    The output of the two list commands is the dry run. It removes nothing.
-4. If there is an `ok` row, propose the removal with `AskUserQuestion`.
+4. Remove an `ok` PR worktree automatically under `<repo>.worktrees/` or `<repo>/.claude/worktrees/`.
+   Use `list-finished` and `remove-finished` for automatic cleanup, with the same arguments as `list` and `remove`.
+   These modes require remote preservation or HEAD equal to the final PR head.
+   Never pass `--force`.
+   Report each removed path and each refusal reason.
+   Propose remaining `ok` rows with `AskUserQuestion`.
    Show each `ok` path and its kind: PR worktree or review copy.
    Show the ignored files that the helper listed, because `git worktree remove` deletes them.
    Show each `refused` row with its reason, and say that it stays on disk.
@@ -158,3 +163,29 @@ Never release another session's owner automatically.
    Ask separately before removing an `ok` candidate.
    On failure, report the refusal.
    Do not retry with a newer generation without showing it and obtaining another explicit yes.
+
+## Weekly sweep
+
+Run `bin/sweep-worktrees.sh <source-tree>` weekly to inspect linked worktrees.
+The default dry run changes nothing.
+Use `bin/sweep-worktrees.sh --apply <source-tree>` to apply the plan.
+Schedule this command weekly with the operator's scheduler.
+Run it from the ops checkout when inspecting a managed project.
+
+The script reuses the removal helper's safety checks.
+It requires one merged or closed PR for each branch.
+It keeps main checkouts, detached trees, and branches without a unique PR.
+It removes whole trees only under the agent paths listed above.
+It reports decisions, reasons, item sizes, and total sizes before and after.
+It prunes worktree records after an applied sweep.
+
+Generated folders are `target`, `.terraform`, and `node_modules`.
+The sweep removes these folders after seven days without changes.
+It keeps folders containing tracked files or `.env` files.
+It keeps folders in trees with open PRs, uncommitted changes, or inconclusive safety checks.
+A whole-tree removal also keeps any tree containing `.env`.
+
+Untracked `.claude/session/` state does not make a worktree dirty.
+The helper deletes only that session folder before Git removes the tree.
+Tracked session files and session symlinks refuse removal.
+Other untracked files still refuse removal.

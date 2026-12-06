@@ -58,8 +58,8 @@ apexyard/
 │   ├── settings.json      # Hook wiring (PreToolUse, PostToolUse, SessionStart)
 │   ├── hooks/             # 55 shell scripts: ticket-first, ORBIT slice gate, migration gate, two-marker merge gate, red-CI block, secrets scan, branch/PR validation, leak protection, upstream-drift banner
 │   ├── rules/             # 23 modular rule files. CLAUDE.md indexes them by name.
-│   ├── agents/            # 15 sub-agents: Rex (Code Reviewer), Hakim (Security Auditor), Tariq (Solution Architect), the engineering / product / design / data / security personas, plus utility agents (dependency auditor, The Contrarian)
-│   └── skills/            # 77 slash commands (includes 4 deprecated aliases): see docs/claude-md-reference.md for the full list
+│   ├── agents/            # 16 sub-agents: Rex (Code Reviewer), Hakim (Security Auditor), Tariq (Solution Architect), the engineering / product / design / data / security personas, plus utility agents (dependency auditor, The Contrarian, bulk reader)
+│   └── skills/            # 79 slash commands (includes 4 deprecated aliases): see docs/claude-md-reference.md for the full list
 │
 ├── workspace/             # Live local clones of managed projects: gitignored
 ├── projects/              # Per-project committed docs (README, roadmap, AgDRs, updates)
@@ -189,19 +189,19 @@ Code loads it when it is at the repository root.
 |-------|------|------------|
 | **Hooks** | `.claude/hooks/` | 55 shell scripts that mechanically enforce SDLC rules. These cover ticket-first edits (Edit/Write/Bash), ORBIT slice before Feature/Task issues, migration-ticket-first, auto code review, merge gates (Rex + CEO + design + architecture review). They also cover red-CI block, commit-format, AgDR-for-arch-changes, branch/PR-title validation, secrets scanning, private-ref leak protection, upstream-drift banner |
 | **Rules** | `.claude/rules/` | 23 modular rule files. CLAUDE.md indexes them by name. |
-| **Agents** | `.claude/agents/` | 15 sub-agents: the department personas plus utility agents |
-| **Skills** | `.claude/skills/` | 77 slash commands, including 4 deprecated aliases: `/spike-close`, `/prototype-close`, `/tickets-batch`, `/approach`. |
+| **Agents** | `.claude/agents/` | 16 sub-agents: the department personas plus utility agents |
+| **Skills** | `.claude/skills/` | 79 slash commands, including 4 deprecated aliases: `/spike-close`, `/prototype-close`, `/tickets-batch`, `/approach`. |
 | **Settings** | `.claude/settings.json` | Wires hooks to `PreToolUse`, `PostToolUse`, and `SessionStart` events |
 
 ### The 23 rule files
 
 `agdr-decisions`, `agent-role-selection`, `build-handbook-discovery`, `code-standards`, `evidence-grounding`, `external-write-retry`, `git-conventions`, `glossary-lookup`, `isolated-builds`, `leak-protection`, `loop-mode`, `parallel-work`, `plan-mode`, `pr-quality`, `pr-workflow`, `reconcile-before-build`, `reporting-style`, `right-size-ceremony`, `role-triggers`, `skill-first`, `ticket-vocabulary`, `workflow-gates`, `writing-standard`.
 
-### The 15 sub-agents
+### The 16 sub-agents
 
-Utility and review agents: **Rex** (`code-reviewer`), **Hakim** (`security-reviewer`), **Tariq** (`solution-architect`), **Naqid** (`contrarian`), plus **Munir** (`dependency-auditor`). The remaining 10 are the department-role agents: `tech-lead`, `backend-engineer`, `frontend-engineer`, `qa-engineer`, `platform-engineer`, `sre`, `product-manager`, `ui-designer`, `penetration-tester` and `data-engineer`. AgDR-0301 records the move from 23 agents to 15.
+Utility and review agents: **Rex** (`code-reviewer`), **Hakim** (`security-reviewer`), **Tariq** (`solution-architect`), **Naqid** (`contrarian`), plus **Munir** (`dependency-auditor`) and **Sami** (`bulk-reader`). The remaining 10 are the department-role agents: `tech-lead`, `backend-engineer`, `frontend-engineer`, `qa-engineer`, `platform-engineer`, `sre`, `product-manager`, `ui-designer`, `penetration-tester` and `data-engineer`. AgDR-0301 records the move from 23 agents to 15.
 
-### The 77 skills
+### The 79 skills
 
 The full skill list, with one line for each skill, is in [`docs/claude-md-reference.md`](claude-md-reference.md) under "Available skills". Highlights by category:
 

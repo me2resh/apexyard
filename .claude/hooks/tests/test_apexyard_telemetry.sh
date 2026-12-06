@@ -7,6 +7,8 @@
 source "$(dirname "${BASH_SOURCE[0]}")/_lib-apexyard-cli.sh"
 export APEXYARD_TELEMETRY=1 APEXYARD_CURL="$sb/tools/curl" CURL_LOG="$sb/curl.log" CURL_BODY="$sb/body.json"
 unset APEXYARD_TELEMETRY_URL
+# Tests never contact the default endpoint (#2121).
+export APEXYARD_TELEMETRY_DRY_RUN=1
 cat > "$APEXYARD_CURL" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$CURL_LOG"
@@ -27,21 +29,31 @@ id=$(cat "$XDG_CONFIG_HOME/apexyard/install-id")
 check 'id format' /bin/bash -c '[[ "$1" =~ ^[0-9a-f]{32}$ ]]' _ "$id"
 mode=$(stat -c '%a' "$XDG_CONFIG_HOME/apexyard/install-id" 2>/dev/null || stat -f '%Lp' "$XDG_CONFIG_HOME/apexyard/install-id")
 check 'id permissions' test "$mode" = 600
-check 'dry-run notice' grep -q 'this release sends nothing. The ping is a dry run.' "$sb/default.out"
+check 'dry-run notice' grep -q 'this run sends nothing. The ping is a dry run.' "$sb/default.out"
 check 'dry-run notice off switch' grep -q 'set APEXYARD_TELEMETRY=0' "$sb/default.out"
 check 'dry-run notice has no send claim' /bin/bash -c '! grep -q "sends one anonymous" "$1"' _ "$sb/default.out"
 export APEXYARD_TELEMETRY_URL=http://test.invalid/x
 # The dry-run notice marker from the default run must not hide the endpoint notice.
 check 'dry-run marker exists before endpoint' test -e "$XDG_CONFIG_HOME/apexyard/telemetry-notice-shown"
 check 'stub init succeeds' run_init sent --agent codex
-check 'endpoint notice' grep -q 'ApexYard sends one anonymous install event to http://test.invalid/x when you run' "$sb/sent.out"
-check 'endpoint notice fields' grep -q 'a random install id, the CLI version, your operating system, and the agent tool' "$sb/sent.out"
+check 'endpoint notice' grep -q 'The endpoint is http://test.invalid/x.' "$sb/sent.out"
+check 'endpoint notice fields' grep -q 'a random install id, the CLI version, your operating system, the agent tool, and the install channel' "$sb/sent.out"
 check 'endpoint notice off switch' grep -q 'set APEXYARD_TELEMETRY=0' "$sb/sent.out"
 check 'one request' test "$(wc -l < "$CURL_LOG" | tr -d ' ')" = 1
 check 'curl options' grep -q -- '-fsS --max-time 3 -H Content-Type: application/json --data-binary @- -- http://test.invalid/x' "$CURL_LOG"
-check 'exact fields' test "$(jq -c keys "$CURL_BODY")" = '["agent","cli_version","install_id","os"]'
+check 'exact fields' test "$(jq -c keys "$CURL_BODY")" = '["agent","channel","cli_version","install_id","os"]'
+# shellcheck source=bin/_lib-telemetry.sh
+source "$(dirname "$CLI")/_lib-telemetry.sh"
+check 'default endpoint' test "$(telemetry_default_endpoint)" = https://apexyard.ai/i
+check 'accepted payload values' jq -e '
+  (.install_id | test("^[0-9a-f]{32}$")) and
+  (.cli_version | test("^[A-Za-z0-9.+-]{1,32}$")) and
+  (.os | IN("darwin", "linux", "windows", "mingw", "msys", "cygwin", "freebsd", "other")) and
+  (.agent | IN("claude", "codex", "cursor", "opencode", "pi", "other")) and
+  (.channel | IN("brew", "npx", "curl", "unknown"))
+' "$CURL_BODY" >/dev/null
 cli_version=$(/bin/bash "$CLI" --version)
-check 'field values' jq -e --arg id "$id" --arg version "$cli_version" --arg os "$(uname -s | tr '[:upper:]' '[:lower:]')" \
+check 'field values' jq -e --arg id "$id" --arg version "$cli_version" --arg os "$(telemetry_os)" \
   '.install_id == $id and .cli_version == $version and .os == $os and .agent == "codex"' "$CURL_BODY" > /dev/null
 for secret in private-org private-repo "$sb" "$(id -un)"; do
   check 'no private value' /bin/bash -c '! grep -Fq -- "$1" "$2"' _ "$secret" "$CURL_BODY"
@@ -78,7 +90,7 @@ check 'failed curl called once' test "$(wc -l < "$CURL_LOG" | tr -d ' ')" = 1
 # Test the notice on a command that does not send an event.
 export XDG_CONFIG_HOME="$sb/help-config"
 /bin/bash "$CLI" --help > "$sb/help.out" 2>&1
-check 'help notice' grep -q 'ApexYard sends one anonymous install event to http://test.invalid/x' "$sb/help.out"
+check 'help notice' grep -q 'The endpoint is http://test.invalid/x' "$sb/help.out"
 check 'help creates no id' test ! -e "$XDG_CONFIG_HOME/apexyard/install-id"
 # Test all documented disable values directly.
 # shellcheck source=bin/_lib-telemetry.sh

@@ -226,7 +226,7 @@ loses the integration or works around the hook.
   It applies to every managed project that session pushes to. A pattern for one
   project's tracker also accepts that shape in the others.
 - The array replaces the default array.
-- Copy the convoy pattern and any other entry you want to keep.
+- A project that turns on convoys includes the convoy pattern in its own array.
 
 This key relaxes the branch-**name** check only. Every other gate still
 applies: ticket first, secrets, commit format, PR title, review and merge
@@ -549,6 +549,16 @@ It contains `removed` and `skipped` arrays with `path` and `reason` entries.
 Skipped entries include failed removals. Exit codes match text mode.
 Apply checks only saved paths again and retains dirty worktrees.
 The schema string changes its version number only on a breaking change.
+
+## Bulk read
+
+`bulk_read.enabled` defaults to `false`.
+Set it to `true` to enable `/bulk-reader`.
+`bulk_read.min_lines` defaults to `350`.
+The skill delegates summaries for files or diffs above that line count, or questions across at least three files.
+It reports that bulk read is off when disabled.
+It adds no hook.
+Reviewers need the full text to judge correctness, so they never delegate reads.
 
 ## Works verdict identity
 

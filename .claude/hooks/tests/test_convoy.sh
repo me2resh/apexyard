@@ -153,7 +153,7 @@ mkdir -p "$clone/.claude"
 cp "$ROOT/.claude/project-config.defaults.json" "$clone/.claude/"
 touch "$clone/.apexyard-fork"
 # The framework default carries no convoy pattern (AgDR-0336): a project opts in.
-if jq -e '.branch.extra_patterns | index("'"$PATTERN"'")' "$ROOT/.claude/project-config.defaults.json" >/dev/null; then
+if jq -e --arg p "$PATTERN" '.branch.extra_patterns | index($p)' "$ROOT/.claude/project-config.defaults.json" >/dev/null; then
   fail "framework defaults must not carry the convoy pattern"
 else pass "framework defaults carry no convoy pattern"; fi
 cmd=$(cat "$TMP/push")
