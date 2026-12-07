@@ -5,7 +5,7 @@ agent: tech-lead (Hisham)
 model: claude-opus-5-5
 session: n/a
 trigger: user-prompt
-status: proposed
+status: accepted
 category: integrations
 ---
 
@@ -17,9 +17,9 @@ category: integrations
 
 ## Outcome and next action
 
-- Outcome: the Tech Lead proposes this decision for me2resh/apexyard#2138. The owner has not confirmed it. The status stays `proposed` until the owner confirms it.
+- Outcome: the owner accepted D1 to D8 and Q2 to Q6 on 2026-12-07, all as recommended.
 - The Solution Architect approved revision 3 in review 6215947258.
-- Next action: Rex runs a delta review of revision 4. The owner confirms D1 to D8 of the technical design.
+- Next action: implement slice 1 under me2resh/apexyard#2258.
 - Revision 2 (2026-12-07) answers design review 6215807253 on PR me2resh/apexyard#2253. It changes D3, D4 and D6, and it adds D8 and the alias guard.
 - Revision 3 (2026-12-07) answers delta review 6215896141. The alias guard now needs positive Azure evidence and runs only when the registry parser is missing.
 - Revision 4 (2026-12-07) answers code review 6216013949. It corrects the behind-count citations in the design. It adds an `az` plan for the GitHub merge-base read in `approve-merge.sh`. The decision does not change.
@@ -73,10 +73,25 @@ Kind resolution can still fall back to the global kind when no registry parser e
 
 A guard that ran on every missing parser without evidence would still refuse a GitLab nested-group project on a host with no parser. That would break the compatibility criterion.
 
+## Owner decisions, 2026-12-07
+
+The owner accepted D1 to D8 as recommended in the technical design.
+The numbered D1 to D8 rules above are the accepted decisions.
+
+- Q2: create a free sandbox organization before filing the slice-2 ticket. This approval does not prove that a sandbox exists.
+- Q3: keep parity with GitLab for PR creation. Do not add optional slice 4.
+- Q4: accept the raw Azure merge block. Use `/approve-merge` for governed Azure merges.
+- Q5: require Rex and approver markers at the exact head. A base merge or rebase requires another review and approval.
+- Q6: use `az` as the adapter kind, to match the CLI name.
+
+Slice 1 distinguishes registry parse errors from missing parsers.
+Positive Azure evidence blocks either failure. A comment or key shape does not count as evidence.
+GitHub and GitLab keep their existing fallback when no Azure evidence exists.
+
 ## Consequences
 
 - GitHub stays the default. The `gh` and `glab` command lines do not change.
-- Azure projects can use Azure Boards, Azure Repos or both, with any supported provider on the other axis.
+- Azure projects can use Azure Boards, Azure Repos or both, with the provider combinations that D8 permits.
 - The merge gates gain `az` resolvers. A missing credential, missing key, bad output or missing evidence blocks.
 - Azure merges are stricter than GitHub merges. A raw Azure merge command always blocks. Rex and approver carry-over over a base merge or rebase are not supported. The gate skips both carry-over calls for `az` by an explicit kind check. The works gate keeps blocking Azure merges for projects that set `works_check`.
 - The marker and approval path gets `az` arms in slice 3: `pr_base_repo`, the marker head source and the behind count. `merge_refresh_required` always asks for a refresh for `az`. Convoy evidence is never accepted for `az`, and `/convoy` refuses Azure projects.

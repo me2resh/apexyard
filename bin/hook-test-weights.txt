@@ -280,3 +280,5 @@
 5 .claude/hooks/tests/test_works_check_text_2237.sh
 5 .claude/hooks/tests/test_apexyard_wd_2178.sh
 30 .claude/hooks/tests/test_works_container_2238.sh
+
+20 .claude/hooks/tests/test_tracker_az.sh
