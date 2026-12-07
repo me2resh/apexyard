@@ -18,7 +18,8 @@ category: integrations
 ## Outcome and next action
 
 - Outcome: the Tech Lead proposes this decision for me2resh/apexyard#2138. The owner has not confirmed it. The status stays `proposed` until the owner confirms it.
-- Next action: the owner confirms D1 to D7 of the technical design. Then the Solution Architect reviews the design with `/design-review`.
+- Next action: the Solution Architect runs a delta review of revision 2. The owner confirms D1 to D8 of the technical design in parallel.
+- Revision 2 (2026-12-07) answers design review 6215807253 on PR me2resh/apexyard#2253. It changes D3, D4 and D6, and it adds D8 and the alias guard.
 
 ## Context
 
@@ -46,27 +47,37 @@ The decision has these parts. The design gives the full rules.
 
 1. **D1, interface.** Use `az boards` and `az repos` where they cover the operation. Use `az devops invoke` with a pinned API version for iterations, threads, change lists and the completion request. Run each call through `apexyard_az`, with a time limit, `--only-show-errors`, `--output json` and dynamic extension install off.
 2. **D2, configuration.** Name the context with flat, registry-only keys: `azure_organization`, `azure_project`, `azure_repository`, `azure_work_item_type` and the optional `azure_closed_states`. Pass `--org` and `--detect false` on every call. Never use CLI defaults or Git remote detection. Check the project and repository of every PR and work item that the server returns.
-3. **D3, raw merge commands.** Recognize the ordinary raw Azure merge shapes and block them. The only governed Azure merge path is `/approve-merge` through `tracker_pr_merge`.
-4. **D4, review evidence.** A review at a commit is a PR thread comment with the line `ApexYard-Reviewed-Commit: <sha>`. The comment must be published at or after the iteration whose source commit is that SHA.
+3. **D3, raw merge commands.** Recognize the ordinary raw Azure merge shapes and block them. The only governed Azure merge path is `/approve-merge` through `tracker_pr_merge`. The shapes are:
+   - `az repos pr update` with a completed status, or with auto-complete or a policy bypass that is not `false`
+   - `az repos pr create` with auto-complete or a policy bypass that is not `false`
+   - every `az devops invoke` write (`POST`, `PATCH` or `PUT`) on the `pullRequests` resource
+
+   The matcher reuses the AgDR-0214 normalization. It covers a full-path binary, global flags between the words, the `--flag=value` form, interpreter argument lists and the `apexyard_az` name.
+4. **D4, review evidence.** A review at a commit is a PR thread comment with the line `ApexYard-Reviewed-Commit: <sha>`. The reference iteration is the earliest iteration whose source commit is that SHA. The comment must be published at or after that iteration. An edited comment never counts.
 5. **D5, merge.** Complete the PR with a PATCH that names the approved head as the last merge source commit. Never set auto-complete or a policy bypass. Read the PR until it is completed, or return a failure.
-6. **D6, CI status.** Use the policy evaluations of the PR. An expired build is pending. No build or status policy gives `none`, as for GitHub and GitLab.
+6. **D6, CI status.** Use the policy evaluations of the PR and the PR statuses of the latest iteration. A failed or errored status is a failure, even with no status policy. An expired build is pending. The result is `none` only when the PR has no policy evaluation and no PR status.
 7. **D7, state.** Normalize work-item state to `OPEN` or `CLOSED` from a closed-state set that a project can override.
+8. **D8, mixed providers.** An `az` review project cannot use the `gh` or `glab` issue axis. Those adapters pass the registry key as the repository. Each issue call for that pair returns 1 with a message that names the limit. The rejected alternative is a new registry key for the issue repository. It would change the `gh` issue path, which AC7 protects.
 
 Every public function gets an explicit `az` arm. No `az` call falls through to the `gh` adapter.
+
+Kind resolution can still fall back to the global kind when no registry parser exists. An alias guard closes that case. A registry key with three parts and no dot in the first part is an Azure alias. A tracker function or a merge gate that gets a non-`az` kind for an Azure alias fails closed.
 
 ## Consequences
 
 - GitHub stays the default. The `gh` and `glab` command lines do not change.
 - Azure projects can use Azure Boards, Azure Repos or both, with any supported provider on the other axis.
 - The merge gates gain `az` resolvers. A missing credential, missing key, bad output or missing evidence blocks.
-- Azure merges are stricter than GitHub merges. A raw Azure merge command always blocks. Rex carry-over over a base merge or rebase is not supported. The works gate keeps blocking Azure merges for projects that set `works_check`.
+- Azure merges are stricter than GitHub merges. A raw Azure merge command always blocks. Rex and approver carry-over over a base merge or rebase are not supported. The gate skips both carry-over calls for `az` by an explicit kind check. The works gate keeps blocking Azure merges for projects that set `works_check`.
+- The marker and approval path gets `az` arms in slice 3: `pr_base_repo`, the marker head source and the behind count. `merge_refresh_required` always asks for a refresh for `az`. Convoy evidence is never accepted for `az`, and `/convoy` refuses Azure projects.
 - `tracker_review_submit` gains an optional reviewed-SHA argument. The `az` arm requires it.
 - Exotic merge shapes such as `curl` to the REST endpoint stay open. Azure branch policies are the real control for that case (AgDR-0267).
-- The Azure behaviors come from the public documentation. Slices 2 and 3 verify the behaviors that a gate depends on against a live organization before merge.
+- The Azure behaviors come from the public documentation. Live checks L1 to L8 in the design verify each behavior that a gate depends on. Each check has a stop rule that keeps the operation failing closed. A sandbox organization is a precondition of slice 2.
 - To remove the adapter, delete the `az` arms and shapes. No data migration exists.
 
 ## Artifacts
 
 - Issue: me2resh/apexyard#2138
 - Design: `docs/technical-designs/2138-azure-devops-adapters-technical-design.md`
-- Related records: AgDR-0033, AgDR-0072, AgDR-0104, AgDR-0112, AgDR-0146, AgDR-0149, AgDR-0256, AgDR-0267, AgDR-0336
+- Related records: AgDR-0033, AgDR-0072, AgDR-0104, AgDR-0112, AgDR-0146, AgDR-0149, AgDR-0214, AgDR-0256, AgDR-0267, AgDR-0336
+- Design review: review 6215807253 on PR me2resh/apexyard#2253 (changes requested, answered in revision 2)

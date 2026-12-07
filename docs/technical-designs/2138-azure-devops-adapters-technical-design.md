@@ -10,7 +10,18 @@ This design adds an opt-in `az` adapter for Azure Boards and Azure Repos to `_li
 
 The adapter fails closed. A missing credential, a missing registry key, bad CLI output or missing evidence stops the operation. The merge gates then block. A raw Azure merge command always blocks. The only governed Azure merge path is `/approve-merge` through `tracker_pr_merge`.
 
-AgDR-0339 records the architecture choice. The decisions D1 to D7 are Tech Lead recommendations. The owner has not confirmed them yet. Next action: the owner confirms D1 to D7 and answers the open questions. Then the Solution Architect reviews this design with `/design-review`. No code exists yet.
+AgDR-0339 records the architecture choice. The decisions D1 to D8 are Tech Lead recommendations. The owner has not confirmed them yet. Next action: the Solution Architect runs a delta review of revision 2. The owner confirms D1 to D8 and answers the open questions in parallel. No code exists yet.
+
+Revision 2 (2026-12-07) answers design review 6215807253 on PR me2resh/apexyard#2253. It adds these items:
+
+- the PR-create and invoke-write merge shapes (D3)
+- the PR statuses in the CI result (D6)
+- the marker and approval path
+- the issue-axis limit (D8)
+- the alias guard for a missing registry parser
+- exact review-evidence rules (D4)
+- live negative checks with stop rules
+- explicit skips of both carry-over checks
 
 ## Context
 
@@ -357,7 +368,9 @@ Rules:
 2. The issue axis needs `azure_organization` and `azure_project`. `tracker_create` also needs `azure_work_item_type`.
 3. The review axis needs `azure_organization`, `azure_project` and `azure_repository`.
 4. `azure_organization` is the organization name only. The adapter builds `https://dev.azure.com/<organization>`. A URL, a host name or a value outside `[A-Za-z0-9-]` fails the check. This rule also keeps Azure DevOps Server out of scope.
-5. The registry key for an Azure review project must match `<a>/<b>/<c>` with each part in `[A-Za-z0-9._-]`. `tracker_pr_merge` already accepts only that character set. The key names the marker files.
+5. The registry key for an Azure review project must match `<a>/<b>/<c>` with each part in `[A-Za-z0-9._-]`. The first part must not contain a dot. `tracker_pr_merge` already accepts only that character set. The key names the marker files.
+   - A host name has a dot. Without a dot, the `gh` path can never read the first part as a real GitHub Enterprise host.
+   - This document calls a key of this shape an Azure alias.
 6. Project and repository names can contain spaces. The adapter passes them as single argv values. For REST route parameters, the adapter resolves the project and repository IDs first and passes those GUIDs.
 7. The adapter never uses `az devops configure` defaults or Git remote detection. Each call passes `--org`, and `--project` and `--repository` where the command takes them. Each call passes `--detect false`.
 
@@ -367,10 +380,18 @@ Mixed-provider examples:
 |---|---|---|---|
 | `az` | `az` | `contoso/shop/shop-api` | organization, project, repository, work item type |
 | `az` | `gh` | `your-org/web` (GitHub slug) | organization, project, work item type |
-| `gh` | `az` | `contoso/shop/shop-api` | organization, project, repository |
 | `jira` | `az` | `contoso/shop/shop-api` | organization, project, repository |
 
 For Azure Boards with GitHub code, use `AB#123` in commit and PR text. On a GitHub repository, `Closes #123` closes GitHub issue 123, not the work item. `docs/multi-project.md` states this rule.
+
+Limit: the `az` review axis cannot pair with the `gh` or `glab` issue axis.
+
+- The `gh` and `glab` issue adapters pass the registry key to the CLI as the repository (`_lib-tracker.sh:445-446`).
+- For an Azure alias, `gh` reads the first part as a host, and every issue call fails.
+- Slice 1 adds a check. When the review axis is `az` and the issue axis is `gh` or `glab`, each issue call returns 1. The message names this limit.
+- `docs/multi-project.md` states the limit and names `az`, `jira`, `linear`, `asana`, `custom` and `none` as the issue kinds for an Azure review project.
+
+The alternative is a new registry key for the issue repository. Decision D8 records the choice.
 
 ### The `apexyard_az` wrapper
 
@@ -445,7 +466,14 @@ Before each PR operation, the adapter reads the PR. It checks that `repository.n
 
 1. The PR has an iteration whose source commit equals the SHA.
 2. The PR has a thread comment that is not deleted. Its text holds the exact line `ApexYard-Reviewed-Commit: <sha>`.
-3. The comment was published at or after the creation time of that iteration.
+3. The comment publish time is at or after the creation time of the reference iteration.
+4. The comment was not edited. Its last content-update time equals its publish time.
+
+Exact rules:
+
+- The reference iteration is the earliest iteration whose source commit equals the SHA. A target-branch update or a push back to the same commit can give the SHA more than one iteration. The code under review is the same in each of them.
+- An edited comment never counts, even when its new text holds the line. An agent can edit an old comment to add a SHA. A new comment is the only valid evidence.
+- A missing publish time, content-update time or iteration creation time gives exit 2.
 
 Exit codes stay the same as for `gh`:
 
@@ -488,17 +516,27 @@ The gates read the review axis kind, as today. This design adds an `az` branch t
 | CI status (`resolve_ci_status_az`) | Policy evaluations of the PR | See below |
 | Changed files (`resolve_pr_files_az`) | Changes of the latest iteration, compared with the target | Empty, and the gate blocks |
 | Posted review (`tracker_review_at_sha`) | See above | Exit 2 blocks |
-| Rex carry-over over a base merge or rebase | Not supported for `az` | No carry-over. An exact-head marker is needed. |
+| Rex marker carry-over over a base merge or rebase (`block-unreviewed-merge.sh:474-477`) | Not supported for `az`. The gate skips the call for `az`. | No carry-over. An exact-head Rex marker is needed. |
+| Approver (CEO) marker carry-over (`block-unreviewed-merge.sh:815-818`) | Not supported for `az`. The gate skips the call for `az`. | No carry-over. An exact-head approver marker is needed. |
+
+Both carry-over checks call `rex_approval_carries_over`. For `az`, the gate skips both calls by an explicit kind check before the call. The design does not rely on the GitHub-host check inside `_lib-merge-behind.sh` (`:254`) to reject an Azure alias. That check exists for another reason and can change.
 
 CI status rules:
 
-- The adapter reads the policy evaluations of enabled build and status policies.
-- `rejected` or `broken` gives `failure`.
-- `queued` or `running` gives `pending`.
+- The adapter reads two sources. Both reads must succeed.
+  - The policy evaluations of the PR. It keeps every enabled build or status policy, blocking or not, and every other enabled blocking policy.
+  - The PR statuses. It keeps the statuses of the latest iteration and the statuses with no iteration. It keeps the newest status for each genre and name.
+- An external service can post a PR status with no status policy. The second source makes the gate see that status, as the `gh` gate sees every check on the PR.
+- Policy evaluation `rejected` or `broken` gives `failure`.
+- PR status `failed` or `error` gives `failure`.
+- Policy evaluation `queued` or `running` gives `pending`.
+- PR status `pending` or `notSet` gives `pending`.
 - An expired build evaluation gives `pending`.
-- All `approved` or `notApplicable` gives `success`.
-- No build or status evaluation gives `none`. The CI gate allows `none`, as for the `glab` "no pipeline" case and the `gh` "no checks" case.
-- Empty output, output that is not JSON, or a failed call gives an empty status. The gate blocks.
+- When every kept item is `approved`, `notApplicable` or `succeeded`, the result is `success`.
+- The result is `none` only when the PR has no policy evaluation of any kind and no PR status. The CI gate allows `none`, as for the `glab` "no pipeline" case and the `gh` "no checks" case (`block-merge-on-red-ci.sh:476-500`).
+- A PR with only non-blocking evaluations that the adapter does not keep gives `success`, not `none`. Each such evaluation is listed on stderr.
+- A status value that the adapter does not know gives `pending`.
+- Empty output, output that is not JSON, or a failed call on either source gives an empty status. The gate blocks.
 
 Changed-file rules:
 
@@ -511,15 +549,50 @@ Raw command shapes:
 - `is_merge_command` gains these ordinary Azure shapes:
   - `az repos pr update` with `--status completed`
   - `az repos pr update` with `--auto-complete` set to any value except `false`
-  - `az repos pr update` with `--bypass-policy`
-  - `az devops invoke` with the `pullRequests` resource and the `PATCH` method
-- The dispatcher routes `az repos pr update *` and `az devops invoke *` to the five merge gates.
+  - `az repos pr update` with `--bypass-policy` set to any value except `false`
+  - `az repos pr create` with `--auto-complete` set to any value except `false`
+  - `az repos pr create` with `--bypass-policy` set to any value except `false`
+  - `az devops invoke` with the `pullRequests` resource and a write method: `POST`, `PATCH` or `PUT`
+- Each shape is a merge route. Auto-complete makes Azure complete the PR when the policies pass, after the gates ran. A bypass lets Azure complete the PR without its policies. A write through `az devops invoke` can carry either option in its body. The matcher does not read the body. Any write on `pullRequests` blocks.
+- A flag with no value counts as `true`.
+- The dispatcher routes `az repos pr update *`, `az repos pr create *` and `az devops invoke *` to the five merge gates.
 - `block-unreviewed-merge.sh` blocks each raw Azure shape at once. The message tells the operator to use `/approve-merge`.
+- A plain `az repos pr create` with neither flag is not a merge shape. It runs as today. See Known limits.
+
+Normalization of the command text:
+
+- The Azure matcher reuses the AgDR-0214 normalization and scrub in `_lib-extract-pr.sh`. It adds no new parser for these items.
+- It matches the `az` binary by its last path part. `/usr/local/bin/az` and `/opt/homebrew/bin/az` count.
+- It allows global flags between the words, for example `az --only-show-errors repos pr update`.
+- It reads both `--flag value` and `--flag=value`, for example `--status=completed`. It compares values without case.
+- It reads interpreter argument lists with quoted `az`, `repos`, `pr` and `update` elements, as AgDR-0214 does for `gh`.
+- It treats the `apexyard_az` wrapper name as `az`.
 - Other shapes, for example `curl` or `az rest` to the REST endpoint, are exotic shape classes. They go into epic me2resh/apexyard#1846 (AgDR-0267). Azure branch policies are the real control for that case.
 
 Ambient context guard:
 
 - `block-ambient-tracker-repo.sh` gains one rule. A raw `az boards` or `az repos` command must name `--org` when an active ticket belongs to an `az` project.
+
+### Marker and approval path
+
+Several parts of the marker and approval path call `gh` for every kind today. Each part fails closed for an Azure alias, so no gate is weaker. But the governed Azure merge cannot finish until each part has an `az` arm or a stated rule. Slice 3 delivers all of them.
+
+| Part | Today | Planned change for `az` | Slice |
+|---|---|---|---|
+| `pr_base_repo` (`_lib-review-markers.sh:390-413`) | Calls `gh pr view` for every kind. Rex, Hakim and Tariq use it to name their marker files. `approve-merge.sh:72` exits 12 when it fails. `/approve-design` and `/approve-architecture` use it too. | Add an `az` arm. It reads the PR, runs the identity check and returns the registry key. A failed read or identity check returns 1, as today. | 3 |
+| Head SHA in each reviewer marker | Reviewers take the head from `gh`. | Reviewers take the head from `resolve_pr_head`, which gives the latest iteration source commit for `az`. The reviewer instructions name this source. | 3 |
+| PR state read in `approve-merge.sh:18` | `gh pr view` | An `az` branch reads status, draft flag, merge status, head and target branch through the slice-2 resolvers. | 3 |
+| Behind count (`is_pr_behind_base`, `approve-merge.sh:32`) | GitHub compare API. The three-part checks at `_lib-merge-behind.sh:357` and `:418` reject an Azure alias. | An `az` arm runs before any slug parsing. It reads the behind count from the Azure commit-diff operation, with the target branch as the base and the head SHA as the target. A failed read gives `unknown`, and `approve-merge.sh` exits 11. | 3 |
+| `merge_refresh_required` (`_lib-merge-behind.sh:1062`) | GitHub PR files and compare API | No `az` arm. For `az` it returns "refresh required" without a call. A behind Azure PR always stops for a refresh. | 3 |
+| Convoy evidence (`convoy_evidence_accepts`, AgDR-0336) | GitHub only | No `az` arm. For `az` it does not accept evidence. `/convoy` preflight refuses an `az` project with a named reason. | 3 |
+
+Stop rule for the behind count:
+
+- Slice 3 checks the commit-diff operation on the live organization.
+- If the operation does not give a behind count as expected, the `az` arm always returns `unknown`.
+- `require_up_to_date` then blocks every Azure merge. The adopter can turn the check off, as today.
+
+Azure has no server operation like the GitHub branch update. For a refresh, the operator merges the target branch into the source branch and pushes. The PR then needs a new Rex review and a new approval, because carry-over is not supported for `az`.
 
 ### Fail-closed rules
 
@@ -529,7 +602,7 @@ Ambient context guard:
 | Extension not installed | `az` exits non-zero. Dynamic install is off. | Same as above |
 | No credential, expired token or wrong organization | `az` exits non-zero | Same as above |
 | A required `azure_*` key is absent or has a bad value | Registry read before any call | Return 1 with a stderr line that names the key |
-| No registry parser (`yq` or PyYAML) | The key read fails | Same as above. There is no global fallback for `azure_*` keys. |
+| No registry parser (`yq` or PyYAML) | Kind resolution cannot read the project's `tracker:` block. It falls back to the global kind, normally `gh` (`_lib-tracker.sh:293-330`). The `az` arm then never runs. | Slice 1 adds an alias guard to the tracker functions and to `_forge_kind_for`. A non-`az` kind for an Azure alias returns 1, and the gates block. The message names the missing parser. |
 | `az` times out | Exit 124 from the wrapper | Return 1 or 2. Gates block. |
 | Empty stdout, output that is not JSON, `null`, or a missing field | `jq -e` checks on the required fields | Return 1 or 2 |
 | A PR or work item from another project or repository | Identity check | Return 1 or 2 |
@@ -539,7 +612,14 @@ Ambient context guard:
 | A change list page fails | Page loop | Empty result. Gate blocks. |
 | Merge not completed in time | Poll loop | Return 1 with "merge not confirmed" |
 
-A failure never falls through to the `gh` adapter. Each public function gets an explicit `az` arm in slice 1. Until slice 3 lands, the review and merge arms return 1 with a message that names the missing slice.
+An `az` failure never falls through to the `gh` adapter. Each public function gets an explicit `az` arm in slice 1. Until slice 3 lands, the review and merge arms return 1 with a message that names the missing slice.
+
+Kind resolution itself can fall back to `gh` when no registry parser exists. The alias guard closes that case:
+
+- An Azure alias never goes to a `gh` or `glab` call.
+- When kind resolution gives anything except `az` for an Azure alias, the operation returns 1.
+- The guard reads only the key shape. It needs no parser.
+- Without the guard, the `gh` call would still fail, because `gh` has no credential for the dot-free host. The guard gives a clear message and does not depend on that accident.
 
 ### Compatibility
 
@@ -547,7 +627,7 @@ A failure never falls through to the `gh` adapter. Each public function gets an 
 - No `gh` or `glab` command line changes. The existing suites pin those command lines.
 - `tracker_review_submit` gets an optional fifth argument. Existing callers pass four arguments and keep their behavior.
 - `tracker_pr_merge` keeps its signature. Only the `az` arm requires the head SHA.
-- `_forge_kind_for` returns `az` for an `az` review kind. All other kinds keep their current result.
+- `_forge_kind_for` returns `az` for an `az` review kind. The alias guard makes it refuse an Azure alias with any other kind. All other keys and kinds keep their current result.
 
 ## Delta
 
@@ -557,10 +637,16 @@ A failure never falls through to the `gh` adapter. Each public function gets an 
 | `_lib-gh-timeout.sh` | `apexyard_gh` only | Also `apexyard_az` | AC6 |
 | `_lib-extract-pr.sh` | Forge kinds `gh` and `glab`. Merge shapes for `gh`, `glab` and the wrapper. | `az` resolvers for head, branch, base, CI and files. Raw Azure merge shapes. | AC5, AC6 |
 | Five merge gates | GitHub reads, plus GitLab reads in two gates | An `az` branch before each GitHub read. Raw Azure shapes block. | AC5 |
-| `dispatch-bash.sh` | Routes gh, glab and wrapper merge shapes | Also routes `az repos pr update` and `az devops invoke` | AC5 |
+| `dispatch-bash.sh` | Routes gh, glab and wrapper merge shapes | Also routes `az repos pr update`, `az repos pr create` and `az devops invoke`. Slice 2. | AC5 |
 | `block-ambient-tracker-repo.sh` | `gh issue` and `gh pr` only | Also `az boards` and `az repos` without `--org` | AC6 |
-| `approve-merge.sh` and skill | GitHub reads | `az` branch for state, head and the behind count | AC5 |
-| Reviewer instructions | `gh` diff and review | Azure diff from fetched refs. Pass the reviewed SHA to `tracker_review_submit`. | AC4 |
+| `approve-merge.sh` and skill | GitHub reads | `az` branch for the PR state and head. Slice 3. | AC5 |
+| `pr_base_repo` in `_lib-review-markers.sh` | `gh pr view` for every kind | `az` arm returns the registry key after the identity check. Slice 3. | AC4, AC5 |
+| `is_pr_behind_base` in `_lib-merge-behind.sh` | GitHub compare API. Rejects a three-part repo (`:357`, `:418`). | `az` arm with the Azure commit-diff behind count, or `unknown` under the stop rule. Slice 3. | AC5 |
+| `merge_refresh_required` in `_lib-merge-behind.sh` | GitHub only | Returns "refresh required" for `az` without a call. Slice 3. | AC5, AC6 |
+| Carry-over calls in `block-unreviewed-merge.sh` | Rex and approver carry-over for every kind | Explicit skip for `az`. Slice 2. | AC5 |
+| `convoy_evidence_accepts` and `/convoy` preflight | GitHub only | No evidence accepted for `az`. Preflight refuses an `az` project. Slice 3. | AC6 |
+| Tracker functions and `_forge_kind_for` | An unresolved kind becomes `gh` | Alias guard: an Azure alias with a non-`az` kind returns 1. Slice 1 for the tracker functions, slice 2 for `_forge_kind_for`. | AC6 |
+| Reviewer instructions | `gh` diff and review | Azure diff from fetched refs. Head from `resolve_pr_head`. Pass the reviewed SHA to `tracker_review_submit`. Slice 3. | AC4 |
 | `project-config.defaults.json` | No Azure pattern | `az boards work-item create` in `ticket.create_command_patterns` | AC3 |
 | `docs/multi-project.md`, `apexyard.projects.yaml.example` | No Azure section | Azure configuration, credentials, `AB#` rule, known limits | AC1 |
 | `docs/architecture/apexyard-container.md` | GitHub relation only | Evolution entry for the Azure adapter | Drift fix |
@@ -571,7 +657,7 @@ Not checked: the framework repository has no architecture vision file. The chang
 
 ## Key decisions
 
-The decisions below are Tech Lead recommendations. This run had no channel for owner questions. Each decision is in Open questions for owner confirmation. AgDR-0339 records D1 as the architecture choice, with D2 to D7 as its parts.
+The decisions below are Tech Lead recommendations. This run had no channel for owner questions. Each decision is in Open questions for owner confirmation. AgDR-0339 records D1 as the architecture choice, with D2 to D8 as its parts.
 
 ```text
 Decision D1: Which interface does the adapter use to reach Azure DevOps?
@@ -595,6 +681,7 @@ Reversible: yes, with a key migration note.
 Decision D3: How do the gates treat a raw Azure merge command?
 Options: block every raw Azure merge shape | fully gate raw shapes | do not recognize raw shapes
 Chosen: block every raw Azure merge shape
+Shapes: pr update with completed status, auto-complete or bypass. pr create with auto-complete or bypass. Every invoke write on pullRequests.
 Why: A raw command names an organization and an ID, not a registry key. Full gating needs a new parser. Blocking is stricter and needs only shape recognition.
 Standard: AgDR-0267 (ordinary shapes only), AgDR-0104 (fail closed)
 Reversible: yes. A later change can gate raw shapes instead.
@@ -604,6 +691,7 @@ Reversible: yes. A later change can gate raw shapes instead.
 Decision D4: What proves that a review was posted at a commit?
 Options: thread with a reviewed-commit line plus an iteration check | PR status bound to an iteration | reviewer vote only
 Chosen: thread with a reviewed-commit line plus an iteration check
+Rules: the earliest iteration with the SHA is the reference. The comment is published at or after it. An edited comment never counts.
 Why: Humans see the thread. The iteration check ties the SHA to a real push. A vote has no commit and can reset on a push.
 Standard: AgDR-0112
 Reversible: yes. The check is inside tracker_review_at_sha.
@@ -620,9 +708,9 @@ Reversible: yes.
 
 ```text
 Decision D6: Which server data gives the CI status?
-Options: policy evaluations | PR statuses | builds for the source commit
-Chosen: policy evaluations
-Why: They are the server's own merge requirements for the target branch. They mark a stale build as expired.
+Options: policy evaluations and PR statuses | policy evaluations only | builds for the source commit
+Chosen: policy evaluations and PR statuses of the latest iteration
+Why: Evaluations are the server's merge requirements and mark a stale build as expired. Statuses show external checks that have no policy. The result is none only when both are empty.
 Standard: no project standard. The glab mapping in block-merge-on-red-ci.sh is the pattern.
 Reversible: yes.
 ```
@@ -634,6 +722,15 @@ Chosen: OPEN or CLOSED from a closed-state set
 Why: It matches the gh and glab values. It needs no extra call. A project can override the set for a custom process.
 Standard: AgDR-0033 closed-state vocabulary
 Reversible: yes.
+```
+
+```text
+Decision D8: Can an Azure review project use the gh or glab issue axis?
+Options: no, state the limit and fail closed | add a registry key for the issue repository
+Chosen: no, state the limit and fail closed
+Why: The gh and glab issue adapters pass the registry key as the repository. A new key changes the gh issue path, which AC7 protects. Azure Boards, jira, linear and asana still work.
+Standard: AgDR-0146 split tracker hosts
+Reversible: yes. A later change can add the key without a contract change.
 ```
 
 ## Integrations
@@ -672,8 +769,10 @@ The adapter is opt-in. To remove it, delete the `az` arms and the Azure shapes. 
 |---|---|
 | Merge without gates through a raw Azure command | D3 blocks the ordinary shapes. Azure branch policies are the real control for exotic shapes (AgDR-0267). |
 | Merge of a head that nobody reviewed | The review gate compares the marker with the iteration head. D5 binds the completion to the approved head. |
-| Merge after the gates ran | Auto-complete is never set. The raw auto-complete shape blocks. |
-| Policy bypass | The adapter never sets a bypass. The raw `--bypass-policy` shape blocks. |
+| Merge after the gates ran | Auto-complete is never set. The raw auto-complete shapes on `pr update` and `pr create` block. Every `az devops invoke` write on `pullRequests` blocks. |
+| Policy bypass | The adapter never sets a bypass. The raw `--bypass-policy` shapes on `pr update` and `pr create` block. |
+| A failed external check passes as green | The CI result reads PR statuses as well as policy evaluations. |
+| Kind resolution falls back to `gh` with no registry parser | The alias guard refuses an Azure alias with a non-`az` kind. |
 | Wrong repository or project with a correct ID | Identity checks on every PR and work-item read |
 | Ambient defaults point at another organization | Explicit `--org` and `--detect false` on every adapter call. The ambient guard covers raw commands. |
 | Token leak into the transcript | `az` owns the token. No `--debug` or `--verbose`. No token in argv or environment set by ApexYard. |
@@ -688,12 +787,13 @@ The adapter is opt-in. To remove it, delete the `az` arms and the Azure shapes. 
 - Cost: no new CI runner. Tests use a stub `az` on Linux. No macOS runner.
 - Observability: each failure prints one stderr line that names the cause. `az` error text passes through, as for `gh` (#1332).
 - Privacy: the adapter sends only the data that the operation needs. It does not change the CLI telemetry setting.
-- Usability cost: Azure merges need an exact-head Rex marker, because carry-over is not supported. The works gate blocks Azure merges for projects that set `works_check`.
+- Usability cost: Azure merges need an exact-head Rex marker and an exact-head approver marker, because carry-over is not supported. A behind Azure PR always needs a refresh. The works gate and `/convoy` refuse Azure projects.
 
 ### Known limits
 
-- `validate-pr-create.sh` and `require-agdr-for-arch-pr.sh` do not check `az repos pr create`. GitLab has the same limit today. The commit-time AgDR gate and the merge-time architecture gate still apply. See Open question 3.
+- `validate-pr-create.sh` and `require-agdr-for-arch-pr.sh` do not check a plain `az repos pr create`. GitLab has the same limit today. A create with auto-complete or bypass blocks as a merge shape. The commit-time AgDR gate and the merge-time architecture gate still apply. See Open question 3.
 - The per-PR file list does not read the base config. The gates use the built-in path lists.
+- An Azure review project cannot use the `gh` or `glab` issue axis (D8).
 
 ## Delivery slices
 
@@ -703,25 +803,44 @@ Each slice touches the trust chain. Each slice gets one ticket, one PR, a Rex re
    - Add `apexyard_az`, the `azure_*` key reader with checks, and the ID rules.
    - Add the `az` arms of `tracker_view`, `tracker_state`, `tracker_create`, `tracker_list` and `tracker_label_ensure`.
    - Add `az` arms to the review and merge functions that return 1 until slice 3.
+   - Add the alias guard to the tracker functions, and the D8 check for the `gh` and `glab` issue axis.
    - Add the create pattern, the `docs/multi-project.md` Azure section and the registry example.
    - Covers AC1, AC2, AC3, AC6 for the issue axis, AC7 and AC8 for the issue axis.
    - Depends on nothing.
 2. **Slice 2: Azure Repos reads and the merge gates.**
-   - Add the `az` resolvers in `_lib-extract-pr.sh` and `_forge_kind_for`.
-   - Add the `az` branches in the five merge gates.
-   - Add the raw Azure shapes, the dispatcher routes and the ambient guard rule.
+   - Precondition: the sandbox organization of Open question 2 exists. The slice-2 ticket names it. Without it, the ticket does not start.
+   - Add the `az` resolvers in `_lib-extract-pr.sh`, including the CI result from evaluations and statuses.
+   - Add the `az` result and the alias guard to `_forge_kind_for`.
+   - Add the `az` branches in the five merge gates, and the explicit skip of both carry-over calls.
+   - Add the raw Azure shapes with the AgDR-0214 normalization, the dispatcher routes and the ambient guard rule.
    - Add `tracker_open_pr_heads` for `az`.
    - Covers AC5 for the gates, AC6 for reads and AC8 for reads.
    - Depends on slice 1.
-   - Before merge, confirm the iteration, policy-evaluation and change-list fields on a live organization.
+   - Before merge, run live checks L1 to L4.
 3. **Slice 3: Azure Repos writes and the governed merge.**
    - Add the `az` arms of `tracker_review_submit`, `tracker_review_at_sha` and `tracker_pr_merge`.
    - Add the `az` branch in `approve-merge.sh` and the skill text.
-   - Update the reviewer instructions for Azure diffs and the reviewed SHA.
+   - Add every part of "Marker and approval path": `pr_base_repo`, the marker head source, `is_pr_behind_base`, `merge_refresh_required` and the convoy refusal.
+   - Update the reviewer instructions for Azure diffs, the head source and the reviewed SHA.
    - Add the container evolution entry and fix the drift items.
    - Covers AC4, AC5 for the merge, AC6 for writes and AC8 for writes.
    - Depends on slice 2.
-   - Before merge, run one full governed merge on a live organization. Record the head binding, the policy refusal and the gate wall time in the PR.
+   - Before merge, run live checks L5 to L8 and one full governed merge on a live organization. Record each result and the gate wall time in the PR.
+
+### Live checks and stop rules
+
+CI uses a stub `az`. These checks run by hand on the sandbox organization. Each slice PR records the command, the result and the date for each check.
+
+| ID | Slice | Check | Stop rule when the result differs |
+|---|---|---|---|
+| L1 | 2 | The iteration list gives a source commit and a creation time for each iteration. | The head resolver returns empty. Every Azure merge blocks. |
+| L2 | 2 | An expired build evaluation shows the expected expiry field after a new push. | The CI resolver treats every build evaluation as `pending` until it has a newer completion time than the latest iteration. |
+| L3 | 2 | A PR status posted with no status policy shows in the status list of the latest iteration. | Slice 2 does not merge. The design goes back to review. |
+| L4 | 2 | Each credential source fails closed when absent: no `az login`, no keyring PAT, no `AZURE_DEVOPS_EXT_PAT`, and a PAT for another organization. | The adapter adds an explicit sign-in check before each call. |
+| L5 | 3 | A completion request with a stale last merge source commit fails, and the PR stays active. | The merge arm keeps its return of 1. No Azure merge runs through ApexYard. |
+| L6 | 3 | A failed required build makes Azure refuse the completion. | The merge arm keeps its return of 1. |
+| L7 | 3 | Thread comments give a publish time and a last content-update time. An edit changes only the second. | `tracker_review_at_sha` returns 2 for `az`, and `require_posted_review` blocks Azure merges. |
+| L8 | 3 | The commit-diff operation gives a behind count for the head against the target branch. | The behind arm returns `unknown` (see "Marker and approval path"). |
 
 AC9 holds with this design PR. AC10 holds for each slice PR: each new test fails on the slice's base commit and passes on its head.
 
@@ -733,6 +852,20 @@ Optional slice 4 exists only if the owner chooses it in Open question 3. It rout
 - Each test asserts the argv: `--org`, `--detect false`, `--only-show-errors`, `--output json`, and the project and repository values.
 - Malformed and failed responses for each function: non-zero exit, empty stdout, text that is not JSON, an HTML error page, `null`, a missing field, a timeout, and a project or repository mismatch.
 - Mixed-provider matrix: one registry with four projects (`gh` and `gh`, `az` and `az`, `az` and `gh`, `jira` and `az`). Each function must call only the CLI of its axis. A call to the wrong CLI fails the test.
+- D8 case: a `gh` issue axis with an `az` review axis. Each issue call returns 1 with the limit message, and no CLI runs.
+- No-parser case: `yq` and PyYAML absent from `PATH`. A tracker call and a merge gate for an Azure alias fail closed with the parser message. No `gh` call runs.
+- Raw shape cases, one gate test each:
+  - `az repos pr update` with `--status completed`, and with `--status=completed`
+  - `az repos pr update` with `--auto-complete`, and with `--auto-complete true`
+  - `az repos pr update` with `--bypass-policy true`
+  - `az repos pr create` with `--auto-complete true`
+  - `az repos pr create` with `--bypass-policy true`
+  - `az devops invoke` on `pullRequests` with `POST`, with `PATCH` and with `PUT`
+  - a full-path binary, global flags between the words, an interpreter argument list and the `apexyard_az` name
+  - allowed cases: `--auto-complete false`, a plain `az repos pr create`, and `az devops invoke` with `GET`
+- CI cases: a failed PR status with no status policy gives `failure`. A pending PR status gives `pending`. No evaluation and no status gives `none`. A status read failure gives an empty result.
+- Review evidence cases: an edited comment does not count. A SHA in two iterations uses the earliest one.
+- Carry-over cases: an `az` merge with a Rex or approver marker at an older head blocks, and the stub records no carry-over call.
 - GitHub and GitLab regression: the existing suites run unchanged. They pin the `gh` and `glab` argv.
 - Gate tests run the real gate scripts with the stub. Each fail-closed row has one case that must block.
 - Static tests: no `eval` in an `az` arm, and no `--debug` or `--verbose` in any `az` call.
@@ -747,11 +880,11 @@ Each automated check runs in the hook test suite with the stub `az` and no netwo
 | AC1 | 1 | Key-reader tests: each missing or bad `azure_*` key returns 1 with a message that names the key. A global `azure_organization` in `project-config.json` has no effect. `docs-lint` passes on the new docs section. |
 | AC2 | 1 | `test_tracker_az.sh`: view fixtures for Basic, Agile and Scrum states give `OPEN` or `CLOSED`. Tags split. The HTML body round-trips with an AgDR link intact. The URL has an encoded project. A wrong-project item returns 1. |
 | AC3 | 1 | Create gives `{ref, url}`. Labels and milestone reach the argv. The private-reference check runs first. List gives the common array. The WIQL text has escaped quotes. A long result gives `TRUNCATED`. |
-| AC4 | 3 | Review submit without a SHA posts nothing. The thread body holds the reviewed-commit line. `tracker_review_at_sha` returns 0, 1 and 2 for a match, no match and a failed read. A comment published before the iteration does not count. |
-| AC5 | 2, 3 | Gate tests: a raw `az repos pr update --status completed` blocks. The wrapper for an `az` project runs all five gates. A stale marker, red policy, pending policy and design path each block. The merge request names the approved head and never sets a bypass or auto-complete. |
+| AC4 | 3 | Review submit without a SHA posts nothing. The thread body holds the reviewed-commit line. `tracker_review_at_sha` returns 0, 1 and 2 for a match, no match and a failed read. A comment published before the reference iteration does not count. An edited comment does not count. `pr_base_repo` returns the registry key for an `az` PR. Case "approve-merge.sh resolves an az registry key with a stub az". |
+| AC5 | 2, 3 | Gate tests: each raw shape in the test strategy blocks, including "raw az repos pr create with auto-complete blocks". The wrapper for an `az` project runs all five gates. A stale marker, red policy, failed PR status with no status policy, pending policy and design path each block. The merge request names the approved head and never sets a bypass or auto-complete. A behind PR stops with exit 10 or 11. |
 | AC6 | 1 to 3 | One blocking case for each row of "Fail-closed rules". No case falls through to `gh`. |
 | AC7 | 1 to 3 | The existing tracker, forge and gate suites pass unchanged. A default config resolves `gh`. |
-| AC8 | 1 to 3 | The mixed-provider matrix and the malformed-response cases above. |
+| AC8 | 1 to 3 | The mixed-provider matrix, the D8 case, the no-parser case and the malformed-response cases above. |
 | AC9 | Design PR | AgDR-0339 passes `review_validate_body agdr`. |
 | AC10 | 1 to 3 | Each slice PR shows the new tests failing on its base commit and passing on its head. It shows the project commands below. |
 
@@ -760,6 +893,8 @@ Scenarios for the slice tickets:
 - Given an `az` project with no `azure_project`, when an agent runs `tracker_view 12 <key>`, then the call returns 1 and names the missing key.
 - Given an approved Rex marker at SHA A and a push of SHA B, when the operator runs `/approve-merge`, then the review gate blocks.
 - Given a raw `az repos pr update --id 7 --status completed`, when the dispatcher reads it, then the review gate blocks and names `/approve-merge`.
+- Given a raw `az repos pr create` with `--auto-complete true`, when the dispatcher reads it, then the review gate blocks.
+- Given a failed PR status from an external service and no status policy, when `/approve-merge` runs, then the CI gate blocks.
 - Given a project with Azure Boards issues and GitHub code, when `tracker_pr_merge` runs, then only `gh` receives the merge.
 
 Project commands: `bash bin/run-hook-tests.sh`, `/bin/bash bin/run-hook-tests.sh` for bash 3.2, `shellcheck -S warning` on each changed script, and `node bin/docs-lint.mjs --strict`.
@@ -768,11 +903,11 @@ Project commands: `bash bin/run-hook-tests.sh`, `/bin/bash bin/run-hook-tests.sh
 
 Owner: the human approver. Next owner after the answers: the Solution Architect through `/design-review`.
 
-1. Confirm D1 to D7, or choose another option for any of them. The recommendation for each is in Key decisions.
-2. Is there an Azure DevOps Services organization for live checks? Slices 2 and 3 need one project with one repository, one branch policy with a build, and a PAT. Without it, slice 3 cannot claim the head binding or the review-at-commit check. Recommendation: create a free sandbox organization before slice 2.
+1. Confirm D1 to D8, or choose another option for any of them. The recommendation for each is in Key decisions.
+2. Is there an Azure DevOps Services organization for live checks? It is a precondition of the slice-2 ticket. Slices 2 and 3 need one project with one repository, one branch policy with a build, and a PAT. Without it, slice 2 does not start. Recommendation: create a free sandbox organization before the slice-2 ticket is filed.
 3. Should `az repos pr create` go through the PR-create checks? Recommendation: keep parity with GitLab now. The merge gates and the commit-time AgDR gate still apply. Add slice 4 only if you want the stricter path.
 4. D3 makes raw Azure merges always block. Operators must use `/approve-merge`. This is stricter than GitHub, where a raw `gh pr merge` runs the gates. Confirm this is acceptable.
-5. Azure merges need an exact-head Rex marker. A base merge or rebase after the review needs a new review. Confirm this is acceptable for the first release.
+5. Azure merges need an exact-head Rex marker and an exact-head approver marker. A base merge or rebase after the review needs a new review and a new approval. Confirm this is acceptable for the first release.
 6. Confirm the kind name `az`. The alternative is `azdo`. The recommendation follows the `gh` and `glab` rule: the kind names the CLI.
 
-Missing evidence: the Azure DevOps behaviors in this design come from the public documentation, not from a live organization. The dashed edges in the future-state diagrams mark the behaviors that a gate depends on. Slices 2 and 3 verify them.
+Missing evidence: the Azure DevOps behaviors in this design come from the public documentation, not from a live organization. The dashed edges in the future-state diagrams mark the behaviors that a gate depends on. Live checks L1 to L8 verify them, with a stop rule for each.
