@@ -10,7 +10,7 @@ This design adds an opt-in `az` adapter for Azure Boards and Azure Repos to `_li
 
 The adapter fails closed. A missing credential, a missing registry key, bad CLI output or missing evidence stops the operation. The merge gates then block. A raw Azure merge command always blocks. The only governed Azure merge path is `/approve-merge` through `tracker_pr_merge`.
 
-AgDR-0339 records the architecture choice. The decisions D1 to D8 are Tech Lead recommendations. The owner has not confirmed them yet. Next action: the Solution Architect runs a delta review of revision 2. The owner confirms D1 to D8 and answers the open questions in parallel. No code exists yet.
+AgDR-0339 records the architecture choice. The decisions D1 to D8 are Tech Lead recommendations. The owner has not confirmed them yet. Next action: the Solution Architect runs a delta review of revision 3. The owner confirms D1 to D8 and answers the open questions in parallel. No code exists yet.
 
 Revision 2 (2026-12-07) answers design review 6215807253 on PR me2resh/apexyard#2253. It adds these items:
 
@@ -22,6 +22,8 @@ Revision 2 (2026-12-07) answers design review 6215807253 on PR me2resh/apexyard#
 - exact review-evidence rules (D4)
 - live negative checks with stop rules
 - explicit skips of both carry-over checks
+
+Revision 3 (2026-12-07) answers delta review 6215896141. The alias guard now needs positive Azure evidence from the registry, and it runs only when the registry parser is missing. A GitLab nested-group key keeps its current result.
 
 ## Context
 
@@ -370,7 +372,8 @@ Rules:
 4. `azure_organization` is the organization name only. The adapter builds `https://dev.azure.com/<organization>`. A URL, a host name or a value outside `[A-Za-z0-9-]` fails the check. This rule also keeps Azure DevOps Server out of scope.
 5. The registry key for an Azure review project must match `<a>/<b>/<c>` with each part in `[A-Za-z0-9._-]`. The first part must not contain a dot. `tracker_pr_merge` already accepts only that character set. The key names the marker files.
    - A host name has a dot. Without a dot, the `gh` path can never read the first part as a real GitHub Enterprise host.
-   - This document calls a key of this shape an Azure alias.
+   - The key shape alone does not mark a project as Azure. A GitLab nested-group key such as `grp/sub/repo` has the same shape.
+   - This document calls a key an Azure alias when it has this shape and its registry entry sets an `az` kind.
 6. Project and repository names can contain spaces. The adapter passes them as single argv values. For REST route parameters, the adapter resolves the project and repository IDs first and passes those GUIDs.
 7. The adapter never uses `az devops configure` defaults or Git remote detection. Each call passes `--org`, and `--project` and `--repository` where the command takes them. Each call passes `--detect false`.
 
@@ -602,7 +605,7 @@ Azure has no server operation like the GitHub branch update. For a refresh, the 
 | Extension not installed | `az` exits non-zero. Dynamic install is off. | Same as above |
 | No credential, expired token or wrong organization | `az` exits non-zero | Same as above |
 | A required `azure_*` key is absent or has a bad value | Registry read before any call | Return 1 with a stderr line that names the key |
-| No registry parser (`yq` or PyYAML) | Kind resolution cannot read the project's `tracker:` block. It falls back to the global kind, normally `gh` (`_lib-tracker.sh:293-330`). The `az` arm then never runs. | Slice 1 adds an alias guard to the tracker functions and to `_forge_kind_for`. A non-`az` kind for an Azure alias returns 1, and the gates block. The message names the missing parser. |
+| No registry parser (`yq` or PyYAML) | Kind resolution cannot read the project's `tracker:` block. It falls back to the global kind, normally `gh` (`_lib-tracker.sh:293-330`). The `az` arm then never runs. | The alias guard scans the registry text for an explicit `az` kind on that key. With that evidence, the operation returns 1, and the gates block. The message names the missing parser. Without that evidence, the result does not change. |
 | `az` times out | Exit 124 from the wrapper | Return 1 or 2. Gates block. |
 | Empty stdout, output that is not JSON, `null`, or a missing field | `jq -e` checks on the required fields | Return 1 or 2 |
 | A PR or work item from another project or repository | Identity check | Return 1 or 2 |
@@ -614,12 +617,19 @@ Azure has no server operation like the GitHub branch update. For a refresh, the 
 
 An `az` failure never falls through to the `gh` adapter. Each public function gets an explicit `az` arm in slice 1. Until slice 3 lands, the review and merge arms return 1 with a message that names the missing slice.
 
-Kind resolution itself can fall back to `gh` when no registry parser exists. The alias guard closes that case:
+Kind resolution itself can fall back to `gh` when no registry parser exists. The alias guard closes that case for Azure projects only.
 
-- An Azure alias never goes to a `gh` or `glab` call.
-- When kind resolution gives anything except `az` for an Azure alias, the operation returns 1.
-- The guard reads only the key shape. It needs no parser.
-- Without the guard, the `gh` call would still fail, because `gh` has no credential for the dot-free host. The guard gives a clear message and does not depend on that accident.
+The alias guard (revision 3):
+
+- The guard runs only when the registry parser is missing. With `yq` or PyYAML, kind resolution reads the exact kind, and the guard does nothing.
+- When it runs, the guard needs positive Azure evidence. It scans the registry text without a parser, as `_registry_glab_fallback` does in `block-merge-on-red-ci.sh:156-250`.
+- The scan finds the project block whose `repo:` equals the key or whose `repos:` list holds it. It skips comment lines. It looks for `kind: az`, `issue_kind: az` or `review_kind: az`, with or without quotes.
+- Only a found `az` value is evidence. The key shape is never evidence. A GitLab nested-group key such as `grp/sub/repo` has the same shape as an Azure alias.
+- With evidence, a non-`az` kind makes the operation return 1. The message names the missing parser. No `gh` or `glab` call runs.
+- Without evidence, the operation keeps its current result. A `glab` project with a nested-group key therefore resolves as it does today, with or without a parser.
+- Residual: a registry in flow style or with anchors can hide the `az` value from the scan. The `gh` call then fails, because `gh` has no credential for the dot-free first part (Configuration rule 5). The operation still fails closed, but with a less clear message.
+
+Reason for this rule: a guard without evidence would refuse a GitLab nested-group project on any host with no parser. That changes its current result and breaks AC7.
 
 ### Compatibility
 
@@ -627,7 +637,8 @@ Kind resolution itself can fall back to `gh` when no registry parser exists. The
 - No `gh` or `glab` command line changes. The existing suites pin those command lines.
 - `tracker_review_submit` gets an optional fifth argument. Existing callers pass four arguments and keep their behavior.
 - `tracker_pr_merge` keeps its signature. Only the `az` arm requires the head SHA.
-- `_forge_kind_for` returns `az` for an `az` review kind. The alias guard makes it refuse an Azure alias with any other kind. All other keys and kinds keep their current result.
+- `_forge_kind_for` returns `az` for an `az` review kind. With no parser and positive Azure evidence, the alias guard makes it refuse any other kind. All other keys and kinds keep their current result.
+- A `glab` project with a nested-group key, such as `grp/sub/repo`, keeps its current result in the tracker functions and in `_forge_kind_for`. Case 7c of `test_tracker_pr_merge.sh` (`:192-196`) passes unchanged.
 
 ## Delta
 
@@ -645,7 +656,7 @@ Kind resolution itself can fall back to `gh` when no registry parser exists. The
 | `merge_refresh_required` in `_lib-merge-behind.sh` | GitHub only | Returns "refresh required" for `az` without a call. Slice 3. | AC5, AC6 |
 | Carry-over calls in `block-unreviewed-merge.sh` | Rex and approver carry-over for every kind | Explicit skip for `az`. Slice 2. | AC5 |
 | `convoy_evidence_accepts` and `/convoy` preflight | GitHub only | No evidence accepted for `az`. Preflight refuses an `az` project. Slice 3. | AC6 |
-| Tracker functions and `_forge_kind_for` | An unresolved kind becomes `gh` | Alias guard: an Azure alias with a non-`az` kind returns 1. Slice 1 for the tracker functions, slice 2 for `_forge_kind_for`. | AC6 |
+| Tracker functions and `_forge_kind_for` | An unresolved kind becomes `gh` | Alias guard: with no parser and an explicit `az` kind in the registry text, a non-`az` kind returns 1. Other keys keep their result. Slice 1 for the tracker functions, slice 2 for `_forge_kind_for`. | AC6, AC7 |
 | Reviewer instructions | `gh` diff and review | Azure diff from fetched refs. Head from `resolve_pr_head`. Pass the reviewed SHA to `tracker_review_submit`. Slice 3. | AC4 |
 | `project-config.defaults.json` | No Azure pattern | `az boards work-item create` in `ticket.create_command_patterns` | AC3 |
 | `docs/multi-project.md`, `apexyard.projects.yaml.example` | No Azure section | Azure configuration, credentials, `AB#` rule, known limits | AC1 |
@@ -772,7 +783,8 @@ The adapter is opt-in. To remove it, delete the `az` arms and the Azure shapes. 
 | Merge after the gates ran | Auto-complete is never set. The raw auto-complete shapes on `pr update` and `pr create` block. Every `az devops invoke` write on `pullRequests` blocks. |
 | Policy bypass | The adapter never sets a bypass. The raw `--bypass-policy` shapes on `pr update` and `pr create` block. |
 | A failed external check passes as green | The CI result reads PR statuses as well as policy evaluations. |
-| Kind resolution falls back to `gh` with no registry parser | The alias guard refuses an Azure alias with a non-`az` kind. |
+| Kind resolution falls back to `gh` with no registry parser | The alias guard refuses a non-`az` kind when the registry text shows an explicit `az` kind for the key. |
+| The alias guard refuses a GitLab nested-group project | The guard uses only an explicit `az` value as evidence, never the key shape. |
 | Wrong repository or project with a correct ID | Identity checks on every PR and work-item read |
 | Ambient defaults point at another organization | Explicit `--org` and `--detect false` on every adapter call. The ambient guard covers raw commands. |
 | Token leak into the transcript | `az` owns the token. No `--debug` or `--verbose`. No token in argv or environment set by ApexYard. |
@@ -804,6 +816,7 @@ Each slice touches the trust chain. Each slice gets one ticket, one PR, a Rex re
    - Add the `az` arms of `tracker_view`, `tracker_state`, `tracker_create`, `tracker_list` and `tracker_label_ensure`.
    - Add `az` arms to the review and merge functions that return 1 until slice 3.
    - Add the alias guard to the tracker functions, and the D8 check for the `gh` and `glab` issue axis.
+   - Add the `glab` nested-group cases for the tracker functions. Case 7c of `test_tracker_pr_merge.sh` must pass unchanged.
    - Add the create pattern, the `docs/multi-project.md` Azure section and the registry example.
    - Covers AC1, AC2, AC3, AC6 for the issue axis, AC7 and AC8 for the issue axis.
    - Depends on nothing.
@@ -811,6 +824,7 @@ Each slice touches the trust chain. Each slice gets one ticket, one PR, a Rex re
    - Precondition: the sandbox organization of Open question 2 exists. The slice-2 ticket names it. Without it, the ticket does not start.
    - Add the `az` resolvers in `_lib-extract-pr.sh`, including the CI result from evaluations and statuses.
    - Add the `az` result and the alias guard to `_forge_kind_for`.
+   - Add the `glab` nested-group cases for `_forge_kind_for` and the merge gates. `test_pr_base_repo.sh` (`:90-93`) and `test_forge_aware_extract_pr.sh` (`:176`) must pass unchanged.
    - Add the `az` branches in the five merge gates, and the explicit skip of both carry-over calls.
    - Add the raw Azure shapes with the AgDR-0214 normalization, the dispatcher routes and the ambient guard rule.
    - Add `tracker_open_pr_heads` for `az`.
@@ -854,6 +868,12 @@ Optional slice 4 exists only if the owner chooses it in Open question 3. It rout
 - Mixed-provider matrix: one registry with four projects (`gh` and `gh`, `az` and `az`, `az` and `gh`, `jira` and `az`). Each function must call only the CLI of its axis. A call to the wrong CLI fails the test.
 - D8 case: a `gh` issue axis with an `az` review axis. Each issue call returns 1 with the limit message, and no CLI runs.
 - No-parser case: `yq` and PyYAML absent from `PATH`. A tracker call and a merge gate for an Azure alias fail closed with the parser message. No `gh` call runs.
+- No-parser case with a flow-style registry: the scan finds no evidence. The `gh` stub records a call to the dot-free host and returns an error. The operation fails closed.
+- GitLab nested-group cases, key `grp/sub/repo` with `kind: glab`:
+  - Regression check "glab nested-group key resolves glab with the alias guard in place". With a parser, each tracker function dispatches to `glab`, and `_forge_kind_for` returns `glab`. This case must fail against the revision-2 guard, which refused every key of this shape.
+  - With no parser: each tracker function and `_forge_kind_for` give the same result as on the base commit. The CI gate keeps its `_registry_glab_fallback` result.
+  - A comment line `# kind: az` in the block is not evidence.
+  - The existing cases stay unchanged: case 7c of `test_tracker_pr_merge.sh`, `test_pr_base_repo.sh:90-93` and `test_forge_aware_extract_pr.sh:176`.
 - Raw shape cases, one gate test each:
   - `az repos pr update` with `--status completed`, and with `--status=completed`
   - `az repos pr update` with `--auto-complete`, and with `--auto-complete true`
@@ -883,7 +903,7 @@ Each automated check runs in the hook test suite with the stub `az` and no netwo
 | AC4 | 3 | Review submit without a SHA posts nothing. The thread body holds the reviewed-commit line. `tracker_review_at_sha` returns 0, 1 and 2 for a match, no match and a failed read. A comment published before the reference iteration does not count. An edited comment does not count. `pr_base_repo` returns the registry key for an `az` PR. Case "approve-merge.sh resolves an az registry key with a stub az". |
 | AC5 | 2, 3 | Gate tests: each raw shape in the test strategy blocks, including "raw az repos pr create with auto-complete blocks". The wrapper for an `az` project runs all five gates. A stale marker, red policy, failed PR status with no status policy, pending policy and design path each block. The merge request names the approved head and never sets a bypass or auto-complete. A behind PR stops with exit 10 or 11. |
 | AC6 | 1 to 3 | One blocking case for each row of "Fail-closed rules". No case falls through to `gh`. |
-| AC7 | 1 to 3 | The existing tracker, forge and gate suites pass unchanged. A default config resolves `gh`. |
+| AC7 | 1 to 3 | The existing tracker, forge and gate suites pass unchanged, including case 7c of `test_tracker_pr_merge.sh`. A default config resolves `gh`. The case "glab nested-group key resolves glab with the alias guard in place" passes, with and without a parser. |
 | AC8 | 1 to 3 | The mixed-provider matrix, the D8 case, the no-parser case and the malformed-response cases above. |
 | AC9 | Design PR | AgDR-0339 passes `review_validate_body agdr`. |
 | AC10 | 1 to 3 | Each slice PR shows the new tests failing on its base commit and passing on its head. It shows the project commands below. |

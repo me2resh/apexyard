@@ -18,8 +18,9 @@ category: integrations
 ## Outcome and next action
 
 - Outcome: the Tech Lead proposes this decision for me2resh/apexyard#2138. The owner has not confirmed it. The status stays `proposed` until the owner confirms it.
-- Next action: the Solution Architect runs a delta review of revision 2. The owner confirms D1 to D8 of the technical design in parallel.
+- Next action: the Solution Architect runs a delta review of revision 3. The owner confirms D1 to D8 of the technical design in parallel.
 - Revision 2 (2026-12-07) answers design review 6215807253 on PR me2resh/apexyard#2253. It changes D3, D4 and D6, and it adds D8 and the alias guard.
+- Revision 3 (2026-12-07) answers delta review 6215896141. The alias guard now needs positive Azure evidence and runs only when the registry parser is missing.
 
 ## Context
 
@@ -61,7 +62,14 @@ The decision has these parts. The design gives the full rules.
 
 Every public function gets an explicit `az` arm. No `az` call falls through to the `gh` adapter.
 
-Kind resolution can still fall back to the global kind when no registry parser exists. An alias guard closes that case. A registry key with three parts and no dot in the first part is an Azure alias. A tracker function or a merge gate that gets a non-`az` kind for an Azure alias fails closed.
+Kind resolution can still fall back to the global kind when no registry parser exists. An alias guard closes that case for Azure projects only:
+
+- The guard runs only when the registry parser is missing.
+- It needs positive Azure evidence. A scan of the registry text without a parser must find an explicit `az` kind in that project's block. Comment lines do not count.
+- The key shape is never evidence. A GitLab nested-group key such as `grp/sub/repo` has the same shape and keeps its current result.
+- With evidence, a tracker function or a merge gate that gets a non-`az` kind fails closed.
+
+A guard that ran on every missing parser without evidence would still refuse a GitLab nested-group project on a host with no parser. That would break the compatibility criterion.
 
 ## Consequences
 
