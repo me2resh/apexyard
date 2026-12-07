@@ -118,3 +118,14 @@ apexyard_gh() {
   fi
   return "$rc"
 }
+
+# Azure calls use the same watchdog and per-call budget (GH-2258).
+apexyard_az() {
+  local rc secs
+  secs=$(apexyard_gh_call_timeout_secs) || return 1
+  AZURE_EXTENSION_USE_DYNAMIC_INSTALL=no AZURE_CORE_NO_COLOR=true \
+    _apexyard_gh_watchdog "$secs" az "$@" --only-show-errors --output json
+  rc=$?
+  [ "$rc" -ne 124 ] || printf 'BLOCKED: Azure call timed out after %ss.\n' "$secs" >&2
+  return "$rc"
+}

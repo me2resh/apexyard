@@ -82,8 +82,10 @@ version: 1
 #   tracker     Per-project override of the GLOBAL tracker config in
 #               .claude/project-config.json (#670 / AgDR-0072). Same keys as
 #               the global block — any you omit fall back to the global default,
-#               so a project with no `tracker:` behaves exactly as before:
-#                 kind         gh | linear | jira | asana | custom | none
+#               Azure context keys are registry-only. Set issue_kind and
+#               review_kind to select separate axes. A project without
+#               `tracker:` behaves exactly as before:
+#                 kind         gh | glab | az | linear | jira | asana | custom | none
 #                 id_pattern   regex for valid ticket-ID shape
 #                 view_command template with {id} / {owner_repo} placeholders
 #                 create_command  (Part B) template for issue creation
@@ -210,6 +212,21 @@ projects:
       - platform-engineer
     tags:
       - customer-facing
+
+  # Azure Boards with GitHub code. These keys are registry-only.
+  # Use AB#123 in GitHub text. Closes #123 targets a GitHub issue.
+  - name: azure-boards-example
+    repo: your-org/boards-app
+    tracker:
+      issue_kind: az
+      review_kind: gh
+      azure_organization: example-org
+      azure_project: "Shop Platform"
+      azure_work_item_type: Issue
+      # azure_closed_states: "Done,Closed,Removed,Shipped"
+    # For Azure Repos, set review_kind: az and azure_repository: boards-app.
+    # Also change repo to a three-part alias: example-org/shop/boards-app.
+    # Azure review and merge operations require slice 3.
 
 # -----------------------------------------------------------------------------
 # Defaults
