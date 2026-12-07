@@ -1098,6 +1098,58 @@ For Asana (per-task lookup by GID):
 
 If your tracker has no CLI, use `kind: "custom"` with a `view_command` that calls `curl` and a `normalise_jq` filter to map the response into `{state, title, url, labels}`. If you want to disable existence verification entirely, set `kind: "none"` (rare: accepted gap when no CLI exists). The hooks fall back to shape-only validation via `tracker.id_pattern`. The `/start-ticket` branch-suggestion step still respects the registry-level `ticket_prefix` field per project.
 
+### Azure Boards
+
+Azure Boards is the Azure DevOps work-item service. Install the Azure CLI and its `azure-devops` extension first.
+Authenticate with `az login`, `az devops login`, or `AZURE_DEVOPS_EXT_PAT`.
+A personal access token (PAT) needs Work Items read and write access for this slice.
+Azure Repos operations also need Code read and write access. Use a short token expiry.
+Never store a token in the registry or project configuration.
+The adapter does not change the Azure CLI telemetry setting (`az config set core.collect_telemetry`).
+
+Set flat `azure_*` keys in the project registry entry:
+
+```yaml
+tracker:
+  issue_kind: az
+  review_kind: gh
+  azure_organization: example-org
+  azure_project: "Shop Platform"
+  azure_work_item_type: Issue
+  # azure_closed_states: "Done,Closed,Removed,Shipped"
+```
+
+Use the organization name, without a URL or host name.
+The issue axis requires `azure_organization` and `azure_project`.
+Creation also requires `azure_work_item_type`.
+Global `azure_*` keys in `project-config.json` have no effect.
+Each call passes `--org` and `--detect false`. The adapter never uses ambient CLI defaults.
+Each call disables dynamic extension installation. A missing extension causes a failure.
+
+Use `AB#123`, `AB-123`, `#123`, or `123` to read work item 123.
+The adapter returns `OPEN` or `CLOSED`.
+The default closed set contains Done, Closed, Removed, Resolved, Completed, Cancelled, and Canceled.
+`azure_closed_states` replaces that comma-separated set for the project.
+Labels become Azure tags. A milestone becomes an iteration path.
+Listing reports `TRUNCATED` when the server returns more items than the requested limit.
+Creation does not retry. Check the board before another create call after a failure.
+
+For Azure Boards with GitHub code, use `AB#123` in commit and PR text.
+`Closes #123` on GitHub closes GitHub issue 123, not the Azure work item.
+
+An Azure Repos review axis requires `azure_repository` as well as the organization and project keys.
+Its registry alias must have three slash-separated parts. The first part must contain no dot.
+Example: `example-org/shop/shop-api`.
+An `az` review axis cannot use a `gh` or `glab` issue axis.
+Use `az`, `jira`, `linear`, `asana`, `custom`, or `none` for that issue axis.
+Azure review and merge operations return a failure until slice 3 supplies them.
+
+The alias guard requires explicit `az` evidence in a project block when the registry parser is missing.
+A key shape or a comment is not evidence. GitLab nested-group keys retain their existing behavior.
+A registry parse error also blocks a project with explicit Azure evidence.
+The error message distinguishes a parse error from a missing parser.
+A flow-style registry needs a parser because the text scan cannot prove its provider.
+
 ### Optional milestone for new tickets
 
 Some trackers need a milestone at creation time. Add `milestone` to a project's `tracker:` block in `apexyard.projects.yaml` to opt in:
