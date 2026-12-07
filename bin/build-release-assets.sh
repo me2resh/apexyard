@@ -19,6 +19,7 @@ sed "s/^APEXYARD_CLI_VERSION=.*/APEXYARD_CLI_VERSION=\"${version#v}\"/" "$root/b
 chmod 755 "$work/$name/bin/"*
 mkdir -p "$work/$name/.claude/skills/preflight" "$work/$name/.claude/hooks"
 mkdir -p "$work/$name/.claude/skills/update/scripts"
+cp "$root/.claude/skills/update/operator-guidance.md" "$work/$name/.claude/skills/update/"
 cp "$root/.claude/skills/update/scripts/update.sh" "$work/$name/.claude/skills/update/scripts/"
 cp "$root/.claude/skills/preflight/preflight.sh" "$work/$name/.claude/skills/preflight/"
 cp "$root/.claude/hooks/"_lib-*.sh "$work/$name/.claude/hooks/"

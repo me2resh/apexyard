@@ -150,6 +150,8 @@ paths:
   # Framework-owned. An update replaces these paths and re-applies a local
   # edit with a three-way merge.
   # ---------------------------------------------------------------------
+  - glob: ".claude/skills/update/operator-guidance.md"
+    owner: framework
   - glob: ".claude/skills/**"
     owner: framework
   - glob: ".claude/rules/**"

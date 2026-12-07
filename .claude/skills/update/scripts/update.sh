@@ -7,12 +7,53 @@ set -uo pipefail
 script_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd) || exit 2
 root=${APEXYARD_UPDATE_ROOT:-$(git rev-parse --show-toplevel)} || exit 2
 
+# Choices use flags in the harness and stdin only at a terminal.
+DECISION_IDS=()
+DECISION_VALUES=()
+set_decision() {
+  DECISION_IDS+=("$1")
+  DECISION_VALUES+=("$2")
+}
 ask() {
-  local prompt=$1 default=$2 answer
-  if [ "$YES" = 1 ]; then printf '%s' "$default"; return; fi
-  printf '%s ' "$prompt" >&2
-  IFS= read -r answer || { echo 'Input is required.' >&2; return 2; }
-  printf '%s' "${answer:-$default}"
+  local id=$1 options=$2 prompt=$3 default=$4 i value=''
+  answer=''
+  for ((i=0; i<${#DECISION_IDS[@]}; i++)); do
+    if [ "${DECISION_IDS[$i]}" = "$id" ]; then value=${DECISION_VALUES[$i]}; fi
+  done
+  if [ -n "$value" ]; then
+    case ",$options," in
+      *",$value,"*) answer=$value; return 0 ;;
+      *) echo "Invalid choice for $id: $value (choose $options)." >&2; return 2 ;;
+    esac
+  fi
+  if [ "$YES" = 1 ] && [ "$id" != workspace-move ]; then answer=$default; return 0; fi
+  printf '%s\n' "$prompt"
+  if [ ! -t 0 ]; then
+    printf 'DECISION %s %s %s\n' "$id" "$options" "$default"
+    return 20
+  fi
+  IFS= read -r answer || return 2
+  answer=${answer:-$default}
+  case "$options:$answer" in
+    run,skip*:[yY]) answer=run ;;
+    run,skip*:[nN]) answer=skip ;;
+    run,skip,show,skip-all:d) answer=show ;;
+    run,skip,show,skip-all:a) answer=skip-all ;;
+    Y,n*:[yY]) answer=Y ;;
+    Y,n*:N) answer=n ;;
+    yes,no:[yY]) answer=yes ;;
+    yes,no:[nN]) answer=no ;;
+    y,n*:[yY]) answer=y ;;
+    y,n*:N) answer=n ;;
+    merge,rebase:1) answer=merge ;;
+    merge,rebase:2) answer=rebase ;;
+  esac
+  # A ticket entered at a terminal can be a numeric issue ID.
+  if [ "$id" = ticket ] && [[ "$answer" =~ ^[0-9]+$ ]]; then return 0; fi
+  case ",$options," in
+    *",$answer,"*) return 0 ;;
+    *) echo "Invalid choice for $id: $answer (choose $options)." >&2; return 2 ;;
+  esac
 }
 
 YES=0
@@ -21,6 +62,7 @@ CHECK=0
 OFFLINE=0
 TARGET_REF=''
 TO=''
+CONTINUE=0
 # shellcheck disable=SC1091
 source "$script_root/bin/_lib-update-chain.sh"
 FROM_DEV=0
@@ -34,6 +76,20 @@ FROM_VERSION_OVERRIDE=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --yes) YES=1 ;;
+    --continue) CONTINUE=1 ;;
+    --proceed) set_decision proceed y ;;
+    --proceed=*) value=${1#*=}; [ "$value" != no ] || value=n; [ "$value" != yes ] || value=y; set_decision proceed "$value" ;;
+    --history-merge=*|--strategy=*|--ticket=*|--deprecated=*|--split-portfolio=*|--onboarding-copy=*|--workspace-move=*|--base-version=*)
+      key=${1%%=*}; set_decision "${key#--}" "${1#*=}" ;;
+    --migration|--topology|--topology-file)
+      [ "$#" -ge 2 ] || exit 2
+      key=${1#--}; shift
+      [[ "$1" = *=* ]] || exit 2
+      set_decision "$key:${1%%=*}" "${1#*=}" ;;
+    --decision)
+      [ "$#" -ge 2 ] || exit 2; shift
+      [[ "$1" = *=* ]] || exit 2
+      set_decision "${1%%=*}" "${1#*=}" ;;
     --confirm-security) CONFIRM_SECURITY=1 ;;
     --check) CHECK=1 ;;
     --offline) OFFLINE=1 ;;
@@ -43,6 +99,11 @@ while [ "$#" -gt 0 ]; do
       case "$flag" in --repo) root=$1 ;; --target-ref) TARGET_REF=$1 ;; --to) TO=$1 ;; esac ;;
     --to=*) TO=${1#--to=} ;;
     --help|-h)
+      echo 'Choices: --proceed[=yes|no] --history-merge=y|n --strategy=merge|rebase --ticket=NUMBER|none'
+      echo '--deprecated=y|n|s --split-portfolio=Y|n|dry-run --onboarding-copy=Y|n --workspace-move=yes|no'
+      echo '--base-version=TAG|skip|abort --migration PAIR=run|skip|show|skip-all'
+      echo '--topology PROJECT=y|n|dry-run --topology-file PROJECT/PATH=y|n|d|s'
+      echo '--decision ID=VALUE answers a secondary confirmation. --continue resumes saved work.'
       echo 'Usage: update.sh [--to TAG] [--plan|--dry-run|--check] [--from-version TAG]'
       echo 'Local smoke: --repo DIR --offline --target-ref REF --from-version TAG'
       exit 0 ;;
@@ -60,6 +121,10 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 
+if [ "$YES" = 1 ] && [ -n "${CLAUDE_CODE_SESSION_ID:-${APEXYARD_SESSION_ID:-}}" ] && [ "${CI:-}" != true ] && [ "${CI:-}" != 1 ]; then
+  echo 'The agent path requires explicit decision flags. Do not use --yes.' >&2
+  exit 2
+fi
 cd "$root" || exit 2
 root=$(pwd -P)
 export OPS_ROOT=$root
@@ -129,28 +194,51 @@ reconcile_installed_opencode_commands() {
 }
 
 
+reconcile() {
+  reconcile_installed_codex_adapter || {
+    echo 'Fix the generator error, then retry: bash bin/sync-codex-adapter.sh --reconcile-installed' >&2
+    return 1
+  }
+  reconcile_installed_opencode_commands || {
+    printf 'Fix the generator error, then retry: bash bin/sync-opencode-commands.sh --root "%s"\n' "$root" >&2
+    return 1
+  }
+}
+
+state_path=$(git rev-parse --git-path apexyard-update-state)
+STATE_KEYS='SYNC_TARGET SYNC_MODE UPSTREAM_REF TARGET_VERSION CURRENT_VERSION ANCHOR_REF CHAIN_BASE LEGACY_CANDIDATE_STATE BRANCH DEFAULT_BRANCH FROM_DEV SKIP_MIGRATIONS SKIP_ADAPTER_SYNC REBASE RESUME_PHASE SYNC_HEAD'
+save_state() {
+  local key tmp
+  tmp=$(mktemp "${state_path}.XXXXXXXX") || return 2
+  for key in $STATE_KEYS; do printf '%s\t%s\n' "$key" "${!key}"; done > "$tmp"
+  mv "$tmp" "$state_path"
+}
+load_state() {
+  local key value
+  [ -f "$state_path" ] && [ ! -L "$state_path" ] || { echo 'No saved update to continue.' >&2; return 2; }
+  while IFS=$'\t' read -r key value; do
+    case " $STATE_KEYS " in *" $key "*) printf -v "$key" '%s' "$value" ;; *) return 2 ;; esac
+  done < "$state_path"
+}
+RESUME_PHASE=offers
+SYNC_HEAD=''
+SYNC_TARGET=''
+KEEP_MARKER=0
 PLAN_FILE=''
 skill_marker=''
 # The EXIT trap invokes this function.
 # shellcheck disable=SC2329
 cleanup() {
   [ -z "$PLAN_FILE" ] || rm -f "$PLAN_FILE" "$PLAN_FILE.err" "$PLAN_FILE.paths"
-  [ -z "$skill_marker" ] || rm -f "$skill_marker"
+  [ "$KEEP_MARKER" = 1 ] || [ -z "$skill_marker" ] || rm -f "$skill_marker"
 }
 trap cleanup EXIT
-# A CLI session has no harness marker. A harness session retains its marker.
-if [ "$CHECK" = 0 ] && [ -n "${CLAUDE_CODE_SESSION_ID:-${APEXYARD_SESSION_ID:-}}" ]; then
-
-marker_home="$(git rev-parse --show-toplevel)"
-. "$marker_home/.claude/hooks/_lib-session-markers.sh"
-skill_marker=$(active_bootstrap_marker_path "$marker_home") || { echo "A session id is required. Restart through the harness adapter." >&2; exit 2; }
-mkdir -p "$marker_home/.claude/session" && echo "update" > "$skill_marker"
-
-fi
 if [ "$FROM_DEV" = 1 ]; then
-  echo 'PRE-RELEASE SYNC: pulling from upstream/dev. This is unreleased work.' >&2
+  echo 'PRE-RELEASE SYNC: pulling from upstream/dev. This is unreleased work; expect breakage.' >&2
+  echo 'Revert hint: git reset --hard origin/main discards local changes. Preserve local work and obtain operator approval first.' >&2
 fi
 
+if [ "$CONTINUE" = 0 ]; then
 # 1a. upstream remote exists
 git remote | grep -qx upstream || {
   if [ "$CHECK" = 1 ]; then echo 'apexyard update: upstream remote not found' >&2; exit 2; fi
@@ -182,12 +270,17 @@ if [ "$OFFLINE" = 0 ]; then
   if [ "$CHECK" = 0 ]; then git fetch origin --quiet || exit 1; fi
 fi
 latest_stable() {
-  git tag --list --merged "$1" | LC_ALL=C grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | version_sort | tail -1
+  local tag
+  while IFS= read -r tag; do
+    case "$tag" in *-rc.*) continue ;; esac
+    if version_valid "$tag"; then printf '%s\n' "$tag"
+    else echo "Ignoring malformed tag: $tag" >&2; fi
+  done < <(git tag --list --merged "$1") | version_sort | tail -1
 }
 UPSTREAM_TAG=$(latest_stable upstream/main)
 LOCAL_TAG=$(latest_stable main)
 if [ -n "$TO" ]; then
-  git rev-parse --verify "refs/tags/$TO^{commit}" >/dev/null || exit 2
+  git rev-parse --verify "refs/tags/$TO^{commit}" >/dev/null 2>&1 || { echo "Unknown target tag: $TO" >&2; exit 2; }
   UPSTREAM_REF=$TO
   UPSTREAM_TAG=$TO
   BRANCH_SUFFIX="sync-upstream-$TO"
@@ -244,13 +337,14 @@ fi
 
 if [ "$PLAN" = 1 ]; then
   if [ "$SYNC_MODE" = files ]; then cat "$PLAN_FILE"; exit 0; fi
-  echo "$PLAN_ERROR" >&2
-  exit 2
+  [ -z "$PLAN_ERROR" ] || echo "$PLAN_ERROR" >&2
+  echo "No file-level plan: use --from-version TAG, or check bin/update-files.sh. History mode has no file plan."
+  exit 0
 fi
 if [ "$SYNC_MODE" = ask ]; then
   echo "$PLAN_ERROR" >&2
-  answer=$(ask 'Use the history merge? [y/N]' n) || exit 2
-  [ "$answer" = y ] || exit 0
+  ask history-merge y,n 'Use the history merge? [y/N]' n || exit $?
+  if [ "$answer" != y ]; then reconcile_installed_codex_adapter || exit 1; exit 0; fi
   SYNC_MODE=git
 fi
 
@@ -266,17 +360,52 @@ case "$CURRENT_VERSION" in
   *-rc.*) CHAIN_BASE=$(migration_candidate_base "$CURRENT_VERSION" "$ANCHOR_REF") || exit 2 ;;
 esac
 TARGET_VERSION=${UPSTREAM_TAG:-}
-reconcile() {
-  reconcile_installed_codex_adapter || return 1
-  reconcile_installed_opencode_commands
-}
+if [ "$FROM_DEV" = 0 ] && [ -n "$TARGET_VERSION" ]; then
+  if [ "$CURRENT_VERSION" = unknown ]; then
+    versions=$({ migration_known_versions; git tag --list | while IFS= read -r tag; do
+      [[ "$tag" != *-rc.* ]] || continue
+      version_valid "$tag" && printf '%s\n' "$tag"
+    done; } | version_sort | uniq)
+    printf '%s\n' "$versions"
+    base_default=$(printf '%s\n' "$versions" | tail -2 | head -1)
+    ask base-version "$(printf '%s' "$versions" | tr '\n' ','),skip,abort" 'Choose the last aligned release, skip migrations, or abort sync:' "${base_default:-abort}" || exit $?
+    CURRENT_VERSION=$answer
+    CHAIN_BASE=$answer
+    case "$answer" in abort) exit 1 ;; skip) SKIP_MIGRATIONS=1; CHAIN_BASE=$TARGET_VERSION ;; esac
+  fi
+  if version_valid "$CURRENT_VERSION" && version_gt "$CURRENT_VERSION" "$TARGET_VERSION"; then
+    echo "Refuse downgrade: anchor $CURRENT_VERSION is newer than target $TARGET_VERSION." >&2
+    exit 2
+  fi
+  if [ "$SKIP_MIGRATIONS" = 0 ]; then
+    CHAIN=$(MIGRATION_TREE_REF=$UPSTREAM_REF migration_chain "$CHAIN_BASE" "$TARGET_VERSION") || exit 2
+    if [ -z "$CHAIN" ] && [ "$CURRENT_VERSION" != "$TARGET_VERSION" ]; then
+      echo "No complete migration chain from $CHAIN_BASE to $TARGET_VERSION. No files were applied." >&2
+      exit 2
+    fi
+  fi
+fi
 if [ "$AHEAD" = 0 ] && [ "$BEHIND" = 0 ] && [ "$CURRENT_VERSION" = "$TARGET_VERSION" ]; then
   reconcile || exit 1
   echo 'Fork is up to date with upstream/main. Nothing to sync.'
   exit 0
 fi
+if [ "$FROM_DEV" = 0 ]; then
+  printf 'Planned migration chain (%s to %s):\n%s\n' "$CHAIN_BASE" "$TARGET_VERSION" "${CHAIN:-skipped}"
+fi
+if [ "$SYNC_MODE" = files ]; then
+  cat "$PLAN_FILE"
+else
+  # History mode still previews the file engine plan when it can resolve a base.
+  bash "$ENGINE" --plan --target "$UPSTREAM_REF" --base "$CURRENT_VERSION" 2>/dev/null || git diff --stat "$DEFAULT_BRANCH" "$UPSTREAM_REF"
+fi
 printf 'Fork has %s local commits and is %s commits behind %s.\n' "$AHEAD" "$BEHIND" "$UPSTREAM_REF"
+echo 'Local commits (preserved):'
+git log --oneline -20 "$UPSTREAM_REF..$DEFAULT_BRANCH"
+[ "$AHEAD" -le 20 ] || printf '(%s more local commits)\n' "$((AHEAD - 20))"
+echo 'Upstream commits to pull in:'
 git log --oneline -20 "$DEFAULT_BRANCH..$UPSTREAM_REF"
+[ "$BEHIND" -le 20 ] || printf '(%s more upstream commits)\n' "$((BEHIND - 20))"
 if [ "$DRY_RUN" = 1 ]; then
   if [ "$FROM_DEV" = 0 ] && [ -n "$TARGET_VERSION" ]; then
     MIGRATION_TREE_REF=$UPSTREAM_REF migration_chain "$CHAIN_BASE" "$TARGET_VERSION" || exit 2
@@ -286,13 +415,36 @@ if [ "$DRY_RUN" = 1 ]; then
 fi
 default=y
 if [ "$FROM_DEV" = 0 ] && [ -z "$TO" ] && [ -z "$TARGET_REF" ] && [ "$UPSTREAM_TAG" = "$LOCAL_TAG" ]; then default=n; fi
-answer=$(ask "Proceed with sync? [$default]" "$default") || exit 2
+ask proceed y,n "Proceed with sync? [$default]" "$default" || exit $?
 case "$answer" in y|Y|yes) ;; *) reconcile; exit $? ;; esac
 if [ "$SYNC_MODE" = git ] && [ "$REBASE" = 0 ]; then
-  answer=$(ask 'Strategy: [1] merge, [2] rebase. Choose [1]:' 1) || exit 2
-  [ "$answer" != 2 ] || REBASE=1
+  [ "$AHEAD" -lt 50 ] || echo 'WARNING: 50+ commits. Rebase can require repeated conflict resolution.'
+  ask strategy merge,rebase 'Sync strategy: merge preserves local history; rebase rewrites local SHAs. Choose merge:' merge || exit $?
+  [ "$answer" != rebase ] || REBASE=1
 fi
 TICKET=${APEXYARD_UPDATE_TICKET:-}
+if [ -z "$TICKET" ]; then
+  # Numeric issue IDs are accepted separately from the fixed none choice.
+  for ((i=0; i<${#DECISION_IDS[@]}; i++)); do
+    [ "${DECISION_IDS[$i]}" != ticket ] || TICKET=${DECISION_VALUES[$i]}
+  done
+  if [ -z "$TICKET" ]; then
+    ask ticket none 'Reuse a recent sync issue, create a tracking issue, or continue without one? Pass --ticket=NUMBER or --ticket=none.' none || exit $?
+    TICKET=$answer
+  fi
+fi
+if [ "$TICKET" = none ]; then TICKET=''; fi
+case "$TICKET" in *[!0-9]*) echo 'Invalid ticket number.' >&2; exit 2 ;; esac
+# A CLI session has no harness marker. A harness session retains its marker.
+if [ "$CHECK" = 0 ] && [ -n "${CLAUDE_CODE_SESSION_ID:-${APEXYARD_SESSION_ID:-}}" ]; then
+
+marker_home="$(git rev-parse --show-toplevel)"
+. "$marker_home/.claude/hooks/_lib-session-markers.sh"
+skill_marker=$(active_bootstrap_marker_path "$marker_home") || { echo "A session id is required. Restart through the harness adapter." >&2; exit 2; }
+mkdir -p "$marker_home/.claude/session" && echo "update" > "$skill_marker"
+
+fi
+
 
 # Find or create a tracking issue. If a recent "sync" issue is open, reuse its number.
 # Otherwise prompt the user to create one (or offer to create it via `gh issue create`).
@@ -308,8 +460,20 @@ fi
 # Use a distinct branch for a later update while an earlier sync branch exists.
 if git show-ref --verify --quiet "refs/heads/$BRANCH"; then BRANCH="$BRANCH-$(date -u +%Y%m%dT%H%M%SZ)-$$"; fi
 git switch -c "$BRANCH" || exit 2
+SYNC_HEAD=$(git rev-parse HEAD)
+SYNC_TARGET=$(git rev-parse "$UPSTREAM_REF")
+save_state || exit 2
+printf 'Saved update state: %s. Resume with update.sh --continue.\n' "$state_path"
 
 
+history_conflict() {
+  KEEP_MARKER=1
+  echo "History conflict. Saved update state: $state_path"
+  echo 'Resolve each file, stage each resolved path, then commit the merge or finish the rebase.'
+  echo 'Then run: bash .claude/skills/update/scripts/update.sh --continue'
+  echo 'To cancel, abort the merge or rebase. Keep the sync branch until you have reviewed its changes.'
+  exit 1
+}
 if [ "$SYNC_MODE" = files ]; then
 
 security_args=()
@@ -320,7 +484,7 @@ ENGINE_EXIT=$?
 
 
   if [ "$ENGINE_EXIT" = 3 ] && [ "$CONFIRM_SECURITY" = 0 ] && [ -t 0 ] && [ "$YES" = 0 ]; then
-    answer=$(ask 'Keep these gate edits and continue? [y/N]' n) || exit 2
+    ask security y,n 'Keep these gate edits and continue? [y/N]' n || exit $?
     [ "$answer" = y ] || exit 3
     bash "$ENGINE" --apply --target "$UPSTREAM_REF" \
       ${FROM_VERSION_OVERRIDE:+--base "$FROM_VERSION_OVERRIDE"} --confirm-security
@@ -329,6 +493,7 @@ ENGINE_EXIT=$?
   if [ "$ENGINE_EXIT" != 0 ]; then
     # The engine wrote nothing. Remove only the empty branch this run created.
     git switch "$DEFAULT_BRANCH" && git branch -d "$BRANCH" || exit 2
+    rm -f "$state_path"
     exit "$ENGINE_EXIT"
   fi
 
@@ -355,13 +520,38 @@ rm -f "$PLAN_FILE" "$PLAN_FILE.paths" "$PLAN_FILE.err"
 
 else
   if [ "$REBASE" = 1 ]; then
-    git rebase "$UPSTREAM_REF" || exit 1
+    git rebase "$UPSTREAM_REF" || history_conflict
   else
-    git merge "$UPSTREAM_REF" --no-edit || exit 1
+    git merge "$UPSTREAM_REF" --no-edit || history_conflict
   fi
 fi
+else
+  load_state || exit $?
+  [ "$(git branch --show-current)" = "$BRANCH" ] || { echo "Continue on saved branch $BRANCH." >&2; exit 2; }
+  if [ -n "$(git ls-files -u)" ] || [ -f "$(git rev-parse --git-path MERGE_HEAD)" ] || [ -d "$(git rev-parse --git-path rebase-merge)" ] || [ -d "$(git rev-parse --git-path rebase-apply)" ]; then
+    echo 'Resolve and commit the history operation before --continue.' >&2; exit 1
+  fi
+  if [ "$SYNC_MODE" = files ]; then
+    git merge-base --is-ancestor "$SYNC_HEAD" HEAD || { echo 'Saved sync history changed. Refuse continuation.' >&2; exit 2; }
+  fi
+  if [ "$SYNC_MODE" = git ]; then
+  git merge-base --is-ancestor "$SYNC_TARGET" HEAD || {
+    echo 'The saved target is not in HEAD. Finish the history operation before --continue.' >&2; exit 2;
+  }
+  fi
+# A CLI session has no harness marker. A harness session retains its marker.
+if [ "$CHECK" = 0 ] && [ -n "${CLAUDE_CODE_SESSION_ID:-${APEXYARD_SESSION_ID:-}}" ]; then
+
+marker_home="$(git rev-parse --show-toplevel)"
+. "$marker_home/.claude/hooks/_lib-session-markers.sh"
+skill_marker=$(active_bootstrap_marker_path "$marker_home") || { echo "A session id is required. Restart through the harness adapter." >&2; exit 2; }
+mkdir -p "$marker_home/.claude/session" && echo "update" > "$skill_marker"
+
+fi
+
+fi
 # Deprecated keys are advisory. Never remove one without the operator's choice.
-if [ -f .claude/hooks/_lib-detect-deprecated-config.sh ]; then
+if [ "$RESUME_PHASE" = offers ] && [ -f .claude/hooks/_lib-detect-deprecated-config.sh ]; then
 
 source "$(git rev-parse --show-toplevel)/.claude/hooks/_lib-detect-deprecated-config.sh"
 DEPRECATED=$(detect_deprecated_config_keys)
@@ -369,19 +559,21 @@ DEPRECATED=$(detect_deprecated_config_keys)
 
   if [ -n "$DEPRECATED" ]; then
     printf 'Config keys absent from defaults:\n%s\n' "$DEPRECATED"
-    answer=$(ask 'Remove [y], keep [n], or show [s]? [n]' n) || exit 2
+    ask deprecated y,n,s 'Remove [y], keep [n], or show [s]? [n]' n || exit $?
     if [ "$answer" = s ]; then
       show_deprecated_config_keys
-      answer=$(ask 'Remove these keys? [y/N]' n) || exit 2
+      ask deprecated-confirm y,n 'Remove these keys? [y/N]' n || exit $?
     fi
     if [ "$answer" = y ]; then
       cp .claude/project-config.json .claude/project-config.json.bak || exit 2
       remove_deprecated_config_keys || exit 2
+      echo 'Removed keys. Backup: .claude/project-config.json.bak. Compare: diff .claude/project-config.json.bak .claude/project-config.json'
     fi
   fi
 fi
+if [ "$RESUME_PHASE" = offers ]; then RESUME_PHASE='split'; save_state || exit 2; fi
 # Legacy split-portfolio offer precedes the version chain.
-if [ -f .claude/hooks/_lib-portfolio-paths.sh ]; then
+if [ "$RESUME_PHASE" = split ] && [ -f .claude/hooks/_lib-portfolio-paths.sh ]; then
 
 source "$(git rev-parse --show-toplevel)/.claude/hooks/_lib-read-config.sh"
 source "$(git rev-parse --show-toplevel)/.claude/hooks/_lib-portfolio-paths.sh"
@@ -400,7 +592,8 @@ fi
 
 
 if [ "$V2_NEEDED" = 1 ]; then
-  answer=$(ask 'Migrate to split-portfolio v2? [Y/n/dry-run]' Y) || exit 2
+  echo 'Copy onboarding.yaml, move workspace entries, add ignore rules, and write the v2 marker and config.'
+  ask split-portfolio Y,n,dry-run 'Migrate to split-portfolio v2? [Y/n/dry-run]' Y || exit $?
   if [ "$answer" = dry-run ]; then
     echo 'Copy onboarding, move workspace, then write the v2 marker and config.'
   elif [ "$answer" = Y ] || [ "$answer" = y ]; then
@@ -409,8 +602,12 @@ SIBLING_ROOT=$(dirname "$(jq -r '.portfolio.registry' .claude/project-config.jso
 # e.g. SIBLING_ROOT=../apexyard-portfolio
 
 
-    answer=$(ask 'Copy onboarding.yaml to the sibling repo? [Y/n]' Y) || exit 2
-    if [ "$answer" != n ]; then
+    ask onboarding-copy Y,n 'Copy onboarding.yaml to the sibling repo? [Y/n]' Y || exit $?
+    copy_onboarding=$answer
+    du -sh workspace 2>/dev/null || true
+    ask workspace-move yes,no 'Move workspace to the sibling repo? [Y/n]' yes || exit $?
+    move_workspace=$answer
+    if [ "$copy_onboarding" != n ]; then
 
 if [ -f onboarding.yaml ] && [ ! -f "$SIBLING_ROOT/onboarding.yaml" ]; then
   # COPY (cp -p preserves mtimes/permissions). The sibling-repo copy
@@ -430,8 +627,7 @@ elif [ -f "$SIBLING_ROOT/onboarding.yaml" ] && [ -f onboarding.yaml ]; then
 fi
 
 fi
-    answer=$(ask 'Move workspace to the sibling repo? [Y/n]' Y) || exit 2
-    if [ "$answer" != n ]; then
+    if [ "$move_workspace" = yes ]; then
 
 if [ -d workspace ] && [ "$(ls -A workspace 2>/dev/null)" ]; then
   mkdir -p "$SIBLING_ROOT/workspace"
@@ -502,6 +698,7 @@ fi
   fi
 fi
 fi
+if [ "$RESUME_PHASE" = split ]; then RESUME_PHASE=migrations; save_state || exit 2; fi
 # State is adopter-owned and is written only after a successful script.
 state="$root/.claude/migration-state.tsv"
 if [ -L "$state" ]; then echo 'Refuse a linked migration state file.' >&2; exit 2; fi
@@ -536,16 +733,7 @@ migration_record() {
   mv "$tmp" "$state" || return 2
   git add -- .claude/migration-state.tsv
 }
-if [ "$FROM_DEV" = 0 ] && [ -n "$TARGET_VERSION" ]; then
-  if [ "$CURRENT_VERSION" = unknown ]; then
-    migration_known_versions
-    CURRENT_VERSION=$(ask 'Enter the base version, skip, or abort:' abort) || exit 2
-    case "$CURRENT_VERSION" in
-      abort) exit 1 ;;
-      skip) SKIP_MIGRATIONS=1 ;;
-    esac
-    CHAIN_BASE=$CURRENT_VERSION
-  fi
+if [ "$RESUME_PHASE" = migrations ] && [ "$FROM_DEV" = 0 ] && [ -n "$TARGET_VERSION" ]; then
   [ "$CURRENT_VERSION" != skip ] || CHAIN_BASE=$TARGET_VERSION
   CHAIN=$(migration_chain "$CHAIN_BASE" "$TARGET_VERSION") || exit 2
   if [ -z "$CHAIN" ] && [ "$CURRENT_VERSION" != "$TARGET_VERSION" ] && [ "$SKIP_MIGRATIONS" = 0 ]; then
@@ -562,25 +750,28 @@ if [ "$FROM_DEV" = 0 ] && [ -n "$TARGET_VERSION" ]; then
       echo "$PAIR unchanged. Do not repeat."
       continue
     fi
-    answer=$(ask "$PAIR: apply [Y], skip [n], show [d], skip-all [a]?" Y) || exit 2
-    if [ "$answer" = d ]; then
+    printf 'Script: .claude/migrations/%s.sh (%s lines)\n' "$PAIR" "$(wc -l < "$(migration_script_path "$PAIR")" | tr -d ' ')"
+    ask "migration:$PAIR" run,skip,show,skip-all "$PAIR: apply, skip, show-diff, or skip-all remaining steps?" run || exit $?
+    if [ "$answer" = show ]; then
       cat "$(migration_script_path "$PAIR")"
-      answer=$(ask 'Apply? [Y/n]' Y) || exit 2
+      ask "migration-confirm:$PAIR" run,skip 'Apply? [Y/n]' run || exit $?
     fi
     case "$answer" in
-      a) SKIP_MIGRATIONS=1 ;;
-      n) echo "Skipped migration: bash .claude/migrations/$PAIR.sh" ;;
+      skip-all) SKIP_MIGRATIONS=1 ;;
+      skip) echo "Skipped migration: bash .claude/migrations/$PAIR.sh" ;;
       *) migration_run "$PAIR" || exit $?
          migration_record "$PAIR" || exit 2 ;;
     esac
   done <<< "$CHAIN"
 
 migration_write_anchor "$TARGET_VERSION"
+printf 'Framework version anchor advanced: %s -> %s\n' "$CURRENT_VERSION" "$TARGET_VERSION"
 git add .claude/framework-version 2>/dev/null || true
 
 fi
+if [ "$RESUME_PHASE" = migrations ]; then RESUME_PHASE=topology; save_state || exit 2; fi
 # Topology changes remain an optional, per-file offer.
-if [ -f .claude/hooks/_lib-portfolio-paths.sh ]; then
+if [ "$RESUME_PHASE" = topology ] && [ -f .claude/hooks/_lib-portfolio-paths.sh ]; then
 
 source "$(git rev-parse --show-toplevel)/.claude/hooks/_lib-read-config.sh"
 source "$(git rev-parse --show-toplevel)/.claude/hooks/_lib-portfolio-paths.sh"
@@ -613,8 +804,11 @@ done
 for item in ${DRIFTED[@]+"${DRIFTED[@]}"}; do
   IFS='|' read -r project topology old new <<< "$item"
   echo "Topology drift: $project ($old -> $new)"
-  answer=$(ask 'Update topology files? [y/N/dry-run]' n) || exit 2
-  case "$answer" in y|dry-run) ;; *) continue ;; esac
+  ask "topology:$project" y,n,dry-run 'Re-instantiate now? [y/N/dry-run]' n || exit $?
+  case "$answer" in y|dry-run) ;; *)
+    echo "Drift left in place. Re-run /update or /handover --topology $topology for $project."
+    continue ;;
+  esac
   preview=$answer
   for category in handbooks golden-paths templates; do
     [ -d "$root/topologies/$topology/$category" ] || continue
@@ -623,7 +817,11 @@ for item in ${DRIFTED[@]+"${DRIFTED[@]}"}; do
       dest="$PROJECTS_DIR/$project/$relative"
       diff -u "$dest" "$file" || true
       [ "$preview" != dry-run ] || continue
-      answer=$(ask "$relative: copy [y], keep [n], skip project [s]? [n]" n) || exit 2
+      ask "topology-file:$project/$relative" y,n,d,s "$relative: copy [y], keep [n], diff [d], skip project [s]? [n]" n || exit $?
+      if [ "$answer" = d ]; then
+        diff -u "$dest" "$file" || true
+        ask "topology-confirm:$project/$relative" y,n,s 'Copy, keep, or skip project? [n]' n || exit $?
+      fi
       [ "$answer" != s ] || break
       [ "$answer" = y ] || continue
       mkdir -p "$(dirname "$dest")" && cp "$file" "$dest" || exit 2
@@ -635,6 +833,8 @@ for item in ${DRIFTED[@]+"${DRIFTED[@]}"}; do
   fi
 done
 fi
+RESUME_PHASE=reconcile
+save_state || exit 2
 reconcile || exit 1
 if [ "$SKIP_ADAPTER_SYNC" = 0 ] && [ -f bin/manage-portfolio-adapters.sh ]; then
   bash bin/manage-portfolio-adapters.sh --install || exit 1
@@ -642,6 +842,10 @@ fi
 if [ -f bin/record-origin-verified-public.sh ]; then
   bash bin/record-origin-verified-public.sh || true
 fi
+printf 'Target commit: %s. Commits: %s. Changed files: %s.\n' "$(git rev-parse "$UPSTREAM_REF")" "$(git rev-list --count "$SYNC_HEAD..HEAD")" "$(git diff --name-only "$SYNC_HEAD" | wc -l | tr -d ' ')"
+rm -f "$state_path"
+echo 'Next: inspect git status and git diff. Commit the migration state and anchor. Test the fork and open a sync PR.'
+echo 'Merge sync PRs with a true merge commit (--merge). Never squash or rebase the sync PR.'
 printf 'Synced to %s on branch %s. Review the changes before you push.\n' "$UPSTREAM_REF" "$BRANCH"
 
 }

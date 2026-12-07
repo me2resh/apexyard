@@ -1,13 +1,17 @@
 ---
 name: update
-description: Sync framework files on a sync branch. Run each required migration.
+description: Update framework files by owner class on a sync branch. Use --git-merge for the history merge. Run each required migration.
 argument-hint: "[--to <tag>] [--plan] [--dry-run] [--git-merge] [--from-version <tag>] [--skip-migrations] [--skip-adapter-sync]"
-allowed-tools: Bash, Read
+allowed-tools: Bash, Read, Write, Edit, AskUserQuestion
 ---
 
 # Update the ops repository
 
 Writing: read docs/skills/shared/writing-rule.md before you write a durable artifact.
+
+The per-file update is the default.
+It preserves adopter-owned files and needs no shared history.
+Use --git-merge only when the per-file update cannot meet the requirement.
 
 Run the shared update script from the ops repository root.
 Pass each supplied argument without a change.
@@ -16,7 +20,8 @@ Pass each supplied argument without a change.
 bash .claude/skills/update/scripts/update.sh "$@"
 ```
 
-The script owns the update steps and operator prompts.
+The script owns the update steps.
+The agent owns operator questions.
 Do not run the file engine or migration scripts separately during this skill.
 
 ## Usage
@@ -49,8 +54,81 @@ It skips migrations and leaves the anchor unchanged.
 | `--from-version <tag>` | Override the current version anchor. |
 | `--skip-migrations` | Skip the scripts and print replay commands. Advance the anchor. |
 | `--skip-adapter-sync` | Skip the existing adapter reconciliation steps. |
-| `--yes` | Accept each prompt default. This option does not approve security edits. |
+| `--yes` | Accept defaults for a human terminal or CI. Never use this flag in the agent path. |
 | `--confirm-security` | Apply only after the operator explicitly approves the displayed security edits. |
+
+## Agent decision protocol
+
+Never supply `--yes` in the agent path.
+Run the script without a terminal.
+On exit 20, read the context and the single `DECISION <id> <options> <default>` line.
+Use `AskUserQuestion` for every operator option menu.
+Put the recommended option first.
+Preserve multiple selections where the menu permits them.
+Split menus with more than four options into sequential wizard questions.
+Keep single yes/no and ticket confirmation prompts as written.
+Use prose menus only when the harness lacks `AskUserQuestion`.
+
+Ask only the pending decision.
+Retain previous explicit answers when you repeat the command.
+Before the sync branch exists, repeat the original command with the answer flag.
+After the script reports saved update state, use `--continue` with the answer flag.
+The state file is `apexyard-update-state` in the worktree's git directory.
+The script prints its path when it starts the sync.
+Do not fetch or start another sync during continuation.
+
+| Decision ID | Explicit flag | AskUserQuestion wording and choices |
+|-------------|---------------|-------------------------------------|
+| `proceed` | `--proceed` or `--proceed=no` | New release: "Proceed with merge?" Yes (recommended), No. Equal release: "Sync anyway?" No (recommended), Yes. |
+| `history-merge` | `--history-merge=y` or `n` | "Use the history merge?" No (recommended), Yes. Show the file-plan error first. |
+| `strategy` | `--strategy=merge` or `rebase` | "Sync strategy:" Merge (recommended), Rebase. Merge preserves local history. Rebase rewrites local SHAs. |
+| `ticket` | `--ticket=NUMBER` or `none` | Reuse a recent open sync issue (recommended). Create a tracking issue. Continue without one. |
+| `deprecated` | `--deprecated=n`, `y`, or `s` | "Remove the listed keys?" No, leave them alone (recommended). Yes, remove. Show keys and current values. |
+| `deprecated-confirm` | `--decision deprecated-confirm=y` or `n` | "Remove these keys?" No (recommended), Yes. |
+| `split-portfolio` | `--split-portfolio=Y`, `n`, or `dry-run` | "Migrate now?" Yes (recommended). No. Dry-run: show commands, do not execute. |
+| `onboarding-copy` | `--onboarding-copy=Y` or `n` | "Copy onboarding.yaml to sibling private repo?" Yes (recommended), No. |
+| `workspace-move` | `--workspace-move=yes` or `no` | "Move workspace/?" Yes (recommended), No. Show `du -sh workspace` first. |
+| `base-version` | `--base-version=TAG`, `skip`, or `abort` | "Which release was this fork last aligned with?" Second-newest release (recommended). Other releases. Skip migrations. Abort sync. |
+| `migration:PAIR` | `--migration PAIR=run`, `skip`, `show`, or `skip-all` | "Step N/M - PAIR" Apply (recommended). Skip this step. Show-diff. Skip-all remaining steps. |
+| `migration-confirm:PAIR` | `--decision migration-confirm:PAIR=run` or `skip` | "Apply?" Yes (recommended), No. |
+| `topology:PROJECT` | `--topology PROJECT=n`, `y`, or `dry-run` | "Re-instantiate now?" No (recommended). Yes. Dry-run. |
+| `topology-file:PROJECT/PATH` | `--topology-file PROJECT/PATH=n`, `y`, `d`, or `s` | Keep project copy (recommended). Copy framework version. Show diff. Skip project. |
+| `topology-confirm:PROJECT/PATH` | `--decision topology-confirm:PROJECT/PATH=n`, `y`, or `s` | Keep project copy (recommended). Copy framework version. Skip project. |
+
+`--decision ID=VALUE` also accepts any listed decision ID.
+`--yes` never answers `workspace-move`.
+Require `--workspace-move=yes` before moving workspace entries.
+`--confirm-security` requires separate operator approval of the displayed gate edits.
+Exit 3 requests that approval.
+Ask whether to stop or continue with the displayed gate edits.
+Recommend stop first.
+Repeat the original command with `--confirm-security` only after approval.
+Exit 1 reports a conflict or operational failure.
+Exit 2 reports invalid input or a safety stop.
+
+## History conflicts
+
+Show each conflicted file and summarize the local and upstream changes.
+Use `AskUserQuestion` for each file.
+Recommend "Open in editor" first.
+Offer "Keep mine" and "Accept upstream" as the other choices.
+Pause for editor resolution when selected.
+Apply only the selected resolution.
+Stage each resolved file by name.
+Commit the merge with `git commit --no-edit`.
+For rebase, use `git rebase --continue` until the rebase finishes.
+Then run `bash .claude/skills/update/scripts/update.sh --continue`.
+Continuation runs config offers, migrations, anchor, topology, adapters, and origin proof.
+The script retains the bootstrap marker during a history conflict.
+
+If the operator cancels, abort the merge or rebase.
+Return to the original default branch.
+Delete only the sync branch after the operator confirms cancellation.
+Remove the saved update state and bootstrap marker after cancellation.
+
+## Operator guidance
+
+Read [operator guidance](operator-guidance.md) for preflight, reports, and recovery rules.
 
 ## Process
 

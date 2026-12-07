@@ -103,7 +103,7 @@ if [ -f "$root/bin/_lib-ownership.sh" ]; then
 fi
 (cd "$bundle" && find . -type f | LC_ALL=C sort) > "$sb/actual"
 {
-  printf '%s\n' './VERSION' './.claude/skills/preflight/preflight.sh' './.claude/skills/update/scripts/update.sh'
+  printf '%s\n' './VERSION' './.claude/skills/preflight/preflight.sh' './.claude/skills/update/scripts/update.sh' './.claude/skills/update/operator-guidance.md'
   for file in "$root/.claude/hooks/"_lib-*.sh; do
     printf './.claude/hooks/%s\n' "${file##*/}"
   done
