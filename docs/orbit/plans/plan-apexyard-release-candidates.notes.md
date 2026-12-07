@@ -2,7 +2,7 @@
 
 These notes sit beside the initiative record. The ORBIT v0.1 schema has no fields for constraints, decisions, dependencies or proof. The record stays valid ORBIT. The file names keep the `plan-` prefix (AgDR-0226).
 
-The owner saved revision 1 on 7 Dec 2026. The design is in AgDR-0340, status accepted. No slice record and no issue exist yet.
+The owner saved revision 1 on 7 Dec 2026. The design is in AgDR-0340, status accepted. The first slice record is `slice-rc-update-path`. No issue exists yet.
 
 In these notes, a **candidate** is a release candidate. A **final release** is the release that a candidate promotes to. The **stable channel** is the set of final releases.
 
@@ -178,9 +178,17 @@ Missing:
 
 The first real candidate is `v6.0.0-rc.1`. It needs steps 1 and 2. Steps 3 and 4 should merge before the owner tests it in real use.
 
-## Proposed first slice
+## First slice
 
-This is a proposal only. No slice record exists. D1 is decided, so the next records PR can create the record through `/orbit slice`.
+The record is `docs/orbit/slices/slice-rc-update-path.json`. It is based on revision 1 and `reconciliation-plan-apexyard-release-candidates-20261207T060035Z`. The summary below is the original proposal.
+
+On 7 Dec 2026, the owner adopted the Naqid changes through the approval menu. The record differs from the proposal in these points:
+
+- The first build step moves the update steps into one script with no behaviour change. A test proves that the default path is unchanged.
+- `/update`, `apexyard update` and the release smoke all run that script, so the slice claims ac3-9 fully.
+- A test proves that a plain `/update` never selects a candidate. The slice claims ac3-1. The D2 opt-in stays excluded.
+- The build PR writes the ac3-8 migration-state design into AgDR-0340 before any ac3-8 code. The entry states what is stored, where, and how a changed script is detected.
+- The slice does not claim ac3-6, because ac3-6 checks adapters and the slice does not claim ac3-5. The stable to candidate test stays in scope without adapter checks.
 
 - **Outcome:** o3-update-to-rc.
 - **Objective:** an ops repository moves from a stable release to a named candidate through one supported update script, with tests.
@@ -188,6 +196,11 @@ This is a proposal only. No slice record exists. D1 is decided, so the next reco
 - **Included:** a shared version helper with candidate order, and candidate anchors in the chain library and the engine. Also the chain-base rule, the update script, `/update --to <tag>` and fixture tests.
 - **Excluded:** the opt-in setting (D2), the release cut, the back-off, the drift banner and the install paths.
 - **Ship route:** backward-compatible. The default `/update` path does not change.
+
+## Ship plan: slice-rc-update-path
+
+- Route: backward-compatible. `/update` without `--to` keeps its current target and behaviour. A candidate target is used only when the operator names it.
+- Order: the build PR moves the update steps into the script first, with the parity test. Candidate support comes after that step.
 
 ## Proof
 

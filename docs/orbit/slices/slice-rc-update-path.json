@@ -1,0 +1,47 @@
+{
+  "specVersion": "0.1",
+  "id": "slice-rc-update-path",
+  "planId": "plan-apexyard-release-candidates",
+  "outcomeId": "o3-update-to-rc",
+  "basedOn": {
+    "planRevision": 1,
+    "reconciliationId": "reconciliation-plan-apexyard-release-candidates-20261207T060035Z",
+    "repositories": {
+      "me2resh/apexyard": "60a9e9d08e6ab03cc7774b1cfff17cbd28672900"
+    }
+  },
+  "objective": "Move an ops repository from a stable release to a named candidate through one update script, with fixture tests.",
+  "why": "All o3 criteria are not-verified. The anchor, the chain library and the engine reject a candidate version. sort -V ranks a candidate above its final release.",
+  "contributesTo": [
+    "ac3-1",
+    "ac3-2",
+    "ac3-4",
+    "ac3-7",
+    "ac3-8",
+    "ac3-9"
+  ],
+  "scope": {
+    "include": [
+      "First build step: move the update steps into one script with no behaviour change, with a test that the default path is unchanged",
+      "Before any ac3-8 code, an AgDR-0340 entry for the migration-state design: what is stored, where, and how a changed script is detected",
+      "A shared version helper that ranks a candidate below its final release",
+      "Candidate anchors in the chain library and bin/update-files.sh",
+      "The chain-base rule for a candidate anchor",
+      "The update script as the one update path for /update, apexyard update (bin/apexyard:352) and the release smoke (bin/release-smoke.sh:76)",
+      "An explicit target in /update --to <tag>",
+      "A test that a plain /update never selects a candidate tag",
+      "Fixture tests for older stable to candidate and candidate to candidate",
+      "A stable to candidate fixture test that checks files, settings, hooks, migrations and the anchor, but not adapters",
+      "AgDR-0340 in the build PR",
+      "The three plan-note fixes from Rex review 6216090724 on PR #2254"
+    ],
+    "exclude": [
+      "The opt-in channel setting (D2)",
+      "The adapter checks of ac3-5 and ac3-6",
+      "The candidate cut",
+      "The back-off",
+      "The drift banner",
+      "The install paths"
+    ]
+  }
+}
