@@ -180,7 +180,15 @@ The first real candidate is `v6.0.0-rc.1`. It needs steps 1 and 2. Steps 3 and 4
 
 ## First slice
 
-The record is `docs/orbit/slices/slice-rc-update-path.json`. It is based on revision 1 and `reconciliation-plan-apexyard-release-candidates-20261207T060035Z`. The owner confirms its scope in the records PR review. The summary below is the original proposal.
+The record is `docs/orbit/slices/slice-rc-update-path.json`. It is based on revision 1 and `reconciliation-plan-apexyard-release-candidates-20261207T060035Z`. The summary below is the original proposal.
+
+On 7 Dec 2026, the owner adopted the Naqid changes through the approval menu. The record differs from the proposal in these points:
+
+- The first build step moves the update steps into one script with no behaviour change. A test proves that the default path is unchanged.
+- `/update`, `apexyard update` and the release smoke all run that script, so the slice claims ac3-9 fully.
+- A test proves that a plain `/update` never selects a candidate. The slice claims ac3-1. The D2 opt-in stays excluded.
+- The build PR writes the ac3-8 migration-state design into AgDR-0340 before any ac3-8 code. The entry states what is stored, where, and how a changed script is detected.
+- The slice does not claim ac3-6, because ac3-6 checks adapters and the slice does not claim ac3-5. The stable to candidate test stays in scope without adapter checks.
 
 - **Outcome:** o3-update-to-rc.
 - **Objective:** an ops repository moves from a stable release to a named candidate through one supported update script, with tests.
@@ -192,6 +200,7 @@ The record is `docs/orbit/slices/slice-rc-update-path.json`. It is based on revi
 ## Ship plan: slice-rc-update-path
 
 - Route: backward-compatible. `/update` without `--to` keeps its current target and behaviour. A candidate target is used only when the operator names it.
+- Order: the build PR moves the update steps into the script first, with the parity test. Candidate support comes after that step.
 
 ## Proof
 

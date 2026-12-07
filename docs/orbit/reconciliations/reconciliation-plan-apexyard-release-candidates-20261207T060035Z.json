@@ -126,7 +126,7 @@
         "The update skill has no explicit target option at 60a9e9d.",
         "No channel setting exists."
       ],
-      "explanation": "Missing: /update has no candidate target and no opt-in. Next: Add the D2 opt-in in a later o3 slice."
+      "explanation": "Missing: /update has no candidate target and no opt-in. Next: Add --to and the negative test in slice-rc-update-path, and the D2 opt-in later."
     },
     {
       "criterionId": "ac3-2",
@@ -171,7 +171,7 @@
       "evidence": [
         "test_update_chain.sh has 11 cases, and each case uses a core version."
       ],
-      "explanation": "Missing: No stable to candidate fixture test exists. Next: Add the test in slice-rc-update-path."
+      "explanation": "Missing: No stable to candidate fixture test exists. Next: Add the test without adapter checks in slice-rc-update-path. Add the adapter checks with ac3-5 later."
     },
     {
       "criterionId": "ac3-7",
