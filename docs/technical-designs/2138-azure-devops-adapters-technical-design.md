@@ -10,7 +10,7 @@ This design adds an opt-in `az` adapter for Azure Boards and Azure Repos to `_li
 
 The adapter fails closed. A missing credential, a missing registry key, bad CLI output or missing evidence stops the operation. The merge gates then block. A raw Azure merge command always blocks. The only governed Azure merge path is `/approve-merge` through `tracker_pr_merge`.
 
-AgDR-0339 records the architecture choice. The decisions D1 to D8 are Tech Lead recommendations. The owner has not confirmed them yet. Next action: the Solution Architect runs a delta review of revision 3. The owner confirms D1 to D8 and answers the open questions in parallel. No code exists yet.
+AgDR-0339 records the architecture choice. The decisions D1 to D8 are Tech Lead recommendations. The owner has not confirmed them yet. The Solution Architect approved revision 3 in review 6215947258. Next action: Rex runs a delta review of revision 4. The owner confirms D1 to D8 and answers the open questions. No code exists yet.
 
 Revision 2 (2026-12-07) answers design review 6215807253 on PR me2resh/apexyard#2253. It adds these items:
 
@@ -24,6 +24,8 @@ Revision 2 (2026-12-07) answers design review 6215807253 on PR me2resh/apexyard#
 - explicit skips of both carry-over checks
 
 Revision 3 (2026-12-07) answers delta review 6215896141. The alias guard now needs positive Azure evidence from the registry, and it runs only when the registry parser is missing. A GitLab nested-group key keeps its current result.
+
+Revision 4 (2026-12-07) answers code review 6216013949. It corrects the behind-count citations and adds an `az` plan for the GitHub merge-base read at `approve-merge.sh:32`.
 
 ## Context
 
@@ -352,12 +354,12 @@ The registry holds the Azure context for each project. The keys are flat, under 
 ```yaml
 projects:
   - name: shop-api
-    repo: contoso/shop/shop-api        # registry key, an alias only
+    repo: example-org/shop/shop-api        # registry key, an alias only
     tracker:
       issue_kind: az
       review_kind: az
       id_pattern: "^(AB#[0-9]+|#[0-9]+|AB-[0-9]+)$"
-      azure_organization: contoso
+      azure_organization: example-org
       azure_project: "Shop Platform"
       azure_repository: shop-api
       azure_work_item_type: Issue
@@ -381,9 +383,9 @@ Mixed-provider examples:
 
 | Issue axis | Review axis | Registry key | Needed `azure_*` keys |
 |---|---|---|---|
-| `az` | `az` | `contoso/shop/shop-api` | organization, project, repository, work item type |
+| `az` | `az` | `example-org/shop/shop-api` | organization, project, repository, work item type |
 | `az` | `gh` | `your-org/web` (GitHub slug) | organization, project, work item type |
-| `jira` | `az` | `contoso/shop/shop-api` | organization, project, repository |
+| `jira` | `az` | `example-org/shop/shop-api` | organization, project, repository |
 
 For Azure Boards with GitHub code, use `AB#123` in commit and PR text. On a GitHub repository, `Closes #123` closes GitHub issue 123, not the work item. `docs/multi-project.md` states this rule.
 
@@ -515,14 +517,14 @@ The gates read the review axis kind, as today. This design adds an `az` branch t
 | PR head (`resolve_pr_head`) | Latest iteration source commit. It must equal the PR's last merge source commit. | Empty, and the gate blocks |
 | Head branch (`resolve_pr_head_branch`) | Source ref name without `refs/heads/` | Empty |
 | Base branch (`resolve_pr_base_ref`) | Target ref name without `refs/heads/` | Empty |
-| Base config (`resolve_pr_base_config`) | Not read. Returns empty, as for `glab`. The gates use the built-in lists with no exclusions. | Stricter than `gh` |
+| Base config (`resolve_pr_base_config`) | Not read. Returns empty, as for `glab`. The gates call it only when the PR changes the config file (`_lib-extract-pr.sh:2028`). In that case they use the built-in lists with no exclusions. | Stricter than `gh` |
 | CI status (`resolve_ci_status_az`) | Policy evaluations of the PR | See below |
 | Changed files (`resolve_pr_files_az`) | Changes of the latest iteration, compared with the target | Empty, and the gate blocks |
 | Posted review (`tracker_review_at_sha`) | See above | Exit 2 blocks |
 | Rex marker carry-over over a base merge or rebase (`block-unreviewed-merge.sh:474-477`) | Not supported for `az`. The gate skips the call for `az`. | No carry-over. An exact-head Rex marker is needed. |
 | Approver (CEO) marker carry-over (`block-unreviewed-merge.sh:815-818`) | Not supported for `az`. The gate skips the call for `az`. | No carry-over. An exact-head approver marker is needed. |
 
-Both carry-over checks call `rex_approval_carries_over`. For `az`, the gate skips both calls by an explicit kind check before the call. The design does not rely on the GitHub-host check inside `_lib-merge-behind.sh` (`:254`) to reject an Azure alias. That check exists for another reason and can change.
+Both carry-over checks call `rex_approval_carries_over`. That function finds a local clone through `rex_carry_repo_dir` (`_lib-merge-behind.sh:502`). That helper uses `_rex_carry_remote_slug` (`:345`) and `_rex_carry_url_slug` (`:386`). Their three-part checks at `:357` and `:418` refuse a key that is not a GitHub slug. They are carry-over helpers only. They are not on the behind-count path. For `az`, the gate skips both carry-over calls by an explicit kind check before the call. The design does not rely on the GitHub-host check inside `_lib-merge-behind.sh` (`:254`) to reject an Azure alias. That check exists for another reason and can change.
 
 CI status rules:
 
@@ -585,8 +587,9 @@ Several parts of the marker and approval path call `gh` for every kind today. Ea
 | `pr_base_repo` (`_lib-review-markers.sh:390-413`) | Calls `gh pr view` for every kind. Rex, Hakim and Tariq use it to name their marker files. `approve-merge.sh:72` exits 12 when it fails. `/approve-design` and `/approve-architecture` use it too. | Add an `az` arm. It reads the PR, runs the identity check and returns the registry key. A failed read or identity check returns 1, as today. | 3 |
 | Head SHA in each reviewer marker | Reviewers take the head from `gh`. | Reviewers take the head from `resolve_pr_head`, which gives the latest iteration source commit for `az`. The reviewer instructions name this source. | 3 |
 | PR state read in `approve-merge.sh:18` | `gh pr view` | An `az` branch reads status, draft flag, merge status, head and target branch through the slice-2 resolvers. | 3 |
-| Behind count (`is_pr_behind_base`, `approve-merge.sh:32`) | GitHub compare API. The three-part checks at `_lib-merge-behind.sh:357` and `:418` reject an Azure alias. | An `az` arm runs before any slug parsing. It reads the behind count from the Azure commit-diff operation, with the target branch as the base and the head SHA as the target. A failed read gives `unknown`, and `approve-merge.sh` exits 11. | 3 |
-| `merge_refresh_required` (`_lib-merge-behind.sh:1062`) | GitHub PR files and compare API | No `az` arm. For `az` it returns "refresh required" without a call. A behind Azure PR always stops for a refresh. | 3 |
+| Behind count (`is_pr_behind_base`, `_lib-merge-behind.sh:50-80`, called at `approve-merge.sh:28`) | No key check. It sends the key as-is to the GitHub compare API (`:58`). For an Azure alias, GitHub returns an error, and the function returns `unknown`. `approve-merge.sh` then exits 11. | Add an `az` arm before the GitHub call. It reads the behind count from the Azure commit-diff operation, with the target branch as the base and the head SHA as the target. A failed read gives `unknown`, and `approve-merge.sh` exits 11. | 3 |
+| Merge-base read (`approve-merge.sh:32`) | When the PR is behind, a second GitHub compare read gets the merge-base SHA for `merge_refresh_required`. For an Azure alias, GitHub returns an error, and the script exits 10. | The `az` branch of `approve-merge.sh` skips this read. A behind Azure PR stops at once with exit 10 and the refresh message. The script then does not reach the merge-base read, `merge_refresh_required` or the convoy evidence check. | 3 |
+| `merge_refresh_required` (`_lib-merge-behind.sh:1062`) | GitHub PR files and compare API | `approve-merge.sh` does not call it for `az` (see the row above). For any other caller with an `az` key, it returns "refresh required" without a call. A behind Azure PR always stops for a refresh. | 3 |
 | Convoy evidence (`convoy_evidence_accepts`, AgDR-0336) | GitHub only | No `az` arm. For `az` it does not accept evidence. `/convoy` preflight refuses an `az` project with a named reason. | 3 |
 
 Stop rule for the behind count:
@@ -638,7 +641,8 @@ Reason for this rule: a guard without evidence would refuse a GitLab nested-grou
 - `tracker_review_submit` gets an optional fifth argument. Existing callers pass four arguments and keep their behavior.
 - `tracker_pr_merge` keeps its signature. Only the `az` arm requires the head SHA.
 - `_forge_kind_for` returns `az` for an `az` review kind. With no parser and positive Azure evidence, the alias guard makes it refuse any other kind. All other keys and kinds keep their current result.
-- A `glab` project with a nested-group key, such as `grp/sub/repo`, keeps its current result in the tracker functions and in `_forge_kind_for`. Case 7c of `test_tracker_pr_merge.sh` (`:192-196`) passes unchanged.
+- A `glab` project with a nested-group key, such as `grp/sub/repo`, keeps its current result in the tracker functions and in `_forge_kind_for`.
+- Case 7c of `test_tracker_pr_merge.sh` (`:192-196`) passes unchanged. That case is a three-part key under the default `gh` kind, not a `glab` case. It checks that the key character guard accepts a three-part key.
 
 ## Delta
 
@@ -652,7 +656,8 @@ Reason for this rule: a guard without evidence would refuse a GitLab nested-grou
 | `block-ambient-tracker-repo.sh` | `gh issue` and `gh pr` only | Also `az boards` and `az repos` without `--org` | AC6 |
 | `approve-merge.sh` and skill | GitHub reads | `az` branch for the PR state and head. Slice 3. | AC5 |
 | `pr_base_repo` in `_lib-review-markers.sh` | `gh pr view` for every kind | `az` arm returns the registry key after the identity check. Slice 3. | AC4, AC5 |
-| `is_pr_behind_base` in `_lib-merge-behind.sh` | GitHub compare API. Rejects a three-part repo (`:357`, `:418`). | `az` arm with the Azure commit-diff behind count, or `unknown` under the stop rule. Slice 3. | AC5 |
+| `is_pr_behind_base` in `_lib-merge-behind.sh` (`:50-80`) | GitHub compare API at `:58`, with no key check. An Azure alias gives `unknown` only because GitHub returns an error. | `az` arm with the Azure commit-diff behind count, or `unknown` under the stop rule. Slice 3. | AC5 |
+| Merge-base read at `approve-merge.sh:32` | GitHub compare API for every kind | Skipped for `az`. A behind Azure PR stops with exit 10. Slice 3. | AC5, AC6 |
 | `merge_refresh_required` in `_lib-merge-behind.sh` | GitHub only | Returns "refresh required" for `az` without a call. Slice 3. | AC5, AC6 |
 | Carry-over calls in `block-unreviewed-merge.sh` | Rex and approver carry-over for every kind | Explicit skip for `az`. Slice 2. | AC5 |
 | `convoy_evidence_accepts` and `/convoy` preflight | GitHub only | No evidence accepted for `az`. Preflight refuses an `az` project. Slice 3. | AC6 |
@@ -804,7 +809,7 @@ The adapter is opt-in. To remove it, delete the `az` arms and the Azure shapes. 
 ### Known limits
 
 - `validate-pr-create.sh` and `require-agdr-for-arch-pr.sh` do not check a plain `az repos pr create`. GitLab has the same limit today. A create with auto-complete or bypass blocks as a merge shape. The commit-time AgDR gate and the merge-time architecture gate still apply. See Open question 3.
-- The per-PR file list does not read the base config. The gates use the built-in path lists.
+- When an Azure PR changes `.claude/project-config.json`, the gates do not read the base copy of that file. In that case they use the built-in path lists with no exclusions (`_lib-extract-pr.sh:2028-2040`). For every other PR, the gates read the config as today.
 - An Azure review project cannot use the `gh` or `glab` issue axis (D8).
 
 ## Delivery slices
@@ -816,7 +821,8 @@ Each slice touches the trust chain. Each slice gets one ticket, one PR, a Rex re
    - Add the `az` arms of `tracker_view`, `tracker_state`, `tracker_create`, `tracker_list` and `tracker_label_ensure`.
    - Add `az` arms to the review and merge functions that return 1 until slice 3.
    - Add the alias guard to the tracker functions, and the D8 check for the `gh` and `glab` issue axis.
-   - Add the `glab` nested-group cases for the tracker functions. Case 7c of `test_tracker_pr_merge.sh` must pass unchanged.
+   - Add the `glab` nested-group cases for the tracker functions.
+   - Case 7c of `test_tracker_pr_merge.sh`, a three-part key under the default `gh` kind, must pass unchanged.
    - Add the create pattern, the `docs/multi-project.md` Azure section and the registry example.
    - Covers AC1, AC2, AC3, AC6 for the issue axis, AC7 and AC8 for the issue axis.
    - Depends on nothing.
@@ -873,7 +879,9 @@ Optional slice 4 exists only if the owner chooses it in Open question 3. It rout
   - Regression check "glab nested-group key resolves glab with the alias guard in place". With a parser, each tracker function dispatches to `glab`, and `_forge_kind_for` returns `glab`. This case must fail against the revision-2 guard, which refused every key of this shape.
   - With no parser: each tracker function and `_forge_kind_for` give the same result as on the base commit. The CI gate keeps its `_registry_glab_fallback` result.
   - A comment line `# kind: az` in the block is not evidence.
-  - The existing cases stay unchanged: case 7c of `test_tracker_pr_merge.sh`, `test_pr_base_repo.sh:90-93` and `test_forge_aware_extract_pr.sh:176`.
+  - The existing nested-group cases stay unchanged: `test_pr_base_repo.sh:90-93` and `test_forge_aware_extract_pr.sh:176`.
+- Three-part key under the default `gh` kind: case 7c of `test_tracker_pr_merge.sh` stays unchanged. With no `az` evidence, the alias guard does not refuse it.
+- Behind Azure PR in `approve-merge.sh`: the stub `az` reports a behind count above zero. The script exits 10 with the refresh message. The `gh` stub records no call, so the merge-base read at `:32` does not run. This case must fail against a slice-3 build that keeps the GitHub read for `az`.
 - Raw shape cases, one gate test each:
   - `az repos pr update` with `--status completed`, and with `--status=completed`
   - `az repos pr update` with `--auto-complete`, and with `--auto-complete true`
@@ -901,9 +909,9 @@ Each automated check runs in the hook test suite with the stub `az` and no netwo
 | AC2 | 1 | `test_tracker_az.sh`: view fixtures for Basic, Agile and Scrum states give `OPEN` or `CLOSED`. Tags split. The HTML body round-trips with an AgDR link intact. The URL has an encoded project. A wrong-project item returns 1. |
 | AC3 | 1 | Create gives `{ref, url}`. Labels and milestone reach the argv. The private-reference check runs first. List gives the common array. The WIQL text has escaped quotes. A long result gives `TRUNCATED`. |
 | AC4 | 3 | Review submit without a SHA posts nothing. The thread body holds the reviewed-commit line. `tracker_review_at_sha` returns 0, 1 and 2 for a match, no match and a failed read. A comment published before the reference iteration does not count. An edited comment does not count. `pr_base_repo` returns the registry key for an `az` PR. Case "approve-merge.sh resolves an az registry key with a stub az". |
-| AC5 | 2, 3 | Gate tests: each raw shape in the test strategy blocks, including "raw az repos pr create with auto-complete blocks". The wrapper for an `az` project runs all five gates. A stale marker, red policy, failed PR status with no status policy, pending policy and design path each block. The merge request names the approved head and never sets a bypass or auto-complete. A behind PR stops with exit 10 or 11. |
+| AC5 | 2, 3 | Gate tests: each raw shape in the test strategy blocks, including "raw az repos pr create with auto-complete blocks". The wrapper for an `az` project runs all five gates. A stale marker, red policy, failed PR status with no status policy, pending policy and design path each block. The merge request names the approved head and never sets a bypass or auto-complete. A behind PR stops with exit 10 or 11, and no `gh` call runs for an `az` PR. |
 | AC6 | 1 to 3 | One blocking case for each row of "Fail-closed rules". No case falls through to `gh`. |
-| AC7 | 1 to 3 | The existing tracker, forge and gate suites pass unchanged, including case 7c of `test_tracker_pr_merge.sh`. A default config resolves `gh`. The case "glab nested-group key resolves glab with the alias guard in place" passes, with and without a parser. |
+| AC7 | 1 to 3 | The existing tracker, forge and gate suites pass unchanged, including case 7c of `test_tracker_pr_merge.sh` (a three-part key under the default `gh` kind). A default config resolves `gh`. The case "glab nested-group key resolves glab with the alias guard in place" passes, with and without a parser. |
 | AC8 | 1 to 3 | The mixed-provider matrix, the D8 case, the no-parser case and the malformed-response cases above. |
 | AC9 | Design PR | AgDR-0339 passes `review_validate_body agdr`. |
 | AC10 | 1 to 3 | Each slice PR shows the new tests failing on its base commit and passing on its head. It shows the project commands below. |

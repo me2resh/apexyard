@@ -18,9 +18,11 @@ category: integrations
 ## Outcome and next action
 
 - Outcome: the Tech Lead proposes this decision for me2resh/apexyard#2138. The owner has not confirmed it. The status stays `proposed` until the owner confirms it.
-- Next action: the Solution Architect runs a delta review of revision 3. The owner confirms D1 to D8 of the technical design in parallel.
+- The Solution Architect approved revision 3 in review 6215947258.
+- Next action: Rex runs a delta review of revision 4. The owner confirms D1 to D8 of the technical design.
 - Revision 2 (2026-12-07) answers design review 6215807253 on PR me2resh/apexyard#2253. It changes D3, D4 and D6, and it adds D8 and the alias guard.
 - Revision 3 (2026-12-07) answers delta review 6215896141. The alias guard now needs positive Azure evidence and runs only when the registry parser is missing.
+- Revision 4 (2026-12-07) answers code review 6216013949. It corrects the behind-count citations in the design. It adds an `az` plan for the GitHub merge-base read in `approve-merge.sh`. The decision does not change.
 
 ## Context
 
@@ -88,4 +90,8 @@ A guard that ran on every missing parser without evidence would still refuse a G
 - Issue: me2resh/apexyard#2138
 - Design: `docs/technical-designs/2138-azure-devops-adapters-technical-design.md`
 - Related records: AgDR-0033, AgDR-0072, AgDR-0104, AgDR-0112, AgDR-0146, AgDR-0149, AgDR-0214, AgDR-0256, AgDR-0267, AgDR-0336
-- Design review: review 6215807253 on PR me2resh/apexyard#2253 (changes requested, answered in revision 2)
+- Design reviews on PR me2resh/apexyard#2253:
+  - review 6215807253: changes requested, answered in revision 2
+  - review 6215896141: changes requested, answered in revision 3
+  - review 6215947258: approved revision 3
+- Code review: review 6216013949 on PR me2resh/apexyard#2253, changes requested, answered in revision 4
