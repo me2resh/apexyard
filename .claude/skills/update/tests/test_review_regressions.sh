@@ -144,7 +144,9 @@ decision_line=$(awk '/^DECISION proceed /{print NR}' "$sb/log")
 [ "$plan_line" -lt "$decision_line" ]
 fixture agent-yes
 set +e
-(cd "$repo" && APEXYARD_SESSION_ID=review-fixture bash "$entry" --yes </dev/null) > "$sb/log" 2>&1
+# CI runners set CI=true, and the script allows --yes in CI. Clear it here so
+# this case checks the agent path.
+(cd "$repo" && CI= APEXYARD_SESSION_ID=review-fixture bash "$entry" --yes </dev/null) > "$sb/log" 2>&1
 rc=$?
 set -e
 expect 2
