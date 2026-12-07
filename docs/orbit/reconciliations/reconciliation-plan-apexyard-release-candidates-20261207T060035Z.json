@@ -1,0 +1,360 @@
+{
+  "specVersion": "0.1",
+  "id": "reconciliation-plan-apexyard-release-candidates-20261207T060035Z",
+  "planId": "plan-apexyard-release-candidates",
+  "planRevision": 1,
+  "projectSnapshotId": "snapshot-apexyard-20261207T060034Z",
+  "reconciledAt": "2026-12-07T06:00:35.020Z",
+  "observations": [
+    "Observed me2resh/apexyard at 60a9e9d08e6ab03cc7774b1cfff17cbd28672900.",
+    "This is the first Reconciliation of plan revision 1. Every criterion is not-verified. The evidence is from dev at 60a9e9d."
+  ],
+  "criterionAssessments": [
+    {
+      "criterionId": "ac1-1",
+      "status": "not-verified",
+      "evidence": [
+        "The release skill has no candidate mode at 60a9e9d.",
+        "auto-tag-on-release-pr-merge.yml line 98 accepts only vX.Y.Z tags."
+      ],
+      "explanation": "Missing: No candidate cut exists. Next: Add a candidate mode to the release skill in the o1 slice."
+    },
+    {
+      "criterionId": "ac1-2",
+      "status": "not-verified",
+      "evidence": [
+        "No workflow creates a GitHub pre-release at 60a9e9d."
+      ],
+      "explanation": "Missing: No candidate pre-release exists. Next: Create the pre-release in the o1 slice."
+    },
+    {
+      "criterionId": "ac1-3",
+      "status": "not-verified",
+      "evidence": [
+        "Only auto-tag-on-release-pr-merge.yml line 222 calls release-cli.yml.",
+        "release-cli.yml line 130 maps a version with a hyphen to the next dist-tag."
+      ],
+      "explanation": "Missing: No candidate tag runs the asset build. Next: Call release-cli.yml for a candidate tag in the o1 slice."
+    },
+    {
+      "criterionId": "ac1-4",
+      "status": "not-verified",
+      "evidence": [
+        "extract-subpacks-on-release.yml has no workflow_call trigger.",
+        "Rex review 6216090724 on PR #2254 found that 34 files of the committed marketplace bundle differ from a fresh extraction."
+      ],
+      "explanation": "Missing: A tag that CI pushes starts no extraction. Next: Run the extraction for candidate and final tags in the o1 slice."
+    },
+    {
+      "criterionId": "ac1-5",
+      "status": "not-verified",
+      "evidence": [
+        "No candidate cut exists, so no record shows main, the stable tags, the dist-tag and the formula before and after a cut."
+      ],
+      "explanation": "Missing: No candidate cut has run. Next: Record the before and after state in the o1 slice."
+    },
+    {
+      "criterionId": "ac1-6",
+      "status": "not-verified",
+      "evidence": [
+        "No fix loop for a candidate is documented at 60a9e9d."
+      ],
+      "explanation": "Missing: No candidate fix loop exists. Next: Document and test the loop in the o1 slice."
+    },
+    {
+      "criterionId": "ac1-7",
+      "status": "not-verified",
+      "evidence": [
+        "docs/release-process.md line 22 says that no release branches exist.",
+        "The release skill has no candidate cut, fix loop or withdrawal section."
+      ],
+      "explanation": "Missing: The documents do not describe candidates. Next: Update both documents in the o1 slice."
+    },
+    {
+      "criterionId": "ac1-8",
+      "status": "not-verified",
+      "evidence": [
+        "AgDR-0340 is not on dev at 60a9e9d.",
+        "The plan notes record D1 to D5 as owner decisions on 7 Dec 2026."
+      ],
+      "explanation": "Missing: AgDR-0340 is not on dev. Next: Ship AgDR-0340 with the build PR of slice-rc-update-path."
+    },
+    {
+      "criterionId": "ac2-1",
+      "status": "not-verified",
+      "evidence": [
+        "No workflow compares the tree of a final tag with the tree of a candidate tag at 60a9e9d."
+      ],
+      "explanation": "Missing: No tree check exists. Next: Add the check in the o2 slice."
+    },
+    {
+      "criterionId": "ac2-2",
+      "status": "not-verified",
+      "evidence": [
+        "bin/build-release-assets.sh builds a repeatable archive with fixed file times, sorted input and gzip -n."
+      ],
+      "explanation": "Missing: No promotion has run. Next: Compare candidate and final assets in the o2 slice."
+    },
+    {
+      "criterionId": "ac2-3",
+      "status": "not-verified",
+      "evidence": [
+        "No release PR records a result for each D3 promotion criterion."
+      ],
+      "explanation": "Missing: No promotion record exists. Next: Add the record in the o2 slice."
+    },
+    {
+      "criterionId": "ac2-4",
+      "status": "not-verified",
+      "evidence": [
+        "bin/release-changelog.sh emits one section for each version."
+      ],
+      "explanation": "Missing: No changelog rule for candidates exists. Next: Apply the D4 decision in the o2 slice."
+    },
+    {
+      "criterionId": "ac2-5",
+      "status": "not-verified",
+      "evidence": [
+        "No candidate pre-release exists, so no link to a final release exists."
+      ],
+      "explanation": "Missing: No promotion has run. Next: Add the link in the o2 slice."
+    },
+    {
+      "criterionId": "ac3-1",
+      "status": "not-verified",
+      "evidence": [
+        "The update skill has no explicit target option at 60a9e9d.",
+        "No channel setting exists."
+      ],
+      "explanation": "Missing: /update has no candidate target and no opt-in. Next: Add the D2 opt-in in a later o3 slice."
+    },
+    {
+      "criterionId": "ac3-2",
+      "status": "not-verified",
+      "evidence": [
+        ".claude/hooks/_lib-migration-chain.sh lines 89 and 106 accept only vX.Y.Z.",
+        "bin/update-files.sh line 92 accepts only vX.Y.Z.",
+        "_lib-migration-chain.sh line 149 uses sort -V, which ranks 6.0.0-rc.1 above 6.0.0."
+      ],
+      "explanation": "Missing: No shared helper ranks a candidate below its final release. Next: Add the helper in slice-rc-update-path."
+    },
+    {
+      "criterionId": "ac3-3",
+      "status": "not-verified",
+      "evidence": [
+        "bin/update-files.sh merges per file by owner class and keeps adopter-owned files.",
+        "The engine merges .claude/settings.json three ways and asks to confirm a local gate edit."
+      ],
+      "explanation": "Missing: No test updates a fixture to a candidate. Next: Test a candidate target in a later o3 slice."
+    },
+    {
+      "criterionId": "ac3-4",
+      "status": "not-verified",
+      "evidence": [
+        "The update skill line 877 sets TARGET_VERSION from the newest tag on upstream/main.",
+        "bin/update-files.sh line 457 leaves the anchor unchanged for a candidate target."
+      ],
+      "explanation": "Missing: The anchor never gets a candidate tag. Next: Write the exact candidate tag in slice-rc-update-path."
+    },
+    {
+      "criterionId": "ac3-5",
+      "status": "not-verified",
+      "evidence": [
+        "The update skill reconciles the Codex adapter and the opencode wrappers in steps 1d, 1e and 8d.",
+        "No test covers these steps for a candidate target."
+      ],
+      "explanation": "Missing: No candidate test covers the adapter reconcile. Next: Add the test in a later o3 slice."
+    },
+    {
+      "criterionId": "ac3-6",
+      "status": "not-verified",
+      "evidence": [
+        "test_update_chain.sh has 11 cases, and each case uses a core version."
+      ],
+      "explanation": "Missing: No stable to candidate fixture test exists. Next: Add the test in slice-rc-update-path."
+    },
+    {
+      "criterionId": "ac3-7",
+      "status": "not-verified",
+      "evidence": [
+        "No fixture test updates from an older stable release straight to a candidate."
+      ],
+      "explanation": "Missing: No such test exists. Next: Add the test in slice-rc-update-path."
+    },
+    {
+      "criterionId": "ac3-8",
+      "status": "not-verified",
+      "evidence": [
+        "No fixture test updates from one candidate to the next candidate."
+      ],
+      "explanation": "Missing: No such test exists. Next: Add the test in slice-rc-update-path."
+    },
+    {
+      "criterionId": "ac3-9",
+      "status": "not-verified",
+      "evidence": [
+        "The update steps live in .claude/skills/update/SKILL.md.",
+        "bin/apexyard-update.sh shows upstream changes and then starts the update skill."
+      ],
+      "explanation": "Missing: No single update script exists. Next: Extract the script in slice-rc-update-path."
+    },
+    {
+      "criterionId": "ac3-10",
+      "status": "not-verified",
+      "evidence": [
+        "No update step compares the marketplace bundle with an extraction."
+      ],
+      "explanation": "Missing: No bundle check exists. Next: Add the check in a later o3 slice."
+    },
+    {
+      "criterionId": "ac4-1",
+      "status": "not-verified",
+      "evidence": [
+        "The from-dev banner in the update skill line 145 says to revert with git reset --hard origin/main."
+      ],
+      "explanation": "Missing: No supported back-off exists. Next: Add the back-off in the o4 slice."
+    },
+    {
+      "criterionId": "ac4-2",
+      "status": "not-verified",
+      "evidence": [
+        ".claude/migrations/README.md defines no revert script."
+      ],
+      "explanation": "Missing: The migration contract has no revert script. Next: Add revert scripts in the o4 slice."
+    },
+    {
+      "criterionId": "ac4-3",
+      "status": "not-verified",
+      "evidence": [
+        "_lib-migration-chain.sh lines 180 to 183 return an empty chain for a backward walk."
+      ],
+      "explanation": "Missing: A back-off runs no migration step. Next: Add the back-off chain in the o4 slice."
+    },
+    {
+      "criterionId": "ac4-4",
+      "status": "not-verified",
+      "evidence": [
+        "No automatic restore exists for a failed update run."
+      ],
+      "explanation": "Missing: The D5 decision is not built. Next: Build the restore in the o4 slice."
+    },
+    {
+      "criterionId": "ac4-5",
+      "status": "not-verified",
+      "evidence": [
+        "No test moves a fixture in both directions."
+      ],
+      "explanation": "Missing: No both-ways test exists. Next: Add the test in the o4 slice."
+    },
+    {
+      "criterionId": "ac4-6",
+      "status": "not-verified",
+      "evidence": [
+        "No test moves a fixture from a candidate to its final release."
+      ],
+      "explanation": "Missing: No such test exists. Next: Add the test in the o4 slice."
+    },
+    {
+      "criterionId": "ac4-7",
+      "status": "not-verified",
+      "evidence": [
+        "No test moves a fixture from a withdrawn candidate to the next release."
+      ],
+      "explanation": "Missing: No such test exists. Next: Add the test in the o4 slice."
+    },
+    {
+      "criterionId": "ac5-1",
+      "status": "not-verified",
+      "evidence": [
+        ".claude/hooks/check-upstream-drift.sh does not read the version anchor.",
+        "check-upstream-drift.sh line 167 uses sort -V."
+      ],
+      "explanation": "Missing: The drift banner does not know candidates. Next: Read the anchor in the o5 slice."
+    },
+    {
+      "criterionId": "ac5-2",
+      "status": "not-verified",
+      "evidence": [
+        "No channel setting exists at 60a9e9d."
+      ],
+      "explanation": "Missing: The drift banner has no opt-in check. Next: Add the check in the o5 slice."
+    },
+    {
+      "criterionId": "ac5-3",
+      "status": "not-verified",
+      "evidence": [
+        "apexyard --version prints the anchor value.",
+        "apexyard doctor does not know candidates."
+      ],
+      "explanation": "Missing: No candidate label or doctor warning exists. Next: Add both in the o5 slice."
+    },
+    {
+      "criterionId": "ac5-4",
+      "status": "not-verified",
+      "evidence": [
+        "_lib-migration-chain.sh lines 149 and 194 and check-upstream-drift.sh line 167 use sort -V."
+      ],
+      "explanation": "Missing: No shared helper exists. Next: Add the helper in slice-rc-update-path and move the drift hook in the o5 slice."
+    },
+    {
+      "criterionId": "ac6-1",
+      "status": "not-verified",
+      "evidence": [
+        "install.sh --version accepts a version with a hyphen.",
+        "apexyard init --ref writes the exact tag to the anchor, which the engine later rejects for a candidate."
+      ],
+      "explanation": "Missing: No install path has installed a candidate. Next: Test each path in the o6 slice."
+    },
+    {
+      "criterionId": "ac6-2",
+      "status": "not-verified",
+      "evidence": [
+        "release-cli.yml line 130 sends a version with a hyphen to the next dist-tag.",
+        "The npm package was not on the registry on 7 Dec 2026."
+      ],
+      "explanation": "Missing: No install path has run on a real release. Next: Test the default install in the o6 slice."
+    },
+    {
+      "criterionId": "ac6-3",
+      "status": "not-verified",
+      "evidence": [
+        "The tap repository was empty on 7 Dec 2026.",
+        "The getting-started guide has no candidate install step."
+      ],
+      "explanation": "Missing: No formula and no candidate step exist. Next: Add both in the o6 slice."
+    },
+    {
+      "criterionId": "ac7-1",
+      "status": "not-verified",
+      "evidence": [
+        "bin/release-smoke.sh runs one upgrade direction only, with no chain, adapter reconcile or back-off."
+      ],
+      "explanation": "Missing: The smoke has no candidate stages. Next: Add the four stages in the o7 slice."
+    },
+    {
+      "criterionId": "ac7-2",
+      "status": "not-verified",
+      "evidence": [
+        "The release smoke install stage uses only the npm tarball."
+      ],
+      "explanation": "Missing: The smoke does not run each install path. Next: Add the stages in the o7 slice."
+    },
+    {
+      "criterionId": "ac7-3",
+      "status": "not-verified",
+      "evidence": [
+        "release-smoke.yml runs on pull requests and on manual dispatch.",
+        "It has no trigger for a candidate tag."
+      ],
+      "explanation": "Missing: No candidate tag runs the smoke. Next: Add the trigger in the o7 slice."
+    },
+    {
+      "criterionId": "ac7-4",
+      "status": "not-verified",
+      "evidence": [
+        "bin/release-smoke.sh uses local test data and creates no remote repository."
+      ],
+      "explanation": "Missing: No candidate stages exist, so no CI time is recorded. Next: Record the time in the o7 slice."
+    }
+  ]
+}

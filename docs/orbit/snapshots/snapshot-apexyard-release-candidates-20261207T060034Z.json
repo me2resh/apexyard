@@ -1,0 +1,15 @@
+{
+  "specVersion": "0.1",
+  "id": "snapshot-apexyard-20261207T060034Z",
+  "project": {
+    "id": "apexyard"
+  },
+  "observedAt": "2026-12-07T06:00:34.930Z",
+  "repositories": [
+    {
+      "repositoryId": "me2resh/apexyard",
+      "branch": "orbit/apexyard-release-candidates-s1",
+      "commit": "60a9e9d08e6ab03cc7774b1cfff17cbd28672900"
+    }
+  ]
+}
