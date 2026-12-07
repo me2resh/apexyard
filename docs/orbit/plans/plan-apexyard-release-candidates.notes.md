@@ -68,7 +68,7 @@ Missing:
 - `auto-tag-on-release-pr-merge.yml` accepts only `vX.Y.Z` and tags only after a merge to main. It creates no pre-release.
 - Only the auto-tag workflow calls `release-cli.yml`.
 - `extract-subpacks-on-release.yml` has no `workflow_call` trigger. A tag that CI pushes starts no workflow. The last tag-push runs were v3.2.0 (17 Jun 2026) and a hand-pushed `v5.11.0-rc.1` (5 Nov 2026). That tag is gone from the remote.
-- A fresh extraction at `ac699379` differs from the committed `marketplace/` bundle in 37 files.
+- A fresh extraction at `ac699379` differs from the committed `marketplace/` bundle in 34 files.
 - The validators use `-rcN` with no dot. D1 decides the form.
 - No withdrawal procedure exists for a candidate.
 - `docs/release-process.md` says "No `release/*` branches". The release skill uses `release/vX.Y.Z` branches, so that line is out of date.
@@ -133,7 +133,7 @@ Supported today:
 Missing:
 
 - The drift hook does not read the anchor. A fork after a per-file update has no tag in its history, so the hook falls back to the changelog.
-- With D4 option (a), a candidate tree holds the final `## [X.Y.Z]` heading. The changelog fallback then reports the final release as absorbed.
+- D4 keeps one final changelog section. A candidate tree therefore holds the final `## [X.Y.Z]` heading. The changelog fallback then reports the final release as absorbed.
 - The drift hook and the chain library use `sort -V`.
 - No channel setting exists. Doctor does not know candidates.
 
@@ -157,7 +157,8 @@ Missing:
 Supported today:
 
 - `bin/release-smoke.sh` has install, upgrade and lifecycle stages on local test data.
-- The workflow runs on release PRs and takes a `base_ref`. Its base lookup already skips tags with a suffix.
+- The workflow runs on release PRs and takes a `base_ref`.
+- The base-lookup filter in `bin/release-smoke.sh:84` skips tags with a suffix.
 
 Missing:
 
@@ -180,15 +181,17 @@ The first real candidate is `v6.0.0-rc.1`. It needs steps 1 and 2. Steps 3 and 4
 
 ## First slice
 
-The record is `docs/orbit/slices/slice-rc-update-path.json`. It is based on revision 1 and `reconciliation-plan-apexyard-release-candidates-20261207T060035Z`. The summary below is the original proposal.
+The record is `docs/orbit/slices/slice-rc-update-path.json`. It is based on revision 1 and `reconciliation-plan-apexyard-release-candidates-20261207T060035Z`. The current scope is in that record.
 
 On 7 Dec 2026, the owner adopted the Naqid changes through the approval menu. The record differs from the proposal in these points:
 
 - The first build step moves the update steps into one script with no behaviour change. A test proves that the default path is unchanged.
 - `/update`, `apexyard update` and the release smoke all run that script, so the slice claims ac3-9 fully.
-- A test proves that a plain `/update` never selects a candidate. The slice claims ac3-1. The D2 opt-in stays excluded.
+- A test proves that a plain `/update` never selects a candidate. The slice claims ac3-1 in part. The D2 opt-in stays excluded.
 - The build PR writes the ac3-8 migration-state design into AgDR-0340 before any ac3-8 code. The entry states what is stored, where, and how a changed script is detected.
 - The slice does not claim ac3-6, because ac3-6 checks adapters and the slice does not claim ac3-5. The stable to candidate test stays in scope without adapter checks.
+
+### Original proposal
 
 - **Outcome:** o3-update-to-rc.
 - **Objective:** an ops repository moves from a stable release to a named candidate through one supported update script, with tests.

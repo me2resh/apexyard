@@ -103,11 +103,11 @@ if [ -f "$root/bin/_lib-ownership.sh" ]; then
 fi
 (cd "$bundle" && find . -type f | LC_ALL=C sort) > "$sb/actual"
 {
-  printf '%s\n' './VERSION' './.claude/skills/preflight/preflight.sh'
+  printf '%s\n' './VERSION' './.claude/skills/preflight/preflight.sh' './.claude/skills/update/scripts/update.sh' './.claude/skills/update/operator-guidance.md'
   for file in "$root/.claude/hooks/"_lib-*.sh; do
     printf './.claude/hooks/%s\n' "${file##*/}"
   done
-  for file in _lib-ownership.sh _lib-telemetry.sh _lib-repo-resolve.sh _lib-why-queue.sh apexyard apexyard-init.sh apexyard-update.sh apexyard-check.sh; do
+  for file in _lib-version.sh _lib-update-chain.sh update-files.sh _lib-ownership.sh _lib-telemetry.sh _lib-repo-resolve.sh _lib-why-queue.sh apexyard apexyard-init.sh apexyard-update.sh apexyard-check.sh; do
     [ -f "$root/bin/$file" ] && printf './bin/%s\n' "$file"
   done
 } | LC_ALL=C sort > "$sb/expected"

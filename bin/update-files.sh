@@ -89,7 +89,9 @@ overlay() {
     case "$part" in */*) part=${part%/*} ;; *) return 1 ;; esac
   done
 }
-semver() { printf '%s\n' "$1" | LC_ALL=C grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; }
+# shellcheck source=bin/_lib-version.sh
+. "$root/bin/_lib-version.sh"
+semver() { version_valid "$1"; }
 
 if [ -z "$base" ]; then
   anchor="$repo/.claude/framework-version"
@@ -449,7 +451,13 @@ while IFS=$'\t' read -r n status _ _ _ _ t tmode _ _ path; do
 done < "$scratch/records"
 
 # 5. Advance the version anchor when the target is a release tag.
-tag=$(git -C "$repo" describe --exact-match --tags "$target" 2>/dev/null) || tag=''
+if semver "$target_name"; then
+  tag=$target_name
+else
+  tag=$(git -C "$repo" tag --points-at "$target" | while IFS= read -r candidate; do
+    semver "$candidate" && printf '%s\n' "$candidate"
+  done | version_sort | tail -1)
+fi
 if semver "$tag"; then
   printf '%s\n' "$tag" > "$scratch/anchor"
   write_file "$scratch/anchor" "$repo/.claude/framework-version" 100644 || exit 2

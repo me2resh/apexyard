@@ -68,12 +68,20 @@ wiring() {
 upgrade_stage() {
   check 'upgrade: resolve release base' resolve_base || return 1
   check 'upgrade: create release checkout' git clone -q --no-hardlinks --branch "$base" "$root" "$sb/upgrade" || return 1
+  git -C "$sb/upgrade" switch -q -c main || return 1
+  git -C "$sb/upgrade" remote add upstream "$root" || return 1
+  git -C "$sb/upgrade" fetch -q upstream HEAD:refs/remotes/upstream/main || return 1
+  git -C "$sb/upgrade" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main || return 1
   mkdir -p "$sb/upgrade/.claude/skills/adopter-smoke"
   printf 'Adopter skill.\n' > "$sb/upgrade/.claude/skills/adopter-smoke/SKILL.md"
   printf 'company:\n  name: Smoke adopter\n' > "$sb/upgrade/onboarding.yaml"
   cp "$sb/upgrade/onboarding.yaml" "$sb/onboarding.before"
   cp "$sb/upgrade/.claude/skills/adopter-smoke/SKILL.md" "$sb/skill.before"
-  check 'upgrade: apply update engine' bash "$root/bin/update-files.sh" --apply --repo "$sb/upgrade" --base "$base" --target "$(git -C "$root" rev-parse HEAD)" --confirm-security || return 1
+  git -C "$sb/upgrade" add -- .claude/skills/adopter-smoke/SKILL.md || return 1
+  git -C "$sb/upgrade" commit -q -m 'chore: prepare smoke adopter' || return 1
+  check 'upgrade: apply shared update' bash "$root/.claude/skills/update/scripts/update.sh" \
+    --repo "$sb/upgrade" --from-version "$base" --target-ref "$(git -C "$root" rev-parse HEAD)" \
+    --offline --yes --confirm-security --skip-adapter-sync || return 1
   check 'upgrade: candidate framework files' framework_matches || return 1
   check 'upgrade: keep onboarding' cmp "$sb/onboarding.before" "$sb/upgrade/onboarding.yaml" || return 1
   check 'upgrade: keep custom skill' cmp "$sb/skill.before" "$sb/upgrade/.claude/skills/adopter-smoke/SKILL.md" || return 1

@@ -348,6 +348,7 @@ case "$cmd" in
         exit 2
       }
       export APEXYARD_UPDATE_ROOT
+      exec "$BASH" "$(dirname "$cli_path")/../.claude/skills/update/scripts/update.sh" "$@"
     fi
     exec "$BASH" "$(dirname "$cli_path")/apexyard-$cmd.sh" "$@"
     ;;

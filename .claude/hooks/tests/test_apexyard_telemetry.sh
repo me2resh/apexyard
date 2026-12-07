@@ -79,8 +79,12 @@ mkdir -p "$sb/default/.claude/skills/status" "$sb/default/.claude/skills/preflig
 printf 'exit 0\n' > "$sb/default/.claude/skills/status/briefing.sh"
 printf 'exit 0\n' > "$sb/default/.claude/skills/preflight/preflight.sh"
 export APEXYARD_AGENT_CMD="$sb/tools/absent-agent"
+# Update now executes the shared runner. Use its read-only path in this
+# telemetry fixture, which has untracked status and doctor stubs.
 for cmd in update status doctor; do
-  (cd "$sb/default" && /bin/bash "$CLI" "$cmd") > "$sb/$cmd.out" 2>&1
+  args=()
+  [ "$cmd" != update ] || args=(--check)
+  (cd "$sb/default" && /bin/bash "$CLI" "$cmd" ${args[@]+"${args[@]}"}) > "$sb/$cmd.out" 2>&1
   check "$cmd succeeds" test "$?" = 0
   check "$cmd no request" test ! -e "$CURL_LOG"
 done

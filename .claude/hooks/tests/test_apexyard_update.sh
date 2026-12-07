@@ -40,19 +40,7 @@ export APEXYARD_LIB_DIR="$sb/absent"
 check 'missing library succeeds' /bin/bash "$CLI" update --check > "$sb/unknown.out" 2>&1
 check 'missing library message' grep -q 'ownership manifest library not found' "$sb/unknown.out"
 check 'unknown owner' grep -q 'a-file.txt \[unknown\]' "$sb/unknown.out"
-export APEXYARD_AGENT_CMD="$sb/tools/agent" AGENT_LOG="$sb/agent.log"
-cat > "$APEXYARD_AGENT_CMD" <<'SH'
-#!/usr/bin/env bash
-printf '%s\n' "$#" "$1" "$PWD" > "$AGENT_LOG"
-SH
-chmod +x "$APEXYARD_AGENT_CMD"
-check handoff /bin/bash "$CLI" update > "$sb/handoff.out" 2>&1
-check 'single argument' test "$(sed -n '1p' "$AGENT_LOG")" = 1
-check 'skill argument' test "$(sed -n '2p' "$AGENT_LOG")" = /update
-check 'agent root' test "$(sed -n '3p' "$AGENT_LOG")" = "$sb/ops"
-export APEXYARD_AGENT_CMD="$sb/tools/absent"
-check 'missing agent succeeds' /bin/bash "$CLI" update > "$sb/noagent.out" 2>&1
-check 'manual instruction' grep -q 'Run /update in your agent tool.' "$sb/noagent.out"
+check 'shared runner receives CLI arguments' bash "$(dirname "$CLI")/../.claude/skills/update/tests/test_one_update_path.sh"
 printf 'invalid-version\n' > "$sb/ops/.claude/framework-version"
 if /bin/bash "$CLI" update --check > "$sb/invalid.out" 2>&1; then rc=0; else rc=$?; fi
 check 'invalid version fails' test "$rc" -ne 0

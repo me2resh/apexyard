@@ -164,7 +164,7 @@ run
 check 'your and upstream sections' 'grep -q "Your change" "$tmp/out" && grep -q "Upstream change" "$tmp/out"'
 # Install only the tested runtime into the fixture for CLI and notice checks.
 mkdir -p "$repo/bin"
-cp "$SRC/bin/update-files.sh" "$SRC/bin/_lib-ownership.sh" "$SRC/bin/_lib-drift-rescue.sh" "$repo/bin/"
+cp "$SRC/bin/update-files.sh" "$SRC/bin/_lib-ownership.sh" "$SRC/bin/_lib-version.sh" "$SRC/bin/_lib-drift-rescue.sh" "$repo/bin/"
 cp "$SRC/.claude/hooks/check-framework-drift.sh" "$repo/.claude/hooks/"
 bash "$repo/.claude/hooks/check-framework-drift.sh" > "$tmp/notice"
 check 'clean notice silent' '[ ! -s "$tmp/notice" ]'
@@ -182,7 +182,7 @@ check 'CLI drift usable in CI' '[ "$rc" -eq 1 ] && grep -q "skills/example/SKILL
 src_clone="$tmp/source-clone"; mkdir -p "$src_clone/.claude/hooks" "$src_clone/bin"
 git -C "$src_clone" init -q
 cp "$SRC/.claude/hooks/check-framework-drift.sh" "$src_clone/.claude/hooks/"
-cp "$SRC/bin/update-files.sh" "$SRC/bin/_lib-ownership.sh" "$SRC/bin/_lib-drift-rescue.sh" "$src_clone/bin/"
+cp "$SRC/bin/update-files.sh" "$SRC/bin/_lib-ownership.sh" "$SRC/bin/_lib-version.sh" "$SRC/bin/_lib-drift-rescue.sh" "$src_clone/bin/"
 touch "$src_clone/.apexyard-fork"
 git -C "$src_clone" remote add origin https://github.com/me2resh/apexyard.git
 bash "$src_clone/.claude/hooks/check-framework-drift.sh" > "$tmp/notice"
