@@ -1,8 +1,9 @@
 #!/bin/bash
 # Offline Azure Boards contract tests for GH-2258.
 set -u
-ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
-. "$ROOT/.claude/hooks/tests/_test-session-isolation.sh"
+# shellcheck disable=SC1091
+. "$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)/_test-session-isolation.sh"
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/../../.." && pwd)
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 mkdir "$TMP/bin"
