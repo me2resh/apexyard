@@ -32,6 +32,10 @@
 # Exit 0 on all-pass, 1 on any fail.
 
 set -u
+# Keep fixture resolution separate from the operator session.
+# shellcheck disable=SC1091
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../hooks/tests" && pwd)/_test-session-isolation.sh"
+unset APEXYARD_OPS_ROOT APEXYARD_PORTFOLIO_ROOT
 
 ROOT="$(cd "$(dirname "$0")/../../../.." && pwd)"
 LIB_OPS="$ROOT/.claude/hooks/_lib-ops-root.sh"
@@ -295,7 +299,7 @@ else
 fi
 
 # Verify portfolio_is_v2 returns true on this fixture
-(
+if (
   cd "$SB/public" || exit 1
   # shellcheck source=/dev/null
   . .claude/hooks/_lib-read-config.sh
@@ -303,8 +307,7 @@ fi
   . .claude/hooks/_lib-portfolio-paths.sh
   portfolio_clear_cache
   portfolio_is_v2 || exit 1
-)
-if [ "$?" -eq 0 ]; then
+); then
   mark_pass "portfolio_is_v2 returns true on v2 fixture"
 else
   mark_fail "portfolio_is_v2 on v2" "expected true"
@@ -409,13 +412,17 @@ fi
 # identical, and the public-fork copy is untracked. The sibling copy is
 # canonical; the public-fork copy is left as a legacy ops-root walk-up
 # fallback / safety-net snapshot.
-[ -f "$SB/public/onboarding.yaml" ] \
-  && mark_pass "post-migration: onboarding.yaml snapshot retained in public fork (copy semantics)" \
-  || mark_fail "onboarding snapshot retained" "missing from public fork"
+if [ -f "$SB/public/onboarding.yaml" ]; then
+  mark_pass "post-migration: onboarding.yaml snapshot retained in public fork (copy semantics)"
+else
+  mark_fail "onboarding snapshot retained" "missing from public fork"
+fi
 
-[ -f "$SB/private/onboarding.yaml" ] \
-  && mark_pass "post-migration: onboarding.yaml landed in sibling repo (canonical)" \
-  || mark_fail "onboarding landed" "missing in sibling"
+if [ -f "$SB/private/onboarding.yaml" ]; then
+  mark_pass "post-migration: onboarding.yaml landed in sibling repo (canonical)"
+else
+  mark_fail "onboarding landed" "missing in sibling"
+fi
 
 if [ -f "$SB/public/onboarding.yaml" ] && [ -f "$SB/private/onboarding.yaml" ]; then
   if cmp -s "$SB/public/onboarding.yaml" "$SB/private/onboarding.yaml"; then
@@ -433,15 +440,19 @@ else
   mark_fail "onboarding untracked" "still tracked in public fork"
 fi
 
-[ -f "$SB/public/.apexyard-fork" ] \
-  && mark_pass "post-migration: .apexyard-fork marker written" \
-  || mark_fail "marker written" ".apexyard-fork missing"
+if [ -f "$SB/public/.apexyard-fork" ]; then
+  mark_pass "post-migration: .apexyard-fork marker written"
+else
+  mark_fail "marker written" ".apexyard-fork missing"
+fi
 
 ONB_KEY=$(jq -r '.portfolio.onboarding // empty' "$SB/public/.claude/project-config.json")
 WS_KEY=$(jq -r '.portfolio.workspace_dir // empty' "$SB/public/.claude/project-config.json")
-[ -n "$ONB_KEY" ] && [ -n "$WS_KEY" ] \
-  && mark_pass "post-migration: portfolio.{onboarding,workspace_dir} keys added" \
-  || mark_fail "config keys added" "onboarding=$ONB_KEY workspace_dir=$WS_KEY"
+if [ -n "$ONB_KEY" ] && [ -n "$WS_KEY" ]; then
+  mark_pass "post-migration: portfolio.{onboarding,workspace_dir} keys added"
+else
+  mark_fail "config keys added" "onboarding=$ONB_KEY workspace_dir=$WS_KEY"
+fi
 
 # Re-detection: V2_NEEDED should now be 0 (migration already done)
 if detect_v2_needed "$SB/public"; then
@@ -503,17 +514,23 @@ fi
 # Step 8a says under --dry-run the skill continues to step 9 without
 # mutating — verify onboarding.yaml is still in the public fork AND has
 # NOT been copied into the sibling (no `cp` ran under --dry-run).
-[ -f "$SB/public/onboarding.yaml" ] \
-  && mark_pass "--dry-run: onboarding.yaml still in public fork (no cp ran)" \
-  || mark_fail "dry-run onboarding untouched" "file unexpectedly removed"
+if [ -f "$SB/public/onboarding.yaml" ]; then
+  mark_pass "--dry-run: onboarding.yaml still in public fork (no cp ran)"
+else
+  mark_fail "dry-run onboarding untouched" "file unexpectedly removed"
+fi
 
-[ ! -f "$SB/private/onboarding.yaml" ] \
-  && mark_pass "--dry-run: onboarding.yaml NOT copied into sibling repo" \
-  || mark_fail "dry-run no sibling copy" "sibling onboarding.yaml unexpectedly created"
+if [ ! -f "$SB/private/onboarding.yaml" ]; then
+  mark_pass "--dry-run: onboarding.yaml NOT copied into sibling repo"
+else
+  mark_fail "dry-run no sibling copy" "sibling onboarding.yaml unexpectedly created"
+fi
 
-[ ! -f "$SB/public/.apexyard-fork" ] \
-  && mark_pass "--dry-run: .apexyard-fork marker NOT written" \
-  || mark_fail "dry-run marker untouched" "marker unexpectedly written"
+if [ ! -f "$SB/public/.apexyard-fork" ]; then
+  mark_pass "--dry-run: .apexyard-fork marker NOT written"
+else
+  mark_fail "dry-run marker untouched" "marker unexpectedly written"
+fi
 
 # ---------------------------------------------------------------------------
 # Coexistence with test_split_portfolio_v2_migration.sh

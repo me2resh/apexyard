@@ -11,13 +11,15 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 name="apexyard-$version"
 mkdir -p "$work/$name/bin"
-for file in apexyard apexyard-init.sh apexyard-update.sh apexyard-check.sh _lib-telemetry.sh _lib-ownership.sh _lib-repo-resolve.sh _lib-why-queue.sh; do
+for file in apexyard apexyard-init.sh apexyard-update.sh apexyard-check.sh _lib-telemetry.sh _lib-ownership.sh _lib-repo-resolve.sh _lib-why-queue.sh _lib-version.sh _lib-update-chain.sh update-files.sh; do
   if [ "$file" = _lib-ownership.sh ] && [ ! -f "$root/bin/$file" ]; then continue; fi
   cp "$root/bin/$file" "$work/$name/bin/$file"
 done
 sed "s/^APEXYARD_CLI_VERSION=.*/APEXYARD_CLI_VERSION=\"${version#v}\"/" "$root/bin/apexyard" > "$work/$name/bin/apexyard"
 chmod 755 "$work/$name/bin/"*
 mkdir -p "$work/$name/.claude/skills/preflight" "$work/$name/.claude/hooks"
+mkdir -p "$work/$name/.claude/skills/update/scripts"
+cp "$root/.claude/skills/update/scripts/update.sh" "$work/$name/.claude/skills/update/scripts/"
 cp "$root/.claude/skills/preflight/preflight.sh" "$work/$name/.claude/skills/preflight/"
 cp "$root/.claude/hooks/"_lib-*.sh "$work/$name/.claude/hooks/"
 printf '%s\n' "$version" > "$work/$name/VERSION"

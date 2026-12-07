@@ -66,6 +66,9 @@ paths:
   # The update engine writes the version anchor itself, as its last step.
   - glob: ".claude/framework-version"
     owner: adopter
+  # Successful migration hashes belong to the ops repository.
+  - glob: ".claude/migration-state.tsv"
+    owner: adopter
   - glob: ".claude/session/**"
     owner: adopter
   - glob: ".claude/worktrees/**"
