@@ -450,7 +450,7 @@ List rules:
 - `assignee=@me` maps to `@Me`. `assignee=none` maps to an empty `System.AssignedTo`. `author` maps to `System.CreatedBy`. Each label adds a `System.Tags CONTAINS` clause. `search` maps to `System.Title CONTAINS`. `since` maps to `System.ChangedDate >=`.
 - The query orders by `System.ChangedDate` descending.
 - Each user value goes into a WIQL string literal. The adapter doubles each single quote. It rejects a value with a control character. It rejects a `since` value that is not an ISO date.
-- `az boards query` has no result limit. The adapter counts the full server result first. Then it keeps the first `limit` items. `TRACKER_LIST_STATUS` is `TRUNCATED` when the server result is longer than the limit.
+- `az boards query` stops at 1000 items. The adapter counts the returned items before it applies `limit`. `TRACKER_LIST_STATUS` is `TRUNCATED` when the count is 1000 or more, or exceeds `limit`.
 
 ### Review axis (Azure Repos)
 
@@ -794,7 +794,7 @@ The adapter is opt-in. To remove it, delete the `az` arms and the Azure shapes. 
 | Ambient defaults point at another organization | Explicit `--org` and `--detect false` on every adapter call. The ambient guard covers raw commands. |
 | Token leak into the transcript | `az` owns the token. No `--debug` or `--verbose`. No token in argv or environment set by ApexYard. |
 | WIQL injection through a search value | Quote doubling, control-character refusal, date check |
-| Shell injection through a title, body or name | Argv arrays only. No `eval` in the `az` arms. Request bodies come from `jq --arg`. |
+| Shell injection or Azure CLI `@file` expansion through a title, body or name | Use argv arrays with no `eval`. Refuse caller and registry argv values that start with `@`, or have `@` just after the first `=`. Encode body `@` as `&#64;` and decode it on read. |
 | Self-review counts as independent review | Not claimed. Same limit as AgDR-0112. |
 
 ### Other requirements

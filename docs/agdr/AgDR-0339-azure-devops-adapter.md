@@ -49,7 +49,7 @@ Chosen: **A, the `az` CLI with `az devops invoke` for the gaps, inside `_lib-tra
 The decision has these parts. The design gives the full rules.
 
 1. **D1, interface.** Use `az boards` and `az repos` where they cover the operation. Use `az devops invoke` with a pinned API version for iterations, threads, change lists and the completion request. Run each call through `apexyard_az`, with a time limit, `--only-show-errors`, `--output json` and dynamic extension install off.
-2. **D2, configuration.** Name the context with flat, registry-only keys: `azure_organization`, `azure_project`, `azure_repository`, `azure_work_item_type` and the optional `azure_closed_states`. Pass `--org` and `--detect false` on every call. Never use CLI defaults or Git remote detection. Check the project and repository of every PR and work item that the server returns.
+2. **D2, configuration.** The outside host is `dev.azure.com`. The organization URL is `https://dev.azure.com/<organization>`. Name the context with flat, registry-only keys: `azure_organization`, `azure_project`, `azure_repository`, `azure_work_item_type` and the optional `azure_closed_states`. Pass `--org` and `--detect false` on every call. Never use CLI defaults or Git remote detection. Check the project and repository of every PR and work item that the server returns.
 3. **D3, raw merge commands.** Recognize the ordinary raw Azure merge shapes and block them. The only governed Azure merge path is `/approve-merge` through `tracker_pr_merge`. The shapes are:
    - `az repos pr update` with a completed status, or with auto-complete or a policy bypass that is not `false`
    - `az repos pr create` with auto-complete or a policy bypass that is not `false`

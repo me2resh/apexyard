@@ -37,10 +37,17 @@ _tracker_registry_az_evidence() {
       return s
     }
     function hit() { return matched && (kind == "az" || selected == "az") }
-    BEGIN { item=-1; tracker=-1; repos=-1 }
+    BEGIN { item=-1; tracker=-1; repos=-1; projects=-1 }
     /^[ \t]*#/ { next }
     {
+      sub(/\r$/, "")
       match($0,/^[ \t]*/); indent=RLENGTH
+      if ($0 ~ /^[ \t]*projects:[ \t]*$/) { projects=indent; item=-1; next }
+      if (projects < 0) next
+      if (indent <= projects && $0 !~ /^[ \t]*-/ && $0 !~ /^[ \t]*$/) {
+        if (hit()) found=1
+        matched=0; projects=-1; next
+      }
       if ($0 ~ /^[ \t]*-[ \t]/) {
         if (item < 0) item=indent
         if (indent == item) {
@@ -50,9 +57,9 @@ _tracker_registry_az_evidence() {
       }
       line=$0; sub(/^[ \t]*-[ \t]*/, "", line); sub(/^[ \t]*/, "", line)
       if (line ~ /^repo:/ && value(line) == target) matched=1
-      if (repos >= 0 && indent <= repos) repos=-1
+      if (repos >= 0 && (indent < repos || (indent == repos && $0 !~ /^[ \t]*-[ \t]/))) repos=-1
       if (line ~ /^repos:[ \t]*$/) repos=indent
-      if (repos >= 0 && indent > repos && $0 ~ /^[ \t]*-[ \t]/) {
+      if (repos >= 0 && indent >= repos && $0 ~ /^[ \t]*-[ \t]/) {
         entry=line; gsub(/^["\047]|["\047]$/, "", entry)
         sub(/[ \t]+#.*/, "", entry)
         if (entry == target) matched=1
@@ -125,6 +132,18 @@ print(values[0])
 PYAZ
 }
 
+# Azure CLI expands @file both as a whole value and after the first equals.
+_tracker_az_safe_arg() {
+  case "$2" in
+    @*|*=*)
+      if [[ "$2" == @* ]] || [[ "${2#*=}" == @* ]]; then
+        printf 'BLOCKED: Azure file expansion in %s.\n' "$1" >&2
+        return 1
+      fi ;;
+  esac
+  return 0
+}
+
 _tracker_az_key() {
   local val
   val=$(_tracker_az_registry_string "$1" "$2") || val=""
@@ -132,6 +151,7 @@ _tracker_az_key() {
     printf 'BLOCKED: missing or invalid %s in Azure registry.\n' "$2" >&2
     return 1
   fi
+  _tracker_az_safe_arg "$2" "$val" || return 1
   case "$2" in
     azure_organization)
       case "$val" in *[!A-Za-z0-9-]*)
@@ -183,7 +203,7 @@ _tracker_az_normalise() {
      body:(($f["System.Description"] // "")
        |gsub("(?i)<br\\s*/?>|</p>|</div>|</li>"; "\n")|gsub("<[^>]*>"; "")
        |gsub("&lt;"; "<")|gsub("&gt;"; ">")|gsub("&quot;"; "\"")
-       |gsub("&#39;"; "\u0027")|gsub("&nbsp;"; " ")|gsub("&amp;"; "&")),
+       |gsub("&#64;"; "@")|gsub("&#39;"; "\u0027")|gsub("&nbsp;"; " ")|gsub("&amp;"; "&")),
      updatedAt:($f["System.ChangedDate"] // "")}'
 }
 
@@ -199,15 +219,19 @@ _tracker_az_create() (
   local type raw body="" tags
   _tracker_az_context "$1" || return 1
   type=$(_tracker_az_key "$1" azure_work_item_type) || return 1
+  _tracker_az_safe_arg title "$2" || return 1
+  _tracker_az_safe_arg iteration "$5" || return 1
   local args=(boards work-item create --type "$type" --title "$2" --org "https://dev.azure.com/$AZ_ORG" --project "$AZ_PROJECT" --detect false)
   if [ -n "$3" ]; then
     [ -f "$3" ] && [ -r "$3" ] || return 1
-    body=$(jq -Rs 'gsub("&"; "&amp;")|gsub("<"; "&lt;")|gsub(">"; "&gt;")|gsub("\n"; "<br/>")' "$3") || return 1
+    body=$(jq -Rs 'gsub("&"; "&amp;")|gsub("@"; "&#64;")|gsub("<"; "&lt;")|gsub(">"; "&gt;")|gsub("\n"; "<br/>")' "$3") || return 1
     body=$(printf '%s' "$body" | jq -r .) || return 1
     args+=(--description "$body")
   fi
   if [ -n "$4" ]; then
+    _tracker_az_safe_arg tags "$4" || return 1
     tags=$(jq -nr --arg tags "$4" '$tags|split(",")|map(gsub("^ +| +$"; ""))|join("; ")') || return 1
+    _tracker_az_safe_arg tags "System.Tags=$tags" || return 1
     args+=(--fields "System.Tags=$tags")
   fi
   [ -z "$5" ] || args+=(--iteration "$5")
@@ -241,9 +265,9 @@ _tracker_az_list() {
     case "$rest" in *,*) rest=${rest#*,} ;; *) rest="" ;; esac
   done
   case "$state" in
-    open) query="$query AND [System.State] NOT IN ($closed_values)" ;;
+    ''|open) query="$query AND [System.State] NOT IN ($closed_values)" ;;
     closed) query="$query AND [System.State] IN ($closed_values)" ;;
-    ''|all) : ;; *) return 1 ;;
+    all) : ;; *) return 1 ;;
   esac
   if [ -n "$assignee" ]; then
     case "$assignee" in @me) value=@Me ;; none) value="''" ;; *) value=$(_tracker_az_literal "$assignee") || return 1 ;; esac
@@ -260,7 +284,11 @@ _tracker_az_list() {
         fi ;;
     esac
     [ -n "$value" ] || continue
-    value=$(_tracker_az_literal "$value") || return 1
+    if [ "$clause" = author ] && [ "$value" = @me ]; then
+      value=@Me
+    else
+      value=$(_tracker_az_literal "$value") || return 1
+    fi
     query="$query AND $part $value"
   done
   rest="$labels"
@@ -281,7 +309,7 @@ _tracker_az_list() {
   # shellcheck disable=SC2034 # Public result read by tracker_list callers.
   TRACKER_LIST_STATUS=COMPLETE
   # shellcheck disable=SC2034
-  [ "$count" -le "$limit" ] || TRACKER_LIST_STATUS=TRUNCATED
+  [ "$count" -lt "$(_tracker_page_cap_for_kind az)" ] && [ "$count" -le "$limit" ] || TRACKER_LIST_STATUS=TRUNCATED
   printf '%s\n' "$out"
 }
 

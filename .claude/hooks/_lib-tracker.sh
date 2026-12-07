@@ -1255,6 +1255,7 @@ _tracker_normalise_list_custom() {
 # kind does not pay for a second registry read.
 _tracker_page_cap_for_kind() {
   case "${1:-}" in
+    az) printf '1000\n' ;;
     glab) printf '100\n' ;;
     *)    printf '0\n' ;;
   esac
