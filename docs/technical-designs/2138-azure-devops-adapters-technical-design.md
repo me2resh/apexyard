@@ -411,7 +411,7 @@ View normalization:
 Create rules:
 
 - The adapter escapes `&`, `<` and `>` in the body file. It changes each new line to `<br/>`. The view strip then gives back the original text.
-- Labels become `System.Tags`, joined with `; `.
+- Labels become `System.Tags`, joined with a semicolon and a space.
 - The milestone becomes the iteration path (`--iteration`). An unknown path makes `az` fail, and nothing is filed.
 - The existing private-reference check runs before the call.
 - `ref` is the work item ID as a string. A failed create returns 1. The adapter does not try the `gh` recovery path.
