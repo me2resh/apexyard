@@ -7,6 +7,8 @@ allowed-tools: Bash, Read
 
 # Update the ops repository
 
+Writing: read docs/skills/shared/writing-rule.md before you write a durable artifact.
+
 Run the shared update script from the ops repository root.
 Pass each supplied argument without a change.
 
@@ -59,7 +61,7 @@ It skips migrations and leaves the anchor unchanged.
 5. Create a sync branch and apply the file plan or history merge.
 6. Offer config cleanup and the legacy split-portfolio migration.
 7. Run the migration chain in order.
-8. Offer topology updates with a separate choice for each file.
+8. Check topology drift against each project version. Offer updates with a separate choice for each file.
 9. Run the existing adapter reconciliation and origin-proof steps.
 10. Print the branch for review. Push nothing.
 
