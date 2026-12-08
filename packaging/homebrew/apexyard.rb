@@ -2,12 +2,11 @@ class Apexyard < Formula
   desc "Create and manage ApexYard ops repositories"
   homepage "https://github.com/me2resh/apexyard"
   url "https://github.com/me2resh/apexyard/releases/download/__TAG__/apexyard-__TAG__.tar.gz"
-  version "__VERSION__"
   sha256 "__SHA256__"
   license "MIT"
 
-  depends_on "jq"
   depends_on "gh"
+  depends_on "jq"
 
   def install
     libexec.install "bin", ".claude"

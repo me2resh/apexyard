@@ -317,8 +317,12 @@ if [ "$APEXYARD_CLI_VERSION" = "__VERSION""__" ]; then
   fi
   APEXYARD_CLI_VERSION=${framework_version#v}
   APEXYARD_CLI_VERSION=${APEXYARD_CLI_VERSION:-unknown}
+  APEXYARD_CLI_RELEASE_TAG=""
+else
+  # A release build stamps the version. Its init clones the same tag (#2264).
+  APEXYARD_CLI_RELEASE_TAG="v$APEXYARD_CLI_VERSION"
 fi
-export APEXYARD_CLI_VERSION
+export APEXYARD_CLI_VERSION APEXYARD_CLI_RELEASE_TAG
 case "${1:-}" in
   --version|version) printf '%s\n' "$APEXYARD_CLI_VERSION"; exit 0 ;;
 esac

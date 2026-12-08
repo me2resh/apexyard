@@ -43,7 +43,20 @@ check stamp-archive-mismatch refuses /bin/bash "$root/bin/stamp-packaging.sh" v9
 hash=$(awk '{print $1}' "$archive.sha256")
 check formula-jq grep -Fq 'depends_on "jq"' "$stamped/apexyard.rb"
 check formula-gh grep -Fq 'depends_on "gh"' "$stamped/apexyard.rb"
-check formula-version grep -Fq 'version "9.8.7"' "$stamped/apexyard.rb"
+# brew audit --strict rejects a version line that repeats the URL version (#2264).
+check formula-no-version-line bash -c '! grep -Eq "^[[:space:]]*version " "$1"' _ "$stamped/apexyard.rb"
+# brew style wants the dependencies in alphabetical order (#2264).
+check formula-gh-before-jq bash -c 'g=$(grep -n "depends_on \"gh\"" "$1" | cut -d: -f1); j=$(grep -n "depends_on \"jq\"" "$1" | cut -d: -f1); [ -n "$g" ] && [ -n "$j" ] && [ "$g" -lt "$j" ]' _ "$stamped/apexyard.rb"
+# A release CLI clones its own tag; --ref still wins; a source checkout keeps main (#2264).
+mkdir -p "$sb/released"
+tar -xzf "$archive" -C "$sb/released"
+rel_cli="$sb/released/apexyard-v9.8.7/bin/apexyard"
+env -u APEXYARD_FRAMEWORK_REF /bin/bash "$rel_cli" init --org acme --name ops --dir "$sb/rel-dry" --dry-run > "$sb/rel-dry.out" 2>&1 || true
+check release-cli-default-tag grep -Fq 'Download ApexYard (v9.8.7)' "$sb/rel-dry.out"
+env -u APEXYARD_FRAMEWORK_REF /bin/bash "$rel_cli" init --org acme --name ops --dir "$sb/rel-ref" --ref dev --dry-run > "$sb/rel-ref.out" 2>&1 || true
+check release-cli-ref-wins grep -Fq 'Download ApexYard (dev)' "$sb/rel-ref.out"
+env -u APEXYARD_FRAMEWORK_REF APEXYARD_CLI_RELEASE_TAG='v1;rm' /bin/bash "$root/bin/apexyard-init.sh" --org acme --name ops --dir "$sb/src-dry" --dry-run > "$sb/src-dry.out" 2>&1 || true
+check source-init-bad-tag-main grep -Fq 'Download ApexYard (main)' "$sb/src-dry.out"
 check formula-url grep -Fq 'url "https://github.com/me2resh/apexyard/releases/download/v9.8.7/apexyard-v9.8.7.tar.gz"' "$stamped/apexyard.rb"
 check formula-sha grep -Fq "sha256 \"$hash\"" "$stamped/apexyard.rb"
 check package-version grep -Fq '"version": "9.8.7"' "$stamped/create-apexyard/package.json"
