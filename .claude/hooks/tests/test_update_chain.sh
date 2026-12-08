@@ -26,7 +26,7 @@ set -u
 
 
 SRC_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
-LIB_CHAIN="$SRC_ROOT/.claude/hooks/_lib-migration-chain.sh"
+LIB_CHAIN="$SRC_ROOT/bin/_lib-update-chain.sh"
 REAL_V1_V2="$SRC_ROOT/.claude/migrations/v1.2.0-to-v1.3.0.sh"
 REAL_NOOP_PLACEHOLDER="$SRC_ROOT/.claude/migrations/v5.2.0-to-v5.3.0.sh"
 REAL_V552_V560="$SRC_ROOT/.claude/migrations/v5.5.2-to-v5.6.0.sh"
