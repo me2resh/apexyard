@@ -19,7 +19,10 @@ org='' name=ops visibility=--private target='' dry_run=0 agent=claude
 org_set=0 name_set=0 visibility_set=0 target_set=0 agent_set=0
 interactive=0 yes=0
 [ ! -t 0 ] || interactive=1
-ref=${APEXYARD_FRAMEWORK_REF:-main}
+# A release CLI clones its own tag. A source checkout clones main (#2264).
+release_tag=${APEXYARD_CLI_RELEASE_TAG:-}
+case "$release_tag" in v[0-9]*) case "$release_tag" in *[!a-zA-Z0-9.-]*) release_tag='' ;; esac ;; *) release_tag='' ;; esac
+ref=${APEXYARD_FRAMEWORK_REF:-${release_tag:-main}}
 framework=${APEXYARD_FRAMEWORK_URL:-https://github.com/me2resh/apexyard.git}
 gh_cmd=${APEXYARD_GH:-gh}
 pipx_cmd=${APEXYARD_PIPX:-pipx}

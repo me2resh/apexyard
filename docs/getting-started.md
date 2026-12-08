@@ -47,21 +47,20 @@ At the end, `apexyard init` offers to open the new repo in Claude Code with `/on
 
 A piped install cannot ask questions, so it installs no tools. Run `apexyard doctor` in a terminal to install a missing jq or gh, with your consent.
 
-The install URL works from the first release that ships the installer. If it
-returns an error, use the fork method below. `apexyard init` needs `git`, `jq`
-and `gh`.
+`apexyard init` needs `git`, `jq` and `gh`. If the install URL returns an
+error, use the fork method below.
 
-Coming soon:
+From v6.0.0 you can also install with Homebrew or npm:
 
-- A Homebrew tap: `brew install me2resh/tap/apexyard`. Homebrew will install jq
-  and gh too.
-- An npm package: `npx create-apexyard --org ACME --name ops --private`. It
-  will install the CLI when the CLI is absent, then run `apexyard init` with
-  these options. Do not run `apexyard init` again after it, because the target
-  directory is no longer empty.
+- Homebrew: `brew install me2resh/tap/apexyard`, then `apexyard init`.
+  Homebrew installs jq and gh too.
+- npm: `npx create-apexyard --org ACME --name ops --private`. It installs the
+  CLI when the CLI is absent, then runs `apexyard init` with these options. Do
+  not run `apexyard init` again after it, because the target directory is no
+  longer empty.
 
-Until the project publishes the tap and the npm package, use the install URL or
-the fork method below.
+A released CLI clones the framework at its own release tag. To clone another
+ref, pass `--ref`, for example `apexyard init --ref dev`.
 
 `apexyard init` creates a new repo from the framework, so it can be private.
 It clones the repo, adds the framework as the remote `upstream`, and writes
