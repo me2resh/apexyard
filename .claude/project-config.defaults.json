@@ -87,6 +87,7 @@
       "gh issue create",
       "gh api repos/",
       "glab issue create",
+      "az boards work-item create",
       "linear issue create",
       "jira issue create",
       "jira create",

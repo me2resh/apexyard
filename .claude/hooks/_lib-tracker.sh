@@ -96,6 +96,14 @@ if ! command -v apexyard_gh >/dev/null 2>&1; then
   apexyard_gh() { gh "$@"; }
 fi
 
+# Azure issue helpers (GH-2258). Minimal legacy fixtures can omit this file.
+_tracker_az_lib="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)/_lib-tracker-az.sh"
+if [ -r "$_tracker_az_lib" ]; then
+  # shellcheck source=/dev/null
+  . "$_tracker_az_lib"
+fi
+unset _tracker_az_lib
+
 # ------------------------------------------------------------------------------
 # Internal: load _lib-read-config.sh for one tracker config read.
 #
@@ -363,6 +371,12 @@ tracker_open_pr_heads() {
   local kind out
   [ -n "$repo" ] || return 1
   kind=$(tracker_review_kind "$repo") || kind="gh"
+  if command -v _tracker_alias_guard >/dev/null 2>&1; then
+    _tracker_alias_guard "$repo" review "$kind" || return 1
+  fi
+  if [ "$kind" = az ]; then
+    _tracker_az_slice3; return $?
+  fi
   case "$kind" in
     gh)
       out=$(apexyard_gh pr list --repo "$repo" \
@@ -395,6 +409,10 @@ tracker_id_pattern() {
       echo "$pv"
       return 0
     fi
+  fi
+  if [ "$(tracker_issue_kind "$repo")" = az ]; then
+    printf '%s\n' '^(AB#[0-9]+|#[0-9]+|AB-[0-9]+|[0-9]+)$'
+    return 0
   fi
   if [ -z "$repo" ] && [ -n "$_TRACKER_ID_PATTERN_CACHE" ]; then
     echo "$_TRACKER_ID_PATTERN_CACHE"
@@ -663,6 +681,12 @@ tracker_view() {
   # falling back to the global config block. See AgDR-0072 / #670.
   local kind
   kind=$(tracker_issue_kind "$owner_repo")
+  if command -v _tracker_alias_guard >/dev/null 2>&1; then
+    _tracker_issue_guard "$owner_repo" "$kind" || return 1
+  fi
+  if [ "$kind" = az ]; then
+    _tracker_az_view "$id" "$owner_repo"; return $?
+  fi
 
   case "$kind" in
     none)
@@ -969,6 +993,14 @@ tracker_create() {
 
   local kind
   kind=$(tracker_issue_kind "$repo")
+  if command -v _tracker_alias_guard >/dev/null 2>&1; then
+    _tracker_issue_guard "$repo" "$kind" || return 1
+  fi
+  if [ "$kind" = az ]; then
+    _tracker_check_private_refs "$repo" "$title" "$body_file" || return $?
+    if [ -z "$milestone" ]; then milestone=$(_tracker_project_value "$repo" milestone) || milestone=""; fi
+    _tracker_az_create "$repo" "$title" "$body_file" "$labels" "$milestone"; return $?
+  fi
   case "$kind" in
     none)
       # Shape-only mode (tracker.kind=none): no tracker CLI to call. Emit the
@@ -1223,6 +1255,7 @@ _tracker_normalise_list_custom() {
 # kind does not pay for a second registry read.
 _tracker_page_cap_for_kind() {
   case "${1:-}" in
+    az) printf '1000\n' ;;
     glab) printf '100\n' ;;
     *)    printf '0\n' ;;
   esac
@@ -1330,6 +1363,15 @@ tracker_list() {
   # override, else the global block (never cwd, never a session marker).
   local kind
   kind=$(tracker_issue_kind "$repo")
+  if command -v _tracker_alias_guard >/dev/null 2>&1; then
+    _tracker_issue_guard "$repo" "$kind" || return 1
+  fi
+  if [ "$kind" = az ]; then
+    if [ -z "$f_limit" ]; then
+      f_limit=$(_tracker_config_get_or '.tracker.list_default_limit' '30' 2>/dev/null) || f_limit=30
+    fi
+    _tracker_az_list "$repo" "$f_state" "$f_assignee" "$f_author" "$f_labels" "$f_search" "$f_since" "${f_limit:-30}"; return $?
+  fi
   case "$kind" in
     none)
       printf '[]\n'
@@ -1483,6 +1525,12 @@ tracker_label_ensure() {
   fi
   local kind
   kind=$(tracker_issue_kind "$repo")
+  if command -v _tracker_alias_guard >/dev/null 2>&1; then
+    _tracker_issue_guard "$repo" "$kind" || return 1
+  fi
+  if [ "$kind" = az ]; then
+    return 0
+  fi
   case "$kind" in
     gh)   _tracker_label_ensure_gh   "$repo" "$name" "$color" "$desc" ;;
     glab) _tracker_label_ensure_glab "$repo" "$name" "$color" "$desc" ;;
@@ -1950,6 +1998,12 @@ tracker_review_submit() {
 
   local kind
   kind=$(tracker_review_kind "$repo")
+  if command -v _tracker_alias_guard >/dev/null 2>&1; then
+    _tracker_alias_guard "$repo" review "$kind" || return 1
+  fi
+  if [ "$kind" = az ]; then
+    _tracker_az_slice3; return $?
+  fi
   [ "$kind" = "none" ] || _tracker_check_private_refs "$repo" "" "$body_file" || return $?
   case "$kind" in
     none)
@@ -2030,6 +2084,12 @@ tracker_review_at_sha() {
 
   local kind
   kind=$(tracker_review_kind "$repo")
+  if command -v _tracker_alias_guard >/dev/null 2>&1; then
+    _tracker_alias_guard "$repo" review "$kind" || return 1
+  fi
+  if [ "$kind" = az ]; then
+    _tracker_az_slice3; return $?
+  fi
   case "$kind" in
     gh) : ;;
     *)  return 3 ;;   # not verifiable on this forge — see FORGE SUPPORT above
@@ -2317,6 +2377,12 @@ tracker_pr_merge() {
 
   local kind
   kind=$(tracker_review_kind "$repo")
+  if command -v _tracker_alias_guard >/dev/null 2>&1; then
+    _tracker_alias_guard "$repo" review "$kind" || return 1
+  fi
+  if [ "$kind" = az ]; then
+    _tracker_az_slice3; return $?
+  fi
   [ "$kind" = "none" ] || _tracker_check_private_refs "$repo" "$subject" "$body_file" || return $?
   case "$kind" in
     none)
