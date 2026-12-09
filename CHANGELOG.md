@@ -45,6 +45,13 @@ The migration `v5.10.1-to-v6.0.0.sh` reports action items without changing user 
 The release smoke covers installation, upgrade, and one governed change (#2221).
 The release cut also requires a manual macOS smoke run.
 
+### Thanks
+
+Thank you to the outside contributors to this release.
+
+- Code: @sudanese (#1941, #1942, #1943, #1976, #1983, #1984, #2140, #2170, #2171), @samahali (#2065, #2073, #2074, #2110), @bermawy-damlag (#2125, #2126, #2190), @ahmed-bermawy (#1959), @Amal-ZM (#2026), @MohammedEl-sayedAhmed (#1982), and @NagyWesley (#1834).
+- Issues: @abdoo303, @andrewa28, @baratsamara, @bermawy-damlag, @EmanMamdouhWaed, @HOSS11H, @MahmoudELSharawy, @MohammedEl-sayedAhmed, @rafik-wahid-cubeish, @samahali, @sts1078, @sudanese, @yahyakerba, @Youssef-AhmedX, and @zeyadsleem.
+
 ## [v5.10.1] — 2026-10-24
 
 Patch release — 4 improvements.
