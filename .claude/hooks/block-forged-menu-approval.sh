@@ -13,6 +13,11 @@
 # The typed /approve-merge path does not set approval_channel=menu. This
 # guard lets that write through.
 #
+# The guard also covers approval window records (me2resh/apexyard#2270,
+# AgDR-0341): a Write, Edit or MultiEdit to .claude/session/approval-windows/,
+# a Bash command that names that directory and writes or deletes, and a Bash
+# command that names a window writer function are blocked.
+#
 # Exit 0 to allow. Exit 2 to block.
 
 INPUT=$(cat)
@@ -33,7 +38,35 @@ _menu_path_is_marker() {
   esac
 }
 
+# Approval windows (me2resh/apexyard#2270, AgDR-0341). record-menu-approval.sh
+# writes window records from the harness payload. The merge gate writes the
+# evidence. A model write, edit, copy, move or delete in that directory is
+# blocked. Same backstop class as above (AgDR-0104).
+_window_block() {
+  cat >&2 <<'EOF'
+BLOCKED: only the human approval menu writes approval window records.
+Do not write, edit, copy, move or delete files in .claude/session/approval-windows/.
+Ask the owner to run /approve-window. The owner's menu selection is the approval.
+EOF
+  exit 2
+}
+
+_window_path_hit() {
+  case "$1" in
+    *approval-windows|*approval-windows/*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+_WINDOW_WRITERS='approval_window_create|approval_window_write_record|approval_window_revoke_record|approval_window_evidence'
+
 if ! command -v jq >/dev/null 2>&1; then
+  if printf '%s' "$INPUT" | grep -qE "$_WINDOW_WRITERS"; then
+    _window_block
+  fi
+  if printf '%s' "$INPUT" | grep -q 'approval-windows'; then
+    _window_block
+  fi
   if printf '%s' "$INPUT" | grep -qE 'record-menu-approval|_lib-menu-approval|menu_approval_write_record'; then
     _menu_block
   fi
@@ -63,6 +96,14 @@ case "$TOOL_NAME" in
         (.tool_input.edits // [] | .[] | .new_string // empty, .old_string // empty)
       ] | map(select(type == "string")) | join("\n")
     ' 2>/dev/null) || BLOB=""
+    while IFS= read -r one_path; do
+      [ -n "$one_path" ] || continue
+      if _window_path_hit "$one_path"; then
+        _window_block
+      fi
+    done <<EOF
+$PATHS
+EOF
     if ! printf '%s' "$BLOB" | grep -qE "approval_channel=[\"']?menu[\"']?"; then
       exit 0
     fi
@@ -83,7 +124,15 @@ COMMAND=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/nul
 if printf '%s' "$COMMAND" | grep -qE 'record-menu-approval|_lib-menu-approval|menu_approval_write_record'; then
   _menu_block
 fi
-if ! printf '%s' "$COMMAND" | grep -qE "approval_channel=[\"']?menu[\"']?"; then
+if printf '%s' "$COMMAND" | grep -qE "$_WINDOW_WRITERS"; then
+  _window_block
+fi
+
+_WINDOW_MENTION=0
+if printf '%s' "$COMMAND" | grep -q 'approval-windows'; then
+  _WINDOW_MENTION=1
+fi
+if [ "$_WINDOW_MENTION" = 0 ] && ! printf '%s' "$COMMAND" | grep -qE "approval_channel=[\"']?menu[\"']?"; then
   exit 0
 fi
 
@@ -94,6 +143,18 @@ if [ ! -r "$HOOK_DIR/_lib-detect-bash-write.sh" ]; then
 fi
 # shellcheck source=/dev/null
 . "$HOOK_DIR/_lib-detect-bash-write.sh"
+
+# A command that names the window directory and writes, deletes, links or
+# changes modes anywhere is blocked. Reads (ls, cat, jq) pass.
+if [ "$_WINDOW_MENTION" = 1 ]; then
+  if bash_command_appears_to_write "$COMMAND" ||
+     printf '%s' "$COMMAND" | grep -qE '(^|[^A-Za-z0-9_-])(rm|rmdir|unlink|truncate|ln|touch|mkdir|chmod|chown|install|rsync|dd|cp|mv|tee|shred)([^A-Za-z0-9_-]|$)'; then
+    _window_block
+  fi
+  if ! printf '%s' "$COMMAND" | grep -qE "approval_channel=[\"']?menu[\"']?"; then
+    exit 0
+  fi
+fi
 
 if ! bash_command_appears_to_write "$COMMAND"; then
   exit 0

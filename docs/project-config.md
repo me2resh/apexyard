@@ -184,6 +184,7 @@ This example shows selected defaults. Later examples show overrides.
 | `merge.convoy.pr_scoped_checks` | `/approve-merge` (`convoy_evidence_accepts`) | Required check names that run only on a pull request. The evidence check skips them. Default: `[]`. |
 | `merge.convoy.max_age_minutes` | `/approve-merge` (`convoy_evidence_accepts`) | Maximum age of an evidence record, in minutes. Default: `180`. An older record does not accept. |
 | `merge.convoy.ci_timeout_minutes` | Convoy CI wait | Maximum wait for one convoy CI round, in minutes. Default: `90`. |
+| `merge.approval_window.repos` | `block-unreviewed-merge.sh` (`approval_window_gate`), `/approve-window` | Repos that an approval window can cover. Default: `[]`. The opt-in cannot open a window. See [Approval window](how-to/approval-window.md) and [AgDR-0341](agdr/AgDR-0341-approval-window.md). |
 | `leak_protection.public_framework_repos` | `check-private-refs-*.sh`, `block-private-refs-in-public-repos.sh` | Known-public `owner/repo` slugs. Origin identity is exempt when origin matches an entry. |
 | `leak_protection.origin_verified_public` | `check-private-refs-staged.sh`, `check-private-refs-runtime.sh` | Exact origin `owner/repo` slug recorded by `/setup` or `/update` after `gh` confirms visibility is PUBLIC. Hooks stay offline and fail closed when this key is missing or does not match origin. See AgDR-0190. |
 

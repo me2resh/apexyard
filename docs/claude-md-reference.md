@@ -27,7 +27,7 @@ The per-clone `claudeMdExcludes` setting in `.claude/settings.local.json` keeps 
 
 See `docs/getting-started.md` for the integration model and for how to install the `.claude/` layer.
 
-### Available skills (79)
+### Available skills (80)
 
 Each row gives one line for a skill. The full text for each skill is in `.claude/skills/<name>/SKILL.md`.
 The count includes 4 deprecated aliases: `/spike-close`, `/prototype-close`, `/tickets-batch` (me2resh/apexyard#2028), and `/approach` (me2resh/apexyard#2208).
@@ -53,6 +53,7 @@ The `/approach` alias reads the `/tech-design` skill file. v6.1.0 removes it. Th
 | `/eval-agents` | Scores a review agent (Rex, Hakim, or Tariq) against a labeled PR corpus. The headline metric is approve-precision. |
 | `/start-ticket` | Declares the active ticket for this session. Code edits need it. |
 | `/approve-merge` | Records per-PR CEO approval and merges. The merge gate needs it. |
+| `/approve-window` | Opens, ends, or reports a time-boxed human approval window for unattended merges. Human-only. Opt-in per repo. |
 | `/explain-pr` | Read-only PR walkthrough: what, why, risks, and decisions. Optional comprehension quiz. Never writes markers or merges. |
 | `/pr-status` | Read-only PR gate state: approval records, forge checks and rules, QA evidence, and the next missing action. Never writes markers or merges. |
 | `/approve-design` | Records per-PR design-review approval for UI PRs. The design gate needs it. |

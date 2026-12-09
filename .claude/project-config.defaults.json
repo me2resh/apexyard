@@ -121,6 +121,10 @@
       "pr_scoped_checks": [],
       "max_age_minutes": 180,
       "ci_timeout_minutes": 90
+    },
+    "_comment_approval_window": "me2resh/apexyard#2270, AgDR-0341. Opt-in only. repos lists the owner/repo values that an approval window can cover. Default []: the merge gate never accepts a window. The opt-in cannot create, extend or widen a window. Only the owner's /approve-window menu answer creates one. The excluded-path floor is code and has no config key.",
+    "approval_window": {
+      "repos": []
     }
   },
 
