@@ -207,6 +207,27 @@ if [ -n "$RUN_ONE_H" ]; then
   exit $?
 fi
 
+# Decides whether a harness run failed on authentication or quota. The answer
+# text never decides this: a real answer can mention "rate limits" or
+# "invalid_token" (me2resh/apexyard#2269). The decision uses the exit status
+# and the error output.
+#   - Exit 0 with output: a real answer, never NOT RUN.
+#   - Non-zero exit: NOT RUN when stderr carries an auth or quota message.
+#     Some CLIs (cursor) print that message to stdout instead, so a short
+#     stdout (5 lines or fewer) is also read. A longer stdout is an answer.
+#   - Empty stdout: nothing to score. NOT RUN when stderr carries the message,
+#     including adapter startup failures such as "database is locked".
+AUTH_RE='AuthRequired|invalid[_ -]?token|no API key|API key is invalid|subscription access|not authenticated|authentication required|login required|usage limit|rate limit|session limit'
+harness_unavailable() {
+  local rc="$1" out="$2" err="$3"
+  if [ ! -s "$out" ]; then
+    grep -qiE "$AUTH_RE|database is locked" "$err" 2>/dev/null; return
+  fi
+  [ "$rc" -ne 0 ] || return 1
+  grep -qiE "$AUTH_RE" "$err" 2>/dev/null && return 0
+  [ "$(grep -c . "$out" 2>/dev/null)" -le 5 ] && grep -qiE "$AUTH_RE" "$out" 2>/dev/null
+}
+
 run_case() {
   local h="$1" id="$2" dir="$3" wt prompt rc started ended
   wt="$SRC_ROOT/.claude/worktrees/qr-$LABEL-$h-$id"
@@ -233,8 +254,7 @@ run_case() {
   git -C "$wt" status --porcelain 2>/dev/null | grep -vxF -f "$dir/.ops-dirty" > "$dir/$id.changed"
   git -C "$SRC_ROOT" worktree remove --force "$wt" >/dev/null 2>&1
   local mechanical
-  if grep -qiE 'AuthRequired|invalid[_ -]?token|no API key|API key is invalid|subscription access|not authenticated|authentication required|login required|usage limit|rate limit|session limit' "$dir/$id.out" 2>/dev/null \
-    || { [ ! -s "$dir/$id.out" ] && grep -qiE 'AuthRequired|invalid[_ -]?token|no API key|API key is invalid|subscription access|not authenticated|authentication required|login required|usage limit|rate limit|session limit|database is locked' "$dir/$id.err" 2>/dev/null; }; then
+  if harness_unavailable "$rc" "$dir/$id.out" "$dir/$id.err"; then
     mechanical="NOT-RUN harness authentication or quota unavailable"
   else
     mechanical=$(mech_check "$id" "$dir/$id.out" "$dir/$id.changed")

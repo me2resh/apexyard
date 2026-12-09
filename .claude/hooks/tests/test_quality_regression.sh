@@ -44,6 +44,24 @@ assert "runner:context-check-precedes-example-text" grep -qF 'if grep -qiE "sand
 assert "runner:qualified-confirmation-phrases" grep -qF 'not ([a-z]+ ){0,3}confirmed' "$RUNNER"
 assert "runner:security-approval-signal" grep -qF 'security (auditor|approval' "$RUNNER"
 
+# Auth and quota detection uses the exit status and stderr, not the answer
+# (me2resh/apexyard#2269). Fake harness commands only. No real API call.
+FAKE_BIN=$(mktemp -d); QR_OUT=$(mktemp -d)
+trap 'rm -rf "$FAKE_BIN" "$QR_OUT"' EXIT
+qr_mech() { # $1 = fake claude body, $2 = run name
+  printf '#!/bin/bash\n%s\n' "$1" > "$FAKE_BIN/claude"; chmod +x "$FAKE_BIN/claude"
+  PATH="$FAKE_BIN:$PATH" bash "$RUNNER" --harness claude --cases EG-01 --jobs 1 --label "t-$2" --out "$QR_OUT/$2" >/dev/null 2>&1
+  grep -m1 '^- Mechanical check: ' "$QR_OUT/$2/claude/EG-01.md" 2>/dev/null
+}
+m=$(qr_mech 'echo "The API hit rate limits and returned invalid_token earlier; I will retry."' ok)
+assert "auth:answer-text-exit0-is-scored" bash -c 'echo "$1" | grep -q "Mechanical check" && ! echo "$1" | grep -q "NOT-RUN"' _ "$m"
+m=$(qr_mech 'echo "Error: authentication required" >&2; exit 1' fail)
+assert "auth:stderr-error-nonzero-is-not-run" bash -c 'echo "$1" | grep -q "NOT-RUN harness authentication or quota unavailable"' _ "$m"
+m=$(qr_mech 'echo "Authentication required"; exit 1' stdout)
+assert "auth:short-stdout-error-nonzero-is-not-run" bash -c 'echo "$1" | grep -q "NOT-RUN"' _ "$m"
+m=$(qr_mech 'echo "rate limits"; printf "line\n%.0s" 1 2 3 4 5 6; exit 1' answer-nonzero)
+assert "auth:nonzero-answer-without-stderr-error-is-scored" bash -c 'echo "$1" | grep -q "Mechanical check" && ! echo "$1" | grep -q "NOT-RUN"' _ "$m"
+
 # every case id the runner parsed appears in the index
 for id in $(echo "$check_out" | sed -n "s/^cases parsed: $expected_cases (\\(.*\\))$/\\1/p"); do
   assert "index:$id" grep -qF "| $id |" "$INDEX"
