@@ -224,9 +224,17 @@ exit 0
 EOF
 chmod +x "$SB/bin/gh" "$SB/bin/glab"
 (cd "$SB" && git init -q --template=) || exit 1
-for gate in block-unreviewed-merge.sh block-merge-on-red-ci.sh require-architecture-review.sh require-design-review-for-ui.sh; do
-  cp "$HOOKS/$gate" "$SB/.claude/hooks/$gate"
+# The four gates are independent. Each runs in its own background job and
+# writes its PASS lines and FAIL lines to its own files. The parent prints
+# them and counts them. Every assertion still runs, with less wall time
+# (me2resh/apexyard#2268).
+run_gate_cases() {
+  local gate="$1" part="$2" shape cmd payload rc n label errf
+  errf="$TMP/stderr-$gate-$part"
+  # Part 0 runs the five read-only shapes. Every part runs its share of the
+  # must-detect cases (case number modulo 4 equals the part number).
   for shape in grep heredoc fd1 fd2 fd3; do
+    [ "$part" -eq 0 ] || break
     case "$shape" in
       grep) cmd="grep -nE 'gh pr merge [0-9]+' notes.txt" ;;
       heredoc) cmd="$(printf "cat > /tmp/merge-notes <<'TEXT'\ngh pr merge 7\nTEXT")" ;;
@@ -235,32 +243,55 @@ for gate in block-unreviewed-merge.sh block-merge-on-red-ci.sh require-architect
       fd3) cmd="echo '$phrase' >&-" ;;
     esac
     payload=$(jq -nc --arg c "$cmd" '{tool_name:"Bash",tool_input:{command:$c}}')
-    (cd "$SB" && printf '%s' "$payload" | PATH="$SB/bin:$PATH" APEXYARD_OPS_DISABLE_PIN=1 /bin/bash ".claude/hooks/$gate" >/dev/null 2>"$TMP/stderr")
+    (cd "$SB" && printf '%s' "$payload" | PATH="$SB/bin:$PATH" APEXYARD_OPS_DISABLE_PIN=1 /bin/bash ".claude/hooks/$gate" >/dev/null 2>"$errf")
     rc=$?
-    if [ "$rc" -eq 0 ] && [ ! -s "$TMP/stderr" ]; then
+    if [ "$rc" -eq 0 ] && [ ! -s "$errf" ]; then
       printf 'PASS [%s / %s data no-op]\n' "$gate" "$shape"
-      PASS=$((PASS + 1))
     else
-      printf 'FAIL [%s / %s data no-op]: rc=%s stderr=%s\n' "$gate" "$shape" "$rc" "$(tr '\n' ' ' < "$TMP/stderr")" >&2
-      FAIL=$((FAIL + 1))
+      printf 'FAIL [%s / %s data no-op]: rc=%s stderr=%s\n' "$gate" "$shape" "$rc" "$(tr '\n' ' ' < "$errf")" >&2
     fi
   done
-  n=1
+  n=$part
+  [ "$n" -ge 1 ] || n=4
   while [ "$n" -le "$case_count" ]; do
     label=$(cat "$TMP/must-detect/$n.label")
     cmd=$(cat "$TMP/must-detect/$n.cmd")
     payload=$(jq -nc --arg c "$cmd" '{tool_name:"Bash",tool_input:{command:$c}}')
-    (cd "$SB" && printf '%s' "$payload" | PATH="$SB/bin:$PATH" APEXYARD_OPS_DISABLE_PIN=1 /bin/bash ".claude/hooks/$gate" >/dev/null 2>"$TMP/stderr")
+    (cd "$SB" && printf '%s' "$payload" | PATH="$SB/bin:$PATH" APEXYARD_OPS_DISABLE_PIN=1 /bin/bash ".claude/hooks/$gate" >/dev/null 2>"$errf")
     rc=$?
-    if [ "$rc" -eq 2 ] && grep -q 'BLOCKED' "$TMP/stderr"; then
+    if [ "$rc" -eq 2 ] && grep -q 'BLOCKED' "$errf"; then
       printf 'PASS [%s / %s blocks]\n' "$gate" "$label"
-      PASS=$((PASS + 1))
     else
-      printf 'FAIL [%s / %s blocks]: rc=%s stderr=%s\n' "$gate" "$label" "$rc" "$(tr '\n' ' ' < "$TMP/stderr")" >&2
-      FAIL=$((FAIL + 1))
+      printf 'FAIL [%s / %s blocks]: rc=%s stderr=%s\n' "$gate" "$label" "$rc" "$(tr '\n' ' ' < "$errf")" >&2
     fi
-    n=$((n + 1))
+    n=$((n + 4))
   done
+}
+gate_pids=()
+for gate in block-unreviewed-merge.sh block-merge-on-red-ci.sh require-architecture-review.sh require-design-review-for-ui.sh; do
+  cp "$HOOKS/$gate" "$SB/.claude/hooks/$gate"
+  for part in 0 1 2 3; do
+    run_gate_cases "$gate" "$part" >"$TMP/out-$gate-$part" 2>"$TMP/err-$gate-$part" &
+    gate_pids+=($!)
+  done
+done
+for pid in "${gate_pids[@]}"; do wait "$pid"; done
+for gate in block-unreviewed-merge.sh block-merge-on-red-ci.sh require-architecture-review.sh require-design-review-for-ui.sh; do
+  ran=0
+  for part in 0 1 2 3; do
+    cat "$TMP/out-$gate-$part"
+    cat "$TMP/err-$gate-$part" >&2
+    p=$(grep -c '^PASS \[' "$TMP/out-$gate-$part")
+    f=$(grep -c '^FAIL \[' "$TMP/err-$gate-$part")
+    PASS=$((PASS + p))
+    FAIL=$((FAIL + f))
+    ran=$((ran + p + f))
+  done
+  # A job that died early must not hide missing assertions.
+  if [ "$ran" -ne $((5 + case_count)) ]; then
+    printf 'FAIL [%s ran %s of %s gate cases]\n' "$gate" "$ran" "$((5 + case_count))" >&2
+    FAIL=$((FAIL + 1))
+  fi
 done
 
 # Removing the general scrub library must not change read-only classification.
