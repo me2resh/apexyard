@@ -54,6 +54,7 @@
     "approve-architecture": "status",
     "approve-design":       "status",
     "approve-merge":        "status",
+    "approve-window":       "status",
     "start-ticket":         "status",
     "tutorial":             "status"
   }

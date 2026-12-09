@@ -11,6 +11,13 @@
 # approve label. "Not yet" and every other answer write nothing.
 # An umbrella "go" never reaches this hook as that shape.
 #
+# The hook also records approval windows (me2resh/apexyard#2270, AgDR-0341):
+#   Approve merge window for <owner>/<repo>[,...]?
+#   End merge window <window-id>?
+# The answer to the first question is the window length that the human
+# chose (1 h, 4 h, 8 h, 12 h, <N>m, <N>h or until HH:MM). The end question
+# needs the exact label "End merge window".
+#
 # Marker home matches block-unreviewed-merge.sh: ops root when the walk
 # finds one, otherwise the git toplevel. See _lib-menu-approval.sh.
 
@@ -51,8 +58,53 @@ MARKER_HOME="${OPS_ROOT:-${REPO_ROOT:-$PWD}}"
 QUESTIONS=$(printf '%s' "$INPUT" | jq -r '.tool_input.questions // [] | .[] | .question // empty' 2>/dev/null) || QUESTIONS=""
 [ -n "$QUESTIONS" ] || exit 0
 
+# Approval windows (me2resh/apexyard#2270, AgDR-0341). Same trust model as a
+# menu record: only the exact question shape and the exact approve label
+# write. A missing library writes nothing (fail closed).
+WINDOW_LIB_OK=0
+if [ -r "$HOOK_DIR/_lib-approval-window.sh" ]; then
+  # shellcheck source=/dev/null
+  . "$HOOK_DIR/_lib-approval-window.sh" && WINDOW_LIB_OK=1
+fi
+
 while IFS= read -r qtext; do
   [ -n "$qtext" ] || continue
+  case "$qtext" in
+    "Approve merge window for "*|"End merge window "*)
+      if [ "$WINDOW_LIB_OK" != 1 ]; then
+        echo "WARN: approval window library is missing. No window record was written." >&2
+        continue
+      fi
+      wparsed=$(approval_window_parse_question "$qtext") || continue
+      wkind=${wparsed%%|*}
+      wselected=$(menu_approval_selected "$qtext" "$INPUT")
+      [ -n "$wselected" ] || continue
+      wdir=$(approval_window_dir "$MARKER_HOME")
+      if [ "$wkind" = create ]; then
+        # The human's answer is the length (owner decision, 9 Dec 2026).
+        approval_window_is_decline "$wselected" && continue
+        wrepos=${wparsed#create|}
+        if wout=$(approval_window_create "$wdir" "$wrepos" "$wselected"); then
+          wexp=$(_aw_field "$wdir/$wout.window" expires_at)
+          wmsg="Approval window ${wout} recorded for ${wrepos} until ${wexp} (UTC)."
+        else
+          wmsg="$wout"
+        fi
+        echo "$wmsg" >&2
+        jq -cn --arg m "$wmsg" '{systemMessage:$m}' 2>/dev/null || true
+      else
+        wlabel=$(approval_window_label end) || continue
+        [ "$wselected" = "$wlabel" ] || continue
+        wid=${wparsed#end|}
+        if approval_window_revoke_record "$wdir" "$wid"; then
+          echo "Approval window ${wid} ended." >&2
+        else
+          echo "WARN: approval window ${wid} is not active. Nothing changed." >&2
+        fi
+      fi
+      continue
+      ;;
+  esac
   parsed=$(menu_approval_parse "$qtext") || continue
   role=$(printf '%s\n' "$parsed" | sed -n '1p')
   repo=$(printf '%s\n' "$parsed" | sed -n '2p')

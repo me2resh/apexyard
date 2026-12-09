@@ -45,6 +45,10 @@
 # The typed /approve-merge path omits approval_channel and stays at
 # skill_version=2. Carry-over rules are the same for both.
 #
+# When no CEO marker exists, an approval window (me2resh/apexyard#2270,
+# AgDR-0341) can stand in for it. approval_window_gate in
+# _lib-approval-window.sh checks every window condition and fails closed.
+#
 # Other fields (approved_at, approval_summary) are written by the skill
 # or the menu hook. The menu path checks them. The typed path does not.
 #
@@ -655,6 +659,30 @@ MSG
       CEO_SHA="$_inline_sha"
       CEO_APPROVED_BY="$_inline_approved_by"
       CEO_SKILL_VERSION="$_inline_skill_version"
+    fi
+  fi
+  # --- Approval window branch (me2resh/apexyard#2270, AgDR-0341) ---
+  # No per-PR human marker. A human approval window can stand in for it
+  # only when approval_window_gate proves every condition: an active window
+  # for this exact repo, the repo opted in, Rex at the current HEAD (no
+  # carry-over) in the marker AND in a posted forge review, a merge command
+  # pinned with --match-head-commit, green CI, not behind, not release or
+  # sync, no excluded path, Hakim's posted approval for a security trigger
+  # path, and a pre-merge QA PASS when works_check is required.
+  # rc 0 allows and writes evidence. rc 2 blocks with a reason. rc 1
+  # (no window) and a missing library fall through to the block below.
+  # block-merge-on-red-ci.sh still runs as its own gate.
+  if [ "$_INLINE_CEO_MARKER" != "valid" ] && [ -r "$HOOK_DIR/_lib-approval-window.sh" ]; then
+    # shellcheck source=/dev/null
+    if . "$HOOK_DIR/_lib-approval-window.sh" && command -v approval_window_gate >/dev/null 2>&1; then
+      approval_window_gate "$MARKER_HOME" "${CMD_REPO:-}" "$PR_NUMBER" "$CURRENT_SHA" "$REX_SHA" "$COMMAND"
+      _AW_RC=$?
+      if [ "$_AW_RC" -eq 0 ]; then
+        exit 0
+      fi
+      if [ "$_AW_RC" -ne 1 ]; then
+        exit 2
+      fi
     fi
   fi
   if [ "$_INLINE_CEO_MARKER" != "valid" ]; then
