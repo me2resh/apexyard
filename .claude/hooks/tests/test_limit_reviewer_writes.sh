@@ -65,7 +65,7 @@ payload() {
 # expect <name> <allowed|blocked> <payload>
 expect() {
   local name="$1" want="$2" input="$3" out rc
-  out=$(cd "$OPS" && printf '%s' "$input" | CLAUDE_CODE_SESSION_ID=s1 /bin/bash "$HOOK" 2>&1)
+  out=$(cd "$OPS" && printf '%s' "$input" | PATH="${LRW_PATH:-$PATH}" CLAUDE_CODE_SESSION_ID=s1 /bin/bash "$HOOK" 2>&1)
   rc=$?
   if [ "$want" = allowed ] && [ "$rc" -eq 0 ]; then
     ok "$name"
@@ -73,6 +73,18 @@ expect() {
     ok "$name"
   else
     bad "$name (want=$want rc=$rc out=$out)"
+  fi
+}
+
+# expect_reason <name> <grep-regex> <payload>: blocked, with this reason.
+expect_reason() {
+  local name="$1" re="$2" input="$3" out rc
+  out=$(cd "$OPS" && printf '%s' "$input" | PATH="${LRW_PATH:-$PATH}" CLAUDE_CODE_SESSION_ID=s1 /bin/bash "$HOOK" 2>&1)
+  rc=$?
+  if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -qE "$re"; then
+    ok "$name"
+  else
+    bad "$name (want reason /$re/ rc=$rc out=$out)"
   fi
 }
 
@@ -163,6 +175,72 @@ mv "$TMP/lib.bak" "$OPS/.claude/hooks/_lib-review-markers.sh"
 got=$(/bin/bash -c '. "$1/.claude/hooks/_lib-review-markers.sh" && review_body_path me2resh/apexyard 42 rex "$1"' _ "$OPS")
 if [ "$got" = "$BODY" ]; then ok "review_body_path names the sanctioned body file"; else bad "review_body_path printed '$got'"; fi
 expect "the review_body_path file is allowed" allowed "$(payload code-reviewer Write "$got")"
+
+# --- Windows drive-letter paths (me2resh/apexyard#2179) ----------------------
+# Git Bash passes C:/... or C:\... paths. The hook converts them with
+# _windows_path_to_posix. A fake cygpath maps X:/rest and X:\rest to /rest,
+# as the Git Bash mount table maps a drive to its mount point. With it, the
+# Windows form of $OPS converts back to $OPS on this host.
+FAKEBIN="$TMP/fakebin"
+mkdir -p "$FAKEBIN"
+printf '%s\n' '#!/bin/bash' \
+  'for p in "$@"; do :; done' \
+  'p="${p#?:}"' \
+  'printf "%s\n" "$p" | tr "\\\\" "/"' > "$FAKEBIN/cygpath"
+chmod +x "$FAKEBIN/cygpath"
+WIN_OPS="C:$OPS"
+WIN_OPS_BS="C:$(printf '%s' "$OPS" | tr '/' '\\')"
+WIN_BODIES="$WIN_OPS/.claude/session/reviews/bodies"
+
+got=$(PATH="$FAKEBIN:$PATH" cygpath -u -- "$WIN_OPS_BS\\x")
+if [ "$got" = "$OPS/x" ]; then ok "the fake cygpath maps a drive path to its POSIX form"; else bad "the fake cygpath printed '$got'"; fi
+
+LRW_PATH="$FAKEBIN:$PATH"
+expect "Windows: a C:/ body path is allowed" allowed \
+  "$(payload code-reviewer Write "$WIN_BODIES/r.md")"
+expect "Windows: a C:\\ body path is allowed" allowed \
+  "$(payload code-reviewer Write "$WIN_OPS_BS\\.claude\\session\\reviews\\bodies\\r.md")"
+expect_reason "Windows: a .. segment after conversion is blocked as a .. segment" \
+  '^BLOCKED: the path has a \. or \.\. segment' \
+  "$(payload code-reviewer Write "$WIN_BODIES/../x")"
+expect_reason "Windows: a repo file outside the body folder is blocked by the folder check" \
+  '^BLOCKED: a review-class agent may use' \
+  "$(payload code-reviewer Write "$WIN_OPS/README.md")"
+expect_reason "Windows: a drive-relative C:foo is blocked as a relative path" \
+  '^BLOCKED: use an absolute path' \
+  "$(payload code-reviewer Write "C:foo")"
+unset LRW_PATH
+
+# With no cygpath, the string transform gives /c/...; that is not under the
+# root, so the folder check blocks it (not the absolute-path check).
+if command -v cygpath >/dev/null 2>&1; then
+  echo "SKIP: no-cygpath case (cygpath is on PATH)"
+else
+  expect_reason "Windows, no cygpath: a /c/... form outside the roots is blocked by the folder check" \
+    '^BLOCKED: a review-class agent may use' \
+    "$(payload code-reviewer Write "C:/lrw-no-such-root/.claude/session/reviews/bodies/r.md")"
+fi
+
+# A Windows cwd in the payload resolves the ops root. This hook copy is not
+# in $OPS, and the call runs from another folder, so only the cwd can name
+# $OPS as a root.
+ALT="$TMP/alt"
+mkdir -p "$ALT/.claude/hooks" "$TMP/elsewhere"
+for f in limit-reviewer-writes.sh _lib-review-markers.sh _lib-path-resolve.sh _lib-ops-root.sh _lib-read-config.sh; do
+  cp "$OPS/.claude/hooks/$f" "$ALT/.claude/hooks/"
+done
+input=$(jq -cn --arg p "$BODIES/r.md" --arg cwd "$WIN_OPS" \
+  '{agent_type:"code-reviewer",agent_id:"a1",session_id:"s1",cwd:$cwd,hook_event_name:"PreToolUse",tool_name:"Write",tool_input:{file_path:$p,content:"x"}}')
+out=$(cd "$TMP/elsewhere" && printf '%s' "$input" | PATH="$FAKEBIN:$PATH" CLAUDE_CODE_SESSION_ID=s1 /bin/bash "$ALT/.claude/hooks/limit-reviewer-writes.sh" 2>&1)
+rc=$?
+if [ "$rc" -eq 0 ]; then ok "Windows: a C:/ cwd names the ops root of the body folder"; else bad "Windows cwd case (rc=$rc out=$out)"; fi
+input=$(jq -cn --arg p "$BODIES/r.md" --arg cwd "$TMP/elsewhere" \
+  '{agent_type:"code-reviewer",agent_id:"a1",session_id:"s1",cwd:$cwd,hook_event_name:"PreToolUse",tool_name:"Write",tool_input:{file_path:$p,content:"x"}}')
+if (cd "$TMP/elsewhere" && printf '%s' "$input" | PATH="$FAKEBIN:$PATH" CLAUDE_CODE_SESSION_ID=s1 /bin/bash "$ALT/.claude/hooks/limit-reviewer-writes.sh" >/dev/null 2>&1); then
+  bad "control: a cwd outside the ops root still allowed the body write"
+else
+  ok "control: a cwd outside the ops root does not name it as a root"
+fi
 
 # --- Part 2: every Write-channel hook, then the Bash dispatcher --------------
 FULL="$TMP/full"

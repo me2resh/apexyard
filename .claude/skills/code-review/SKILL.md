@@ -8,20 +8,20 @@ allowed-tools: Bash, Read, Grep, Glob
 
 # /code-review — Code Review
 
-Review a pull request for quality, security, and adherence to standards.
+Call `progress_note_update "$tree" Completed 'Review verdict: <evidence and head SHA>'` after the observed result.
+Details: docs/progress-notes.md.
 
-## LSP-aware (optional, recommended)
+## Optional LSP
 
-This skill performs semantic code navigation — finding definitions, walking references, tracing handlers across modules. With LSP enabled (`ENABLE_LSP_TOOL=1` + per-language plugin per `docs/getting-started.md`), queries are ~3-15× cheaper in token cost than grep + Read. Without LSP, the skill falls back to grep + Read transparently — no new failure mode, just optional speed.
-
-Per-language LSP plugins live in Claude Code's marketplace. Install once; the skill detects the active language and dispatches automatically.
+Use LSP navigation when enabled (`ENABLE_LSP_TOOL=1` and a language plugin).
+Setup: `docs/getting-started.md`. Otherwise use Grep and Read.
 
 ## Activated agent + role
 
 When `/code-review` runs:
 
-1. **Primary reviewer**: the **Code Reviewer agent (Rex)** at [`.claude/agents/code-reviewer.md`](../../agents/code-reviewer.md) — runs on every commit, owns the automated first-pass review.
-2. **Human approval gate**: the **[Tech Lead](../../../roles/engineering/tech-lead.md)** — activates to sign off on architecture, design patterns, and team conventions that Rex can't judge from code alone.
+1. **Primary reviewer**: the **Code Reviewer agent (Rex)** at [`.claude/agents/code-reviewer.md`](../../agents/code-reviewer.md) runs on every commit. Rex owns the automated first-pass review.
+2. **Human approval gate**: the **[Tech Lead](../../../roles/engineering/tech-lead.md)** activates to sign off on architecture, design patterns, and team conventions that Rex can't judge from code alone.
 3. **Conditional Security Auditor**: if the diff touches `**/auth/**`, `**/crypto/**`, `**/secrets/**`, `.env*`, or similar, the **[Security Auditor](../../../roles/security/security-auditor.md)** also activates and must sign off before merge. Consider chaining `/security-review` for the deeper pass.
 4. **Conditional UI Designer**: if the diff touches visible UI, the **[UI Designer](../../../roles/design/ui-designer.md)** activates for design review.
 
@@ -38,20 +38,34 @@ See [`.claude/rules/role-triggers.md`](../../rules/role-triggers.md) for the ful
 
 For tests and probes, use the scratch-clone pattern in `.claude/agents/code-reviewer.md` § "Running tests in a scratch clone". If a hook blocks a command, stop and report the command, hook, and message. Never disguise a command to bypass a hook.
 
-The reviewer mutation lock blocks `git clone`, `git fetch`, and `git checkout` while the active-reviewer marker exists. Prepare the scratch clone and fetch the PR head before step 0 arms the marker.
+The reviewer mutation lock blocks `git clone`, `git fetch`, and `git checkout` while the active-reviewer marker exists. Make the light copy (`docs/skills/review-copies.md`) before step 0 arms the marker.
 
 ## Process
 
-Before you draft or post a review, read .claude/rules/writing-standard.md.
-Use the controlled technical writing profile. The review is a durable artifact.
+Read the PR's verify evidence first. Report missing evidence.
+Read .claude/rules/writing-standard.md before drafting or posting a review.
+Apply its controlled technical writing profile.
 Treat a writing-profile fault in the PR as advisory, per the Code Reviewer
 agent's § "Blocking-Severity Bar", unless the fault changes meaning or drops
-evidence — request changes only for that kind of fault.
-State the verdict and next action first. State the reason and evidence after it.
+evidence: request changes only for that kind of fault.
+State the verdict and next action first, then the reason and evidence.
 Use the Code Reviewer agent's required Output Format for first reviews, re-reviews, and reduced-scope reviews.
-Retain its required sections and give each checklist result a reason or evidence reference.
-Before submission, check the report against that format and repair omissions.
-Do not write a process transcript.
+Keep its required sections and give each checklist result a reason or evidence.
+Before you post, check the report against that format and fix omissions.
+Omit process transcripts.
+
+### Severity policy
+
+Give each finding exactly one tag: `Important`, `Nit`, or `Pre-existing`.
+Only `Important` findings can cause `CHANGES REQUESTED` under the applicable blocking rules.
+`Nit` and `Pre-existing` findings never block the PR.
+Each `Pre-existing` finding includes base evidence and a suggested ticket title.
+Each `Important` line also carries a `Regression check:` field. See the agent's § "Regression check per blocker" (me2resh/apexyard#2091).
+Follow [Review severity](../../../templates/REVIEW.md).
+Keep all other security rules and independent gates in effect.
+
+Follow [policy resolution](../../../docs/skills/drive-to-green.md#override-the-review-policy) before spawning Rex.
+Take policy from the PR base branch, not the PR head. Overrides change no gate decision.
 
 ### CI order and depth
 
@@ -69,7 +83,10 @@ The check is `rex_approval_carries_over` in `.claude/hooks/_lib-merge-behind.sh`
 
 ### 0. Write the active-reviewer marker (REQUIRED — me2resh/apexyard#843)
 
-Before spawning the Code Reviewer agent (Rex), write the active-reviewer session marker. It records that this review pass is the sanctioned one, and suppresses `warn-review-marker-write.sh`'s advisory warning on Rex's `*-rex.approved` write (that hook warns and never blocks since #1026 — AgDR-0111). The marker is scoped to THIS Claude Code session (me2resh/apexyard#1376) — resolve its path through `active_reviewer_marker_path`, never write the bare `.claude/session/active-reviewer` path directly, or a concurrent session's review would read or clobber it. At skill entry:
+Before spawning Rex, write the active-reviewer marker to sanction this pass and suppress the advisory review-marker warning.
+Resolve its session-scoped path with `active_reviewer_marker_path` (me2resh/apexyard#1376).
+Never write `.claude/session/active-reviewer` directly: concurrent sessions could overwrite it.
+At skill entry:
 
 ```bash
 # Ops root: pin first, then walk up (docs/skills/shared/ops-root.md).
@@ -80,7 +97,7 @@ mkdir -p "$(dirname "$active_marker")"
 printf '%s\n' "<owner/repo>#<pr>:rex" > "$active_marker"
 ```
 
-On skill exit (after Rex posts its verdict, whether APPROVED or CHANGES REQUESTED), clear the marker. Shell variables do not persist across separate Bash tool calls, so the exit step re-resolves `ops_root` and `active_marker` from scratch — it does not reuse the step-0 variable, which would silently be empty in a later call and turn the `rm -f` into a no-op:
+Clear the marker after Rex posts APPROVED or CHANGES REQUESTED. Shell variables do not persist across separate Bash tool calls, so the exit step re-resolves `ops_root` and `active_marker` from scratch. It does not reuse the step-0 variable, which would silently be empty in a later call and turn the `rm -f` into a no-op:
 
 ```bash
 # Ops root: pin first, then walk up (docs/skills/shared/ops-root.md).
@@ -92,53 +109,49 @@ rm -f "$active_marker"
 
 The marker is keyed on session, repo, PR and review kind (me2resh/apexyard#1649). Each review writes and clears only its own file, so reviews run at the same time. The mutation lock applies to review agents only; the orchestrator and build agents can keep working. Use the same `<owner/repo>`, `<pr>` and kind in the write step and the exit step. Spawn the reviewer with the Agent tool and `subagent_type: code-reviewer`. Never use `general-purpose`: the lock finds a review agent by that type.
 
-Nothing mechanically stops a build-class sub-agent writing the same file; what makes Rex's marker legitimate is that a real, independent review happened. See `.claude/hooks/warn-review-marker-write.sh` and `.claude/rules/pr-workflow.md` § "Build agents cannot self-review".
+Nothing mechanically stops a build-class sub-agent writing the same file; Rex's marker is legitimate because a real, independent review happened. See `.claude/hooks/warn-review-marker-write.sh` and `.claude/rules/pr-workflow.md` § "Build agents cannot self-review".
 
 ### 0a. Never hand the reviewer a marker path (me2resh/apexyard#1144)
 
 **The spawn prompt for Rex MUST NOT contain a literal marker path.** Say
 *"write your approval marker on an APPROVED verdict"*; say nothing about where.
 
-Rex already resolves the correct path through `review_marker_path` — the
-repo-qualified `<owner>__<repo>__<pr>-rex.approved` form from AgDR-0060,
-which is the exact path the gates read. A path in the prompt overrides that
-correct resolution: the agent obeys the instruction it was handed, and the
-marker lands at the bare-number `<pr>-rex.approved` instead. **No gate reads
-that path** — there is no bare-number fallback on any on-disk marker lookup.
-
-The failure is silent in the dangerous direction. `ls .claude/session/reviews/`
-shows a file that reads, to a human, like a valid approval; only the merge
-attempt reveals otherwise. And at that moment the obvious repair — moving the
-file into place — is marker forging, the behaviour
-[`pr-workflow.md`](../../rules/pr-workflow.md) § "Build agents cannot
-self-review" exists to prevent. The right recovery is always: delete the
-gate-invisible file and re-run a real review.
-
-`warn-unqualified-review-marker.sh` warns (advisory, never blocks) when a
-bare-number marker appears, and the merge gates name the near-miss in their
-refusal message — but the cheap fix is upstream of both: don't pass a path.
+Rex already resolves the correct repo-qualified path itself (AgDR-0060). A
+path in the prompt overrides that and lands the marker where no gate reads
+it. See [`pr-workflow.md`](../../rules/pr-workflow.md) § "Never put a marker
+path in a reviewer's spawn prompt" for the failure mode and the recovery:
+delete the gate-invisible file and re-run a real review, never move it into
+place.
 
 1. Fetch PR details and the latest commit SHA
 2. Get the diff
 3. Review against the checklist (acceptance criteria, architecture, code quality, testing, security, performance)
 4. Check for the required Glossary section
 5. Check for AgDR links if technical decisions were made
-6. On JS/TS diffs, run the Fallow static-analysis pass (§ 9 of the agent) — changed-scope, fail-soft, advisory; render a `### Fallow Findings` table + dry-run fix preview
-7. Submit the review through the tracker-agnostic `tracker_review_submit` (gh PR / glab MR / custom host — #758), not a hardcoded `gh pr review`, then clear the active-reviewer marker from step 0
+6. On JS/TS diffs, run the Fallow static-analysis pass (§ 9 of the agent). It is changed-scope, fail-soft, and advisory. Render a `### Fallow Findings` table + dry-run fix preview.
+7. Submit the review through the tracker-agnostic `tracker_review_submit` (gh PR / glab MR / custom host, #758), not a hardcoded `gh pr review`, then clear the active-reviewer marker from step 0
 
 **Body path (AgDR-0266).** Rex writes the body with Write to `<ops-root>/.claude/session/reviews/bodies/<owner>__<repo>__<pr>-rex.md` (`review_body_path`), then posts it with `tracker_review_submit <owner/repo> <pr> comment <body_file>`. Not a heredoc.
 
+Rex does not edit the `ready-to-merge` label. After the marker clears, edit it in its own Bash call.
 On GitHub, add `ready-to-merge` after APPROVED: `gh pr edit {number} --repo "$PR_HOST_REPO" --add-label ready-to-merge`.
 Remove it after CHANGES REQUESTED: `gh pr edit {number} --repo "$PR_HOST_REPO" --remove-label ready-to-merge`.
-A label failure changes no verdict or marker.
+A denied or failed label call changes no verdict and no marker.
 
 ### 8. Offer pre-merge QA after APPROVED
 
-Run this step only after Rex posts an APPROVED verdict and the active-reviewer marker is clear.
+Require Rex's APPROVED verdict and a cleared active-reviewer marker.
 Do not offer QA after CHANGES REQUESTED or COMMENT.
 
-Resolve the ops root again. Shell variables from step 0 do not persist across Bash calls.
-Read the setting through the shared config reader:
+Read `works_check` through `works_config` and `portfolio_registry`.
+With a run config, call `/works-check <pr>` after Rex approves the same head.
+With `required: true`, call it without a question, regardless of `qa.pre_merge_offer`.
+Otherwise follow `qa.pre_merge_offer`, calling `/works-check` on yes or always.
+Unreadable config stops the handoff with INCOMPLETE.
+Use legacy QA below only without a run config.
+
+Resolve the ops root again for this Bash call.
+Read the QA offer setting:
 
 ```bash
 # Ops root: pin first, then walk up (docs/skills/shared/ops-root.md).
@@ -153,46 +166,46 @@ esac
 
 - `ask`: Ask: "Rex approved PR #<pr>. Run QA (Salim) against the acceptance criteria before merge? (yes / no)" Replace `<pr>` with the actual PR number.
   On `yes`, run Salim now. On `no`, leave QA for the existing post-merge `qa` label trigger.
-  If there is no answer, finish the review with the offer pending. Do not infer consent from silence.
+  Leave an unanswered offer pending. Never infer consent from silence.
 - `always`: Run Salim now without asking.
-- `never`: Skip this offer. Keep the existing post-merge QA flow.
+- `never`: Retain post-merge QA only.
 
-For `yes` or `always`, fetch the PR HEAD SHA from the forge.
+For `yes` or `always`, read the forge head SHA.
 Run Salim against the PR branch at the recorded HEAD SHA.
-Use a scratch checkout or a test deployment built from that SHA.
-Give Salim the linked ticket and comments.
-Salim must verify each acceptance criterion and return evidence for every result.
+Use that SHA’s scratch checkout or test deployment.
+Give Salim linked tickets and comments.
+Require evidence for each acceptance criterion.
+Salim tests each scenario in the ticket's `## Scenarios` section. Each gets PASS, FAIL, or INCOMPLETE with evidence.
 If the ticket has no acceptance criteria, report INCOMPLETE.
 If the PR HEAD changes during QA, discard the result.
 Run Rex again before another QA attempt, unless the carry-over check returns `true` for the new HEAD.
 
 Post Salim's result on the PR with `tracker_review_submit <owner/repo> <pr> comment <body_file>`.
 Use the `comment` verdict, never `approve`.
-Include the full PR HEAD SHA, environment, criterion results, and evidence.
-Start the body with `## Pre-merge QA (Salim)` so the post-merge role can identify it.
-For a complete PASS, include this line in the posted body. Replace the SHA placeholder with the full PR HEAD SHA tested:
+Include the full SHA, environment, criterion and scenario results, and evidence.
+Start with `## Pre-merge QA (Salim)`.
+For a complete PASS, stamp the tested full head SHA:
 
 ```text
 <!-- apexyard-pre-merge-qa: sha=<full-commit-sha> status=PASS -->
 ```
 
-Reuse a complete pre-merge QA PASS only when its stamped SHA matches the merged PR's final head SHA.
+Reuse a complete pre-merge QA PASS only when its stamped SHA matches the merged PR's final head SHA, or carries over to it.
 This is the PR head commit when it merged (the MR head SHA on GitLab).
-A PASS stamped with an earlier head does not count.
+A PASS stamped with an earlier head counts only when `rex_approval_carries_over` returns `true` from that head to the final head (AgDR-0330).
 Accept reports only from the repository owner, a member or a collaborator, or the account that posted the Rex review.
 On GitHub, verify `author_association` of `OWNER`, `MEMBER` or `COLLABORATOR`, or the Rex account match.
 Otherwise, run post-merge QA as usual.
 
-Use `status=FAIL` or `status=INCOMPLETE` for failed or unverified criteria.
-Never mark such a report PASS.
+Use `status=FAIL` for failures and `status=INCOMPLETE` for unverified checks.
 If posting fails, report the failure and do not claim a reusable QA result.
 Stop before requesting human merge approval when any criterion fails or cannot be verified.
-Give the author the findings and let them revise the PR.
+Return findings to the author for revision.
 A new commit needs a new Rex verdict and QA run.
 
 This offer is advisory. Never write or relax a merge marker, and never merge from this step.
 Only the human-invoked `/approve-merge` records merge approval and merges.
-A QA PASS does not grant approval. A QA failure stops this review flow but creates no mechanical merge gate.
+A QA PASS grants no approval. Legacy QA failure stops this flow and creates no merge gate.
 
 ## Review Checklist
 
@@ -201,6 +214,8 @@ A QA PASS does not grant approval. A QA failure stops this review flow but creat
 - Read every linked issue with its comments: `gh issue view <N> --repo <owner/repo> --comments`
 - Report each acceptance criterion as Met, Not met, or Not verifiable, with evidence
 - A Not met criterion requires CHANGES REQUESTED and no approval marker
+- Report each scenario in the issue's `## Scenarios` section the same way, next to the criteria
+- A Not met scenario is a failed criterion and blocks the same way
 - Write "No linked issue" or "No acceptance criteria in #N" when that applies
 - See the agent's § "Acceptance Criteria" for the full procedure
 
@@ -232,7 +247,7 @@ A QA PASS does not grant approval. A QA failure stops this review flow but creat
 ### PR Description
 
 - Links to the ticket
-- **Has a Glossary section** (REQUIRED — request changes if missing)
+- **Has a Glossary section** (REQUIRED: request changes if missing)
 - AgDR links if decisions were made
 
 ### Technical Decisions (AgDR) — BLOCKING
@@ -257,13 +272,12 @@ Posts a GitHub review comment with:
 
 - Commit SHA reviewed
 - Acceptance criteria: each criterion of each linked issue as Met, Not met, or Not verifiable, with evidence
+- Scenarios: each scenario of each linked issue as Met, Not met, or Not verifiable, with evidence
 - Checklist results
 - Issues found
 - Fallow findings (advisory; JS/TS diffs only, when the `fallow` CLI is available)
 - Verdict: APPROVED / CHANGES REQUESTED / COMMENT
 
-Invokes: Code Reviewer Agent (Rex)
-
 ---
 
-*Part of [ApexYard](https://github.com/me2resh/apexyard) — multi-project SDLC framework for Claude Code · MIT.*
+*Part of [ApexYard](https://github.com/me2resh/apexyard), multi-project SDLC framework for Claude Code · MIT.*

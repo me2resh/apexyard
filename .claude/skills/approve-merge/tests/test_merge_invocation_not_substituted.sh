@@ -158,14 +158,17 @@ else
 fi
 
 # --- Case 8: /update sync shapes select the ancestry-preserving strategy ----
-# Sync-class detection lives in scripts/approve-merge.sh (steps 3a, 4, 6).
+# Sync-class detection lives in merge_classify_pr (.claude/hooks/_lib-convoy.sh,
+# AgDR-0336). scripts/approve-merge.sh and /convoy both call it.
 SCRIPT="$SRC_ROOT/.claude/skills/approve-merge/scripts/approve-merge.sh"
-if [ -f "$SCRIPT" ] \
-  && grep -qF 'sync/main-to-dev-after-' "$SCRIPT" \
-  && grep -qF 'sync\(' "$SCRIPT" \
-  && grep -qF 'sync-upstream-(apexyard|dev)' "$SCRIPT" \
-  && grep -qF 'sync ops fork with upstream' "$SCRIPT" \
-  && grep -qF 'STRATEGY=merge' "$SCRIPT"; then
+CLASSIFIER="$SRC_ROOT/.claude/hooks/_lib-convoy.sh"
+if [ -f "$SCRIPT" ] && [ -f "$CLASSIFIER" ] \
+  && grep -qF 'merge_classify_pr' "$SCRIPT" \
+  && grep -qF 'sync/main-to-dev-after-' "$CLASSIFIER" \
+  && grep -qF 'sync\(' "$CLASSIFIER" \
+  && grep -qF 'sync-upstream-(apexyard|dev)' "$CLASSIFIER" \
+  && grep -qF 'sync ops fork with upstream' "$CLASSIFIER" \
+  && grep -qF 'strategy=merge' "$CLASSIFIER"; then
   pass "/release-sync and /update sync branch and title shapes are classified as sync PRs"
 else
   fail "/release-sync and /update sync branch and title shapes are classified as sync PRs"
@@ -188,6 +191,50 @@ if run9 '{"pr_host_repo":"owner/repo","strategy":"squash"}' || [ -e "$T9/sentine
 if run9 '{"pr_host_repo":"other/repo","strategy":"squash","release_class":false}' || [ -e "$T9/sentinel" ]; then fail "step 6 stops when the checked host repo is not <repo>"; else pass "step 6 stops when the checked host repo is not <repo>"; fi
 if run9 "$OK9" && [ -e "$T9/sentinel" ]; then pass "step 6 merges when the script result is valid"; else fail "step 6 merges when the script result is valid"; fi
 rm -rf "$T9"
+
+# --- Convoy: the merge call stays bare, and the commit read is separate ---
+# /convoy merges through the same gate text. The forge read of the merge
+# commit is a later statement. A substitution or a pipe would hide the call.
+CONVOY_MD="$SRC_ROOT/.claude/skills/convoy/SKILL.md"
+CONVOY_BLOCK=$(awk '
+  /^```bash[[:space:]]*$/ { inblock=1; block=""; next }
+  /^```[[:space:]]*$/ {
+    if (inblock && block ~ /tracker_pr_merge/) print block
+    inblock=0
+    next
+  }
+  inblock { block=block $0 "\n" }
+' "$CONVOY_MD")
+CONVOY_CODE=$(printf '%s\n' "$CONVOY_BLOCK" | grep -vE '^[[:space:]]*#')
+if [ -z "$CONVOY_BLOCK" ]; then
+  fail "/convoy has a bash block with tracker_pr_merge"
+else
+  pass "/convoy has a bash block with tracker_pr_merge"
+fi
+if printf '%s\n' "$CONVOY_CODE" | grep -qE '\$\([[:space:]]*tracker_pr_merge\b|`[[:space:]]*tracker_pr_merge\b'; then
+  fail "/convoy does not wrap tracker_pr_merge"
+else
+  pass "/convoy does not wrap tracker_pr_merge"
+fi
+CONVOY_LINE=$(printf '%s\n' "$CONVOY_CODE" | grep -E '^[[:space:]]*tracker_pr_merge\b' | head -1)
+if printf '%s\n' "$CONVOY_LINE" | grep -qE '>[[:space:]]*"?\$[A-Za-z_]' \
+  && ! printf '%s\n' "$CONVOY_LINE" | grep -q '|'; then
+  pass "/convoy merge call is bare and redirects to a file"
+else
+  fail "/convoy merge call is bare and redirects to a file"
+fi
+CONVOY_MERGE_AT=$(printf '%s\n' "$CONVOY_CODE" | grep -n 'tracker_pr_merge' | head -1 | cut -d: -f1)
+CONVOY_VIEW_AT=$(printf '%s\n' "$CONVOY_CODE" | grep -n 'gh pr view' | head -1 | cut -d: -f1)
+if [ -n "$CONVOY_MERGE_AT" ] && [ -n "$CONVOY_VIEW_AT" ] && [ "$CONVOY_VIEW_AT" -gt "$CONVOY_MERGE_AT" ]; then
+  pass "/convoy reads the merge commit from the forge after the bare merge"
+else
+  fail "/convoy reads the merge commit from the forge after the bare merge"
+fi
+if grep -qE 'MUST be invoked.*top-level|never wrap.*\$\(' "$CONVOY_MD"; then
+  pass "/convoy documents the bare merge call"
+else
+  fail "/convoy documents the bare merge call"
+fi
 
 echo
 echo "PASS: $PASS  FAIL: $FAIL"

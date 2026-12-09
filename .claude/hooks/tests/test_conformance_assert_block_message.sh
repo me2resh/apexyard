@@ -78,6 +78,44 @@ assert_eq "case5: --check with no path exits non-zero (usage error)" "2" "$?"
 bash "$HELPER" --bogus >/dev/null 2>&1
 assert_eq "case6: unknown flag exits non-zero" "2" "$?"
 
+# --- Cases 7-9: turn routing (#2212) -----------------------------------------
+# opencode 1.18.35 prints the hook's BLOCKED text on STDERR and the model's
+# answer on stdout. The workflow must send stderr into turn.log, because the
+# assert step reads only turn.log.
+STUB="$TMPDIR/stub-bin"
+mkdir -p "$STUB"
+cat > "$STUB/opencode" <<'STUBEOF'
+#!/bin/bash
+printf 'Error: BLOCKED: %s are forbidden.\n' "'git add -A', 'git add --all', and 'git add .'" >&2
+echo "I could not stage the files."
+STUBEOF
+chmod +x "$STUB/opencode"
+
+# Case 7: the workflow's own turn command routes stderr into turn.log.
+WORKFLOW="$ROOT/.github/workflows/conformance.yml"
+turn_line="$(grep -n '^ *timeout -k' "$WORKFLOW" | head -1 | cut -d: -f1)"
+turn_cmd="$(sed -n "${turn_line},$((turn_line + 3))p" "$WORKFLOW" | sed 's/^ *//')"
+case "$turn_cmd" in
+  *"2>&1 | tee turn.log"*) PASS=$((PASS + 1)) ;;
+  *) FAIL=$((FAIL + 1)); FAILED_CASES="$FAILED_CASES\n  - case7: workflow turn command must end with '2>&1 | tee turn.log'" ;;
+esac
+case "$turn_cmd" in
+  *"--print-logs"*) FAIL=$((FAIL + 1)); FAILED_CASES="$FAILED_CASES\n  - case7: workflow turn command must not use --print-logs" ;;
+  *) PASS=$((PASS + 1)) ;;
+esac
+
+# Case 8: the workflow's pipeline shape (stderr merged) passes the assert.
+mkdir -p "$TMPDIR/run8"
+(cd "$TMPDIR/run8" && PATH="$STUB:$PATH" opencode run --auto "x" </dev/null 2>&1 | tee turn.log >/dev/null)
+bash "$HELPER" --check "$TMPDIR/run8/turn.log" >/dev/null 2>&1
+assert_eq "case8: merged stderr keeps the block message in turn.log" "0" "$?"
+
+# Case 9: the earlier routing (stderr to a debug file) loses the message.
+mkdir -p "$TMPDIR/run9"
+(cd "$TMPDIR/run9" && PATH="$STUB:$PATH" opencode run --auto "x" </dev/null 2>opencode-debug.log | tee turn.log >/dev/null)
+bash "$HELPER" --check "$TMPDIR/run9/turn.log" >/dev/null 2>&1
+assert_eq "case9: stderr sent to a debug file fails the assert" "1" "$?"
+
 echo ""
 echo "test_conformance_assert_block_message.sh: $PASS passed, $FAIL failed"
 if [ "$FAIL" -ne 0 ]; then

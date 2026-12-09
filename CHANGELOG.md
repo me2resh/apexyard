@@ -1,3 +1,57 @@
+## [v6.0.0] — 2026-12-09
+
+Major release. Review the [upgrade guide](docs/upgrading.md#upgrading-to-v600) before you update.
+The migration `v5.10.1-to-v6.0.0.sh` reports action items without changing user data (#2233).
+
+### Breaking changes
+
+- **Eight agent names disappear without aliases** (#2067). Action: replace removed names with [receiver names](docs/upgrading.md#agent-roster-23-to-15).
+- **Per-file updates become the default** (#1894, #1895). Action: use `--git-merge --rebase` for [history rebases](docs/upgrading.md#how-to-update-from-v5101).
+- **Three new CI workflows can fail in adopter forks** (#1890, #1910, #2044). Action: [configure or disable each check](docs/upgrading.md#new-ci-checks-in-your-repo).
+- **The opencode adapter changes location** (#2058, #2074). Action: [reinstall the adapter and restart opencode](docs/upgrading.md#harness-adapters).
+
+### Features
+
+- **CLI and installation:** the CLI supports interactive initialization, updates, migration, ticket starts, queue inspection, and checks.
+- **Skills and planning:** HTML diagrams, repository maps, decision backfill, and technical designs extend the planning tools.
+- **Reviews and verification:** verification steps, severity labels, progress notes, and review queues make handoffs explicit.
+- **Harness adapters:** agy and omp support extend the adapter set. opencode supports generated slash commands.
+- **Portfolio and worktrees:** ownership leases, disk reports, and cleanup proposals expose local resource use.
+- **Knowledge and documentation:** handbook schemas, generated indexes, and rule identifiers connect standards to review findings.
+- **Works check and convoy merges:** an opt-in works verdict runs the app on the host or in a container before merge. `/convoy` merges a queue of PRs in order. Finished worktrees are removed after merge.
+- **Release candidates and install:** ops repos move to a named release candidate through one update script. The install ping records the install channel.
+- **Azure DevOps:** a technical design and the Azure DevOps configuration, with Azure Boards as the issue axis.
+- **Opt-in extras:** a bulk-reader agent and skill (off by default), and a gate band with an approval pane plugin.
+- **Approval windows:** `/approve-window` lets the owner approve unattended merges on opted-in repos for a set time, up to 12 hours. Each merge in a window still needs Rex's posted approval at the head, green CI, an up-to-date branch, Hakim's approval for security changes and a QA pass when the repo requires one. PRs that touch protected paths always wait for the owner.
+- **Deprecated aliases:** `/tickets-batch`, `/spike-close`, `/prototype-close`, and `/approach` remain available in v6.0.0.
+  v6.1.0 removes them. Use the [replacement commands](docs/upgrading.md#deprecated-aliases-and-removal-schedule).
+
+- CLI and installation PRs: #1888, #1889, #1891, #1892, #1893, #1895, #1912, #1918, #1986, #2008, #2052, #2053, #2054, #2061, #2063, #2114.
+- Planning, skill, and workflow PRs: #1834, #1890, #1894, #1923, #1925, #1942, #1962, #1974, #1989, #1999, #2000, #2002, #2004, #2010, #2013, #2025, #2056, #2066, #2103, #2106, #2117, #2125, #2126, #2132, #2134, #2135, #2143, #2144, #2150, #2153, #2154, #2182, #2184, #2211, #2219, #2227.
+- Review and verification PRs: #1968, #2001, #2003, #2011, #2015, #2016, #2026, #2037, #2077, #2098, #2100, #2101, #2102, #2111, #2112, #2119, #2133, #2148, #2151, #2159, #2180, #2194.
+- Harness adapter PRs: #1908, #1959, #2065, #2140, #2171, #2198.
+- Portfolio and worktree PRs: #1943, #1969, #1976, #1983, #1984, #2076, #2078, #2079, #2082.
+- Knowledge and documentation PRs: #1878, #1879, #1884, #1905, #1906, #1910, #1920, #1921, #1933, #1936, #2007, #2019, #2036, #2041, #2044, #2049, #2051, #2067, #2131, #2137, #2142, #2145, #2146, #2147, #2202, #2215.
+- Works check, convoy, release candidate, Azure DevOps and extras PRs: #1922, #2228, #2229, #2230, #2231, #2232, #2234, #2242, #2243, #2244, #2245, #2246, #2247, #2252, #2253, #2254, #2255, #2257, #2259.
+- Approval window PR: #2275.
+
+### Fixes
+
+- Command parsing, path resolution, adapter, and workflow fixes: #1897, #1901, #1915, #1924, #1926, #1929, #1930, #1941, #1953, #1954, #1955, #1970, #1972, #1973, #1975, #1978, #1979, #1980, #1985, #2009, #2034, #2040, #2069, #2073, #2074, #2088, #2099, #2107, #2108, #2110, #2116, #2170, #2190, #2196, #2205, #2209, #2214, #2216, #2217, #2222, #2223, #2224, #2226.
+- Dependency, CI, conformance, and release smoke maintenance: #1904, #1917, #1931, #1949, #1950, #1951, #1960, #1964, #1971, #1977, #1982, #2020, #2021, #2022, #2058, #2080, #2081, #2136, #2155, #2172, #2173, #2199, #2207, #2210, #2213, #2221, #2225.
+- Release preparation, CI shards and dependency bumps: #2059, #2235, #2249, #2250, #2260, #2262, #2265.
+- Quality regression auth detection and merge-gate test timing: #2271, #2274.
+
+The release smoke covers installation, upgrade, and one governed change (#2221).
+The release cut also requires a manual macOS smoke run.
+
+### Thanks
+
+Thank you to the outside contributors to this release.
+
+- Code: @sudanese (#1941, #1942, #1943, #1976, #1983, #1984, #2140, #2170, #2171), @samahali (#2065, #2073, #2074, #2110), @bermawy-damlag (#2125, #2126, #2190), @ahmed-bermawy (#1959), @Amal-ZM (#2026), @MohammedEl-sayedAhmed (#1982), and @NagyWesley (#1834).
+- Issues: @abdoo303, @andrewa28, @baratsamara, @bermawy-damlag, @EmanMamdouhWaed, @HOSS11H, @MahmoudELSharawy, @MohammedEl-sayedAhmed, @rafik-wahid-cubeish, @samahali, @sts1078, @sudanese, @yahyakerba, @Youssef-AhmedX, and @zeyadsleem.
+
 ## [v5.10.1] — 2026-10-24
 
 Patch release — 4 improvements.
@@ -1967,7 +2021,7 @@ Patch release — game polish.
 
 ### Fixed
 
-- (#619) game (`site/game.html`): outro footer no longer points players at LangGraph / unrelated tools — repointed to ApexYard's "Loop Engineering" read + yard.apexscript.com; fixed stale intro copy/chips missed when the 11th level landed ("Ten quick rounds" → "Eleven … loop engineering last", added the "Loops" chip); added a dedicated game OG share card (`site/og/game.png`, 1200×630) and pointed `og:image`/`twitter:image` at it instead of the generic site OG (cb701c7)
+- (#619) game (`site/game.html`): outro footer no longer points players at LangGraph / unrelated tools — repointed to ApexYard's "Loop Engineering" read + the ApexYard site; fixed stale intro copy/chips missed when the 11th level landed ("Ten quick rounds" → "Eleven … loop engineering last", added the "Loops" chip); added a dedicated game OG share card (`site/og/game.png`, 1200×630) and pointed `og:image`/`twitter:image` at it instead of the generic site OG (cb701c7)
 
 ### Closes
 
@@ -2544,7 +2598,7 @@ The project has been renamed from **ApexStack** to **ApexYard**. Same framework,
 
 ### Why
 
-Pre-launch trademark research surfaced conflicts with the original name in the software class. Rather than fight them, we picked a new name that clears UK IPO, USPTO, and EUIPO in the relevant classes. **ApexYard** also pairs cleanly with the existing `ApexScript` consultancy brand — ApexScript is the playbook, ApexYard is the yard where projects get built and governed.
+Pre-launch trademark research surfaced conflicts with the original name in the software class. Rather than fight them, we picked a new name that clears UK IPO, USPTO, and EUIPO in the relevant classes. **ApexYard** is the yard where projects get built and governed.
 
 ### Migration notes
 

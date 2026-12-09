@@ -59,7 +59,7 @@ else
       ROOT="$cur"
       break
     fi
-    cur=$(dirname "$cur")
+    parent=$(dirname "$cur"); [ "$parent" = "$cur" ] && break; cur="$parent"
   done
 fi
 
@@ -103,7 +103,7 @@ fi
 # so it cannot spam the legacy-marker advisory forever. Never remove it when
 # this session has no id (that path IS this session's marker — case 2 above).
 LEGACY_MARKER="$ROOT/.claude/session/active-reviewer"
-SID="${CLAUDE_CODE_SESSION_ID:-}"
+SID="${CLAUDE_CODE_SESSION_ID:-${APEXYARD_SESSION_ID:-}}"
 if [ -n "$SID" ] && [ "$MARKER" != "$LEGACY_MARKER" ] && [ -f "$LEGACY_MARKER" ]; then
   legacy_value=$(tr -d '[:space:]' < "$LEGACY_MARKER" 2>/dev/null || echo "(unreadable)")
   rm -f "$LEGACY_MARKER"

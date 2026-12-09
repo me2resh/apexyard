@@ -21,11 +21,11 @@ Each working tree keeps its own marker in its own git dir (AgDR-0222):
 | Main clone (the ops fork, or `workspace/<project>/`) | `<repo>/.git/apexyard-ticket` |
 | Linked worktree (`git worktree add`) | `<repo>/.git/worktrees/<id>/apexyard-ticket` |
 
-This is the mechanical enforcement of the Pre-Build Gate in `.claude/rules/workflow-gates.md` — "do not start coding until the ticket exists".
+This is the mechanical enforcement of the Pre-Build Gate in `.claude/rules/workflow-gates.md`: "do not start coding until the ticket exists".
 
 ## Path resolution
 
-Read the registry path via `portfolio_registry`, the per-project docs dir via `portfolio_projects_dir`, and the ideas backlog via `portfolio_ideas_backlog` — all from `.claude/hooks/_lib-portfolio-paths.sh`. Source the helper at the top of any bash block that touches those paths:
+Use `.claude/hooks/_lib-portfolio-paths.sh` to resolve these paths. Read the registry path with `portfolio_registry`. Read the per-project docs directory with `portfolio_projects_dir`. Read the ideas backlog with `portfolio_ideas_backlog`. Source the helper at the top of any bash block that touches those paths:
 
 ```bash
 source "$(git rev-parse --show-toplevel)/.claude/hooks/_lib-read-config.sh"
@@ -33,23 +33,27 @@ source "$(git rev-parse --show-toplevel)/.claude/hooks/_lib-portfolio-paths.sh"
 registry=$(portfolio_registry)
 ```
 
-Defaults match single-fork layout (`./apexyard.projects.yaml`, `./projects`, `./projects/ideas-backlog.md`). Split-portfolio overrides `portfolio.{registry, projects_dir, ideas_backlog}` in `.claude/project-config.json`. Do not hardcode those paths — the helper resolves the mode. See `docs/multi-project.md`.
+Defaults match single-fork layout (`./apexyard.projects.yaml`, `./projects`, `./projects/ideas-backlog.md`). Split-portfolio overrides `portfolio.{registry, projects_dir, ideas_backlog}` in `.claude/project-config.json`. Do not hardcode those paths. The helper resolves the mode. See `docs/multi-project.md`.
 
 ## Process
+
+### Review queue check (#1995)
+
+`bin/apexyard-start-ticket` calls `review_queue_check` before writing the marker. At `review_queue.limit` (default 4) it warns; `mode=refuse` stops with an error. Unknown tracker never blocks.
 
 ### 1. Parse Arguments
 
 Expected forms:
 
-- `42` — plain number, resolves against the current repo. Read `git remote get-url origin` and extract `<owner>/<repo>`. If there's no origin, stop and ask for a fully-qualified reference.
-- `other-org/other-repo#128` — fully-qualified reference.
-- `apexyard#42` — owner defaults to the current org (parsed from the origin URL).
+- `42`: plain number, resolves against the current repo. Read `git remote get-url origin` and extract `<owner>/<repo>`. If there is no origin, stop and ask for a fully-qualified reference.
+- `other-org/other-repo#128`: fully-qualified reference.
+- `apexyard#42`: owner defaults to the current org (parsed from the origin URL).
 
-If `$ARGUMENTS` is empty, stop and ask the user which issue they're starting.
+If `$ARGUMENTS` is empty, stop and ask the user which issue they are starting.
 
 ### 2. Verify the Issue Exists
 
-Source the tracker library and call `tracker_view`. The library dispatches the right CLI based on `.tracker.kind` in `.claude/project-config.{defaults,}.json` — `gh` (default), `linear`, `jira`, `asana`, `custom`, or `none`. See `.claude/hooks/_lib-tracker.sh` and AgDR-0033.
+Source the tracker library and call `tracker_view`. The library dispatches the right CLI based on `.tracker.kind` in `.claude/project-config.{defaults,}.json`: `gh` (default), `linear`, `jira`, `asana`, `custom`, or `none`. See `.claude/hooks/_lib-tracker.sh` and AgDR-0033.
 
 ```bash
 source "$(git rev-parse --show-toplevel)/.claude/hooks/_lib-read-config.sh"
@@ -62,11 +66,11 @@ url=$(echo "$issue_json" | jq -r '.url // empty')
 body=$(echo "$issue_json" | jq -r '.body // empty')
 ```
 
-The lib emits normalised JSON: `{state, title, url, labels}`. Each tracker adapter parses the underlying CLI's JSON into this common shape, so the skill doesn't need to branch per-CLI.
+The lib emits normalised JSON: `{state, title, url, labels}`. Each tracker adapter parses the underlying CLI's JSON into this common shape, so the skill does not need to branch per-CLI.
 
-If the lib exits non-zero with empty stdout, the issue does not exist (or the CLI isn't installed / authenticated). Stop and report the error — do not write the marker.
+If the lib exits non-zero with empty stdout, the issue does not exist (or the CLI is not installed / authenticated). Stop and report the error. Do not write the marker.
 
-If `state` indicates the ticket is closed (gh: `CLOSED`; linear/jira/asana: `Done` / `Closed` / `Resolved` / `Cancelled`), warn the user and confirm before continuing (sometimes you do want to resume work on a re-opened issue).
+If `state` indicates the ticket is closed (gh: `CLOSED`; linear/jira/asana: `Done` / `Closed` / `Resolved` / `Cancelled` / `Canceled`), warn the user and confirm before continuing (sometimes you do want to resume work on a re-opened issue).
 
 When the resolved project has `orbit.default_planning: true`, check `body`
 for an `ORBIT slice:` line, including the bold form
@@ -85,13 +89,7 @@ missing. A missing or unreadable issue body also produces the warning.
 
 ### 3. Derive a Branch Suggestion
 
-From the issue title and number, generate: `<type>/<TICKET-ID>-<slug>` where:
-
-- `<type>` guessed from title prefix: `[Feat]` → `feature`, `[Fix]` → `fix`, `[Docs]` → `docs`, `[Chore]` → `chore`, default `feature`
-- `<TICKET-ID>` is `GH-<number>` for GitHub Issues, or matches the project's configured `ticket_prefix` from `apexyard.projects.yaml` if set
-- `<slug>` = lowercase title, kebab-case, max 40 chars, stopwords trimmed from the edges
-
-Match the convention in `.claude/rules/git-conventions.md`.
+`bin/apexyard-start-ticket` (step 5) builds the suggestion with `branch_suggest` in `.claude/hooks/_lib-branch-suggest.sh` and writes it to the marker as `suggested_branch`. Run no command that holds the issue title. On the Write fallback, leave `suggested_branch` out of the fields file: `active_ticket_write_from_file` builds it with the same helper. `<TICKET-ID>` is `GH-<number>`, or the project's `ticket_prefix` when set.
 
 ### 4. Resolve the target marker
 
@@ -112,11 +110,13 @@ fi
 ops_root=$(resolve_ops_root)
 ```
 
-If `$ops_root` is still empty after sourcing (no pin, and `resolve_ops_root`'s own internal walk also found no anchor above cwd), tell the user and stop. Starting a ticket without the fork doesn't make sense.
+If `$ops_root` remains empty after sourcing, report the missing fork and stop.
 
 #### 4b. Look the tracker repo up in the registry
 
-Given the ticket's `owner/repo` (from step 1), resolve the registry path via `portfolio_registry` (see "Path resolution" above — do NOT hardcode `$ops_root/apexyard.projects.yaml`; in split-portfolio v2 the registry lives in the sibling repo, not the ops fork) and grep it for a project whose `repo:` field matches. `$ops_root` is already resolved and guaranteed to carry a `.claude/hooks/` tree (step 4a only succeeds when it does), so source directly from it — no second walk-up needed. One registry-safe way (uses `yq` when available, falls back to a greppy read):
+Resolve the registry with `portfolio_registry`, then find the project whose `repo:` matches the ticket's `owner/repo`.
+Source helpers from `$ops_root`, resolved in step 4a. Do not hardcode the registry path.
+Use `yq` when available, with the fallback below:
 
 ```bash
 source "$ops_root/.claude/hooks/_lib-read-config.sh"
@@ -138,7 +138,7 @@ else
 fi
 ```
 
-`$project` is now either a registered project name (e.g. `sample-app`, `demo-svc`) or empty (ticket's tracker repo isn't registered — typically because the ticket is on the ops fork itself, or a repo that's not under management).
+`$project` now contains a registered project name, such as `sample-app` or `demo-svc`, or is empty. Empty means the ticket's tracker repo is not registered. Typically, the ticket belongs to the ops fork or an unmanaged repo.
 
 #### 4c. Pick the working tree
 
@@ -182,6 +182,26 @@ no question. See step 5; `docs/skills/start-ticket-rationale.md`.
 
 ### 5. Write the markers
 
+Use the helper first from the working tree that holds the code:
+
+```bash
+bin/apexyard-start-ticket owner/repo#42
+```
+
+Replace the reference with the resolved literal repo and number.
+From another directory, use the absolute helper path under the ops root.
+Use a plain command without wrappers, variables, pipes, redirections, or extra arguments.
+The helper fetches the title and URL through the tracker library.
+It prints the current working tree marker path.
+It refuses closed issues and foreign-session takeovers without prompting.
+Report failures and stop in headless sessions. Do not retry a denied permission through another route.
+
+#### Interactive Write fallback
+
+Use the following route only when an interactive session needs the existing workflow.
+A denied helper command is not permission to bypass a gate.
+
+
 Write the markers in three steps. The issue title never goes on a command line. A title can hold shell syntax such as `>`, `| tee` or `sed -i`, and the ticket gate reads such a command as a file write. A fresh tree has no ticket yet, so the gate would block `/start-ticket` itself.
 
 1. Run this fixed command to get the path of the ticket fields file. Replace `$ops_root` with the path from step 4:
@@ -199,10 +219,9 @@ Write the markers in three steps. The issue title never goes on a command line. 
    number=<number>
    title=<title>
    url=<url>
-   suggested_branch=<branch>
    ```
 
-   Put the title on one line. Replace any newline in it with a space.
+   Put the title on one line. Replace any newline in it with a space. The writer builds `suggested_branch`, so do not add that line.
 
 3. Run this fixed command. Replace `$ops_root` and `$tree` with the paths from step 4, and `$pending` with the path from step 1. The command takes only paths:
 
@@ -214,23 +233,32 @@ Write the markers in three steps. The issue title never goes on a command line. 
 
 When the tree fails validation, the command writes only the old-layout marker and prints a one-line note. That is not an error. The hooks read the old-layout marker for that tree as they did before.
 
-`active_ticket_write` writes `repo`, `number`, `title`, `url`, `suggested_branch`, `session_id`, `branch`, and `started_at` with `printf '%s\n'` (reject `\n`/`\r`; title one line; first-match reads; AgDR-0257). `APEXYARD_START_TICKET_TAKEOVER=1` is a cooperative signal: set it inline on the single write after take over — never export or inherit. Headless and `/fan-out` must not set it. Residual: an agent can still set it, spoof session id, or edit the marker (as before this PR). Legacy writer writes the same keys.
-
-`active_ticket_write` refuses a tree that is not the ops fork or a registered clone. It also refuses a symlink in the path, a repo owned by another user, and a malformed `.git` file. It prints the reason to stderr. If it prints a hint about the sandbox, the session may not write into the git dir. Tell the user. The old-layout marker still covers the tree. See AgDR-0222 for the allowlist the user can add.
-
-`active_ticket_write_legacy` prints a one-line note and writes nothing when the old-layout path is blocked. An example is a `tickets/<project>` file where the per-worktree marker needs a directory. Report the note to the user. Do not delete the file.
+The writers record session and branch identity (AgDR-0257).
+Read `docs/skills/start-ticket-rationale.md` for writer validation and take-over details.
+Report sandbox denials and legacy-path conflicts. Do not delete conflicting files.
 
 Do NOT write the marker with the Edit or Write tool. `.git` is a protected path for those tools.
 
 ### Read the active ticket
 
-Other skills read the active ticket of the working tree through the same resolver. Run this from the tree you are in:
+From the current tree, read the active ticket:
 
 ```bash
 bash -c '. "$1/.claude/hooks/_lib-active-ticket.sh" && active_ticket_init "$PWD" && active_ticket_lookup "$PWD" && cat "$REPLY"' _ "$ops_root"
 ```
 
-The command prints the marker (`repo=`, `number=`, `title=`, `url=`), or nothing when no marker covers the tree. It reads the marker in the tree's git dir first, then the old-layout marker.
+This prints `repo=`, `number=`, `title=`, and `url=`, or nothing without markers.
+It reads the tree's git-dir marker before the old-layout marker.
+
+### Create the progress note and goal
+
+Read `checks.*` only from the ops root's git-ignored `.claude/project-config.json` and shipped defaults.
+Ignore managed-project config, including in ticket worktrees.
+
+Call `baseline_check "$tree"` after the fallback marker write.
+Stop on refusal.
+Set `/goal`: acceptance criteria met, PR open, CI green at head SHA, Rex APPROVED at that head, progress note current; limit: 20 turns.
+Details: docs/progress-notes.md.
 
 ### 6. Move the board card to "In progress" (opt-in)
 
@@ -245,7 +273,7 @@ board_move_card "<number>" "in_progress"
 
 `board_move_card` degrades gracefully: if the board is not configured, the item
 is not on the board, or `gh project` scope is absent, it warns to stderr and
-returns 0 — it never blocks the ticket start.
+returns 0. It never blocks the ticket start.
 
 ### 7. Confirm to the User
 
@@ -265,9 +293,9 @@ Do NOT create the branch automatically. The user may already be on a branch, or 
 - Running `/start-ticket` again in the same tree overwrites that tree's marker when the same session switches tickets, or after take over (step 4e). A linked worktree and its main clone hold separate markers.
 - To clear a tree's marker, delete `<git dir>/apexyard-ticket`. `git worktree remove` does it for a linked worktree.
 - A tree needs its own `/start-ticket`. A marker in the main clone does not govern a linked worktree.
-- Exempt paths (`.claude/`, `docs/`, `projects/*/docs/`, any `*.md`) don't need a ticket. The skill is only required before touching source, config, or infra.
+- Exempt paths (`.claude/`, `docs/`, `projects/*/docs/`, any `*.md`) do not need a ticket. The skill is only required before touching source, config, or infra.
 - **Migration from the old layout**: `current-ticket` and `tickets/<project>` under `.claude/session/` still work; this skill still writes them. A SessionStart notice lists them. A breaking release will stop reading and writing them.
 
 ---
 
-*Part of [ApexYard](https://github.com/me2resh/apexyard) — multi-project SDLC framework for Claude Code · MIT.*
+*Part of [ApexYard](https://github.com/me2resh/apexyard): multi-project SDLC framework for Claude Code · MIT.*

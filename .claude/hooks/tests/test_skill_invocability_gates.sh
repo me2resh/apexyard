@@ -139,7 +139,7 @@ done
 # Approval skills must be human-only (true).
 # ---------------------------------------------------------------------------
 
-for s in approve-merge approve-design approve-architecture; do
+for s in approve-merge approve-design approve-architecture convoy approve-window; do
   expect_flag "$s" "true" \
     "Approval skills write the markers merge gates read; /approve-merge also merges. The invocation IS the approval, so a human must make it (see .claude/rules/pr-workflow.md and AgDR-0110)."
 done
@@ -156,7 +156,7 @@ for s in code-review security-review design-review; do
 done
 
 APPROVAL_LOCKED=1
-for s in approve-merge approve-design approve-architecture; do
+for s in approve-merge approve-design approve-architecture convoy approve-window; do
   [ "$(invocation_flag "$SKILLS/$s/SKILL.md")" = "true" ] || APPROVAL_LOCKED=0
 done
 
@@ -192,7 +192,9 @@ fi
 
 # Only skills whose INVOCATION IS THE APPROVAL belong here (AgDR-0110).
 # A skill that merely writes a document, reads state, or reports does not.
-LOCK_ALLOWED="approve-merge approve-design approve-architecture"
+# /convoy starts an approved merge sequence (AgDR-0336), including its dry run.
+# /approve-window opens the human approval window for unattended merges (AgDR-0341).
+LOCK_ALLOWED="approve-merge approve-design approve-architecture convoy approve-window"
 
 UNJUSTIFIED=0
 for f in "$SKILLS"/*/SKILL.md; do

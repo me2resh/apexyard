@@ -4,6 +4,8 @@ Historical rationale and gate details follow. The skill contains the current pro
 
 Writes a structured marker at `.claude/session/reviews/<owner>__<repo>__<pr>-ceo.approved` (repo-qualified path, see AgDR-0060), then runs the merge (`gh pr merge <pr> --squash --delete-branch`, or the `glab mr merge` equivalent on a GitLab-forge project) in the same turn via `tracker_pr_merge` — the tracker-agnostic merge adapter in `_lib-tracker.sh` (#759, mirrors `tracker_review_submit` from #758). The marker contains required key/value fields (not just a bare SHA) so a raw `echo SHA > file` from the model is mechanically rejected by `block-unreviewed-merge.sh`.
 
+Optional comprehension check (#1997, AgDR-0290): when `--quiz` is set or `merge.approval_quiz` is `true`, the skill asks three grounded questions before it writes the marker. Default is off. See `docs/skills/approval-quiz.md` and `/explain-pr`.
+
 This is the **mechanical enforcement** of the "plan-level 'go' is not merge approval" rule in `.claude/rules/pr-workflow.md`. The load-bearing semantic is "every merge needs an explicit per-PR approval", **not** "every merge needs two user messages."
 
 ## The one rule you must not break
@@ -161,22 +163,24 @@ evidence the PR is up to date.
     user:
 
     ```
-    PR #<pr> is behind its base branch (<baseRefName>) and the base's new
-    commits touch a file this PR shares. Before this can merge:
-      1. Update the branch: gh pr update-branch <pr> --repo <owner/repo>
-      2. Wait for green CI on the updated branch.
-      3. Run the carry-over check first (rex_approval_carries_over, see
-         .claude/rules/pr-workflow.md "Carry-over check after a refresh").
-         On true, the merge gate carries the existing Rex approval over
-         (forge-verified two-parent merge whose tree matches an isolated
-         `git merge-tree --write-tree` of the parents, me2resh/apexyard#1437,
-         hardened in #1456). Ask for a short Rex delta re-review of the
-         new merge commit only when the check does not return true. Write
-         no marker by hand either way.
-      4. Run /approve-merge <pr> again.
+    PR #<pr> is the merge candidate. It is behind its base branch
+    (<baseRefName>). The base commits touch a shared file.
+    Leave other waiting PRs unchanged.
+    Update only this PR: gh pr update-branch <pr> --repo <owner/repo>
+    Wait for green CI on the updated branch.
+    Run the carry-over check first (rex_approval_carries_over, see
+    .claude/rules/pr-workflow.md "Carry-over check after a refresh").
+    On true, the merge gate carries the existing Rex approval over
+    (forge-verified two-parent merge whose tree matches an isolated
+    `git merge-tree --write-tree` of the parents, me2resh/apexyard#1437,
+    hardened in #1456). Ask for a short reviewer pass at the new head
+    only when the check does not return true. Write no marker by hand.
+    Get the human approval.
+    Merge no other PR between these steps.
+    Run /approve-merge <pr> again.
     ```
 
-    Use `AskUserQuestion` to ask who runs step 1. Put `Run it yourself
+    Use `AskUserQuestion` to ask who runs the update command. Put `Run it yourself
     (Recommended)` first. Its description says the operator runs the shown
     command. Put `Approve me to run it` second. Its description says the
     agent pushes the branch update. If the harness lacks `AskUserQuestion`,

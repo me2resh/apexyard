@@ -17,6 +17,7 @@
 #   tracker_review_kind [<owner/repo>] echoes the code-review host adapter kind
 #   tracker_kind [<owner/repo>]        compatibility alias for tracker_issue_kind
 #   tracker_id_pattern [<owner/repo>]  echoes the configured ID regex
+#   tracker_open_pr_heads <owner/repo> echo [{number,head},...] of open PR heads (gh only; others return 1)
 #   tracker_owner_repo_param <slug>    formats the owner/repo parameter (gh: "owner/repo"; others: empty)
 #   tracker_view <id> [<owner_repo>]   dispatches the view command and emits normalised JSON on stdout
 #                                      Exit 0 = ticket exists; non-zero = doesn't, or CLI errored.
@@ -30,8 +31,10 @@
 #                                      plain string, passed through). The `custom` adapter still omits
 #                                      body unless the operator's `normalise_jq` emits one (consumers
 #                                      read it as `.body // empty`).
-#   tracker_create <owner/repo> <title> [<body_file>] [<labels_csv>]
+#   tracker_create <owner/repo> <title> [<body_file>] [<labels_csv>] [<milestone>]
 #                                      creates a ticket via the per-project CLI; emits {ref,url}.
+#                                      The optional milestone falls back to the project's
+#                                      `tracker.milestone` registry key; empty = none (#1830).
 #   tracker_review_submit <owner/repo> <pr> <verdict> [<body_file>]  (#758)
 #                                      submits a PR/MR review to the git host. verdict is one of
 #                                      approve|comment|request-changes (default comment). gh + glab
@@ -92,6 +95,14 @@ fi
 if ! command -v apexyard_gh >/dev/null 2>&1; then
   apexyard_gh() { gh "$@"; }
 fi
+
+# Azure issue helpers (GH-2258). Minimal legacy fixtures can omit this file.
+_tracker_az_lib="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)/_lib-tracker-az.sh"
+if [ -r "$_tracker_az_lib" ]; then
+  # shellcheck source=/dev/null
+  . "$_tracker_az_lib"
+fi
+unset _tracker_az_lib
 
 # ------------------------------------------------------------------------------
 # Internal: load _lib-read-config.sh for one tracker config read.
@@ -345,6 +356,43 @@ tracker_kind() {
 }
 
 # ------------------------------------------------------------------------------
+# Public: tracker_open_pr_heads <owner/repo>
+#   Echo a JSON array [{number, head},...] of open PR numbers with their
+#   head commit SHA (lowercase). Used by _lib-review-queue.sh to match
+#   rex-approved PRs against live open PR heads.
+#
+#   Returns 0 and writes JSON on success (gh adapter only).
+#   Returns 1 for non-gh trackers; the queue degrades to unknown.
+#   Returns 1 on CLI failure; the queue degrades to unknown.
+#   me2resh/apexyard#1995 / AgDR-0292
+# ------------------------------------------------------------------------------
+tracker_open_pr_heads() {
+  local repo="${1:-}"
+  local kind out
+  [ -n "$repo" ] || return 1
+  kind=$(tracker_review_kind "$repo") || kind="gh"
+  if command -v _tracker_alias_guard >/dev/null 2>&1; then
+    _tracker_alias_guard "$repo" review "$kind" || return 1
+  fi
+  if [ "$kind" = az ]; then
+    _tracker_az_slice3; return $?
+  fi
+  case "$kind" in
+    gh)
+      out=$(apexyard_gh pr list --repo "$repo" \
+        --state open --json number,headRefOid --limit 200 2>/dev/null) || return 1
+      printf '%s' "$out" | \
+        jq '[.[] | {number: .number, head: (.headRefOid | ascii_downcase)}]' \
+        2>/dev/null || return 1
+      ;;
+    *)
+      # Non-gh tracker: degrade gracefully.
+      return 1
+      ;;
+  esac
+}
+
+# ------------------------------------------------------------------------------
 # Public: tracker_id_pattern
 #   Echoes the configured regex for valid ticket IDs. Default covers GitHub
 #   shapes (`#123`, `GH-123`) AND most enterprise prefixes (`ABC-123`,
@@ -361,6 +409,10 @@ tracker_id_pattern() {
       echo "$pv"
       return 0
     fi
+  fi
+  if [ "$(tracker_issue_kind "$repo")" = az ]; then
+    printf '%s\n' '^(AB#[0-9]+|#[0-9]+|AB-[0-9]+|[0-9]+)$'
+    return 0
   fi
   if [ -z "$repo" ] && [ -n "$_TRACKER_ID_PATTERN_CACHE" ]; then
     echo "$_TRACKER_ID_PATTERN_CACHE"
@@ -629,6 +681,12 @@ tracker_view() {
   # falling back to the global config block. See AgDR-0072 / #670.
   local kind
   kind=$(tracker_issue_kind "$owner_repo")
+  if command -v _tracker_alias_guard >/dev/null 2>&1; then
+    _tracker_issue_guard "$owner_repo" "$kind" || return 1
+  fi
+  if [ "$kind" = az ]; then
+    _tracker_az_view "$id" "$owner_repo"; return $?
+  fi
 
   case "$kind" in
     none)
@@ -700,7 +758,14 @@ tracker_state() {
 # the `create_command` TEMPLATE is reserved for the trusted `custom` kind (same
 # trust class as view_command's custom adapter).
 #
-# Contract: tracker_create <owner/repo> <title> [<body_file>] [<labels_csv>]
+# Contract: tracker_create <owner/repo> <title> [<body_file>] [<labels_csv>] [<milestone>]
+#   milestone (#1830): opt-in. An explicit 5th argument wins; otherwise the
+#     project's `tracker.milestone` registry value is used; with neither, no
+#     milestone flag reaches the CLI and behaviour is unchanged. An empty
+#     argument counts as unset, so one call cannot opt out of the default. gh and glab
+#     pass it as a `--milestone` argument in the create call itself, so an
+#     unknown title makes the CLI fail and nothing is filed. The `custom`
+#     adapter exposes it as $TRACKER_MILESTONE, which a template may ignore.
 #   On success: emits normalised JSON {"ref":..., "url":...} on stdout, exit 0.
 #     - ref is the tracker's issue reference as a STRING (callers must not do
 #       arithmetic on it — a future tracker may return a key like LIN-42). The
@@ -769,13 +834,70 @@ _tracker_check_private_refs() {
   "$scanner" "$repo" "$title" "$body_file"
 }
 
+# Prepare only priority labels named by the configured scheme. This step only
+# helps: a failure warns and never stops the create. The loop splits by hand,
+# because zsh does not word-split an unquoted variable on IFS.
+_tracker_priority_labels_gh() {
+  local repo="$1" labels="$2" scheme label rest names exists
+  [ -n "$labels" ] || return 0
+  scheme=$(_tracker_config_get_or '.ticket.label_priority_scheme' 'P0,P1,P2,P3')
+  rest="$labels,"
+  while [ -n "$rest" ]; do
+    label=${rest%%,*}
+    rest=${rest#*,}
+    [ -n "$label" ] || continue
+    case ",$scheme," in
+      *,"$label",*) ;;
+      *) continue ;;
+    esac
+    # GitHub label names are unique without regard to case.
+    if ! names=$(gh label list --repo "$repo" --search "$label" --json name --limit 100) ||
+       ! exists=$(printf '%s' "$names" | jq -r --arg name "$label" \
+         'any(.[]; (.name | ascii_downcase) == ($name | ascii_downcase))'); then
+      printf 'tracker_create: could not check priority label %s; continuing.\n' "$label" >&2
+      continue
+    fi
+    if [ "$exists" = false ]; then
+      if gh label create "$label" --repo "$repo" >/dev/null 2>&1; then
+        printf 'tracker_create: created missing priority label %s.\n' "$label" >&2
+      else
+        printf 'tracker_create: could not create priority label %s; continuing.\n' "$label" >&2
+      fi
+    fi
+  done
+  return 0
+}
+
+# Recover a completed write without issuing another create command.
+_tracker_recover_create_gh() {
+  local repo="$1" title="$2" login now since candidates recovery_window=600
+  login=$(gh api user --jq .login 2>/dev/null) || return 1
+  [ -n "$login" ] || return 1
+  now=$(date -u +%s) || return 1
+  since=$((now - recovery_window))
+  candidates=$(gh issue list --repo "$repo" --state all --author "$login" \
+    --search "created:>=$(date -u -r "$since" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "@$since" +%Y-%m-%dT%H:%M:%SZ)" \
+    --limit 100 --json number,title,url,createdAt,author) || return 1
+  printf '%s' "$candidates" | jq -cer --arg title "$title" --arg login "$login" \
+    --argjson since "$since" --argjson now "$now" '
+    [.[] | select(.title == $title and .author.login == $login)
+      | select((.createdAt | fromdateiso8601) >= $since and
+               (.createdAt | fromdateiso8601) <= $now)]
+    | sort_by(.createdAt) | last | select(. != null)
+    | {ref:(.number | tostring), url:.url}'
+}
+
 # Internal adapter: gh → run `gh issue create` with safe arg passing.
 _tracker_create_gh() {
-  local repo="$1" title="$2" body_file="$3" labels="$4"
+  local repo="$1" title="$2" body_file="$3" labels="$4" milestone="${5:-}"
+  _tracker_priority_labels_gh "$repo" "$labels" || return 1
   local -a args
   args=(issue create --repo "$repo" --title "$title")
   if [ -n "$body_file" ] && [ -f "$body_file" ]; then
     args+=(--body-file "$body_file")
+  fi
+  if [ -n "$milestone" ]; then
+    args+=(--milestone "$milestone")
   fi
   if [ -n "$labels" ]; then
     local l
@@ -794,11 +916,14 @@ _tracker_create_gh() {
 # as a single quoted arg (injection-safe — not re-evaluated). Labels are a
 # single comma-separated --label value. --yes skips the interactive prompt.
 _tracker_create_glab() {
-  local repo="$1" title="$2" body_file="$3" labels="$4"
+  local repo="$1" title="$2" body_file="$3" labels="$4" milestone="${5:-}"
   local -a args
   args=(issue create -R "$repo" --title "$title")
   if [ -n "$body_file" ] && [ -f "$body_file" ]; then
     args+=(--description "$(cat "$body_file")")
+  fi
+  if [ -n "$milestone" ]; then
+    args+=(--milestone "$milestone")
   fi
   if [ -n "$labels" ]; then
     args+=(--label "$labels")
@@ -832,7 +957,8 @@ _tracker_create_template() {
 # it is scoped to the trusted, operator-authored `custom` template. Only the
 # {owner_repo} placeholder — a safe slug — is substituted into the command
 # string. The arbitrary values (title / body file / labels) are exposed as
-# ENVIRONMENT VARIABLES ($TRACKER_TITLE / $TRACKER_BODY_FILE / $TRACKER_LABELS)
+# ENVIRONMENT VARIABLES ($TRACKER_TITLE / $TRACKER_BODY_FILE / $TRACKER_LABELS /
+# $TRACKER_MILESTONE, the last empty when unset)
 # that the operator references with double-quoted expansions — so they are
 # quoted VALUES at eval time, never re-tokenised as command syntax. A title full
 # of `; rm -rf …` is inert. The custom command is expected to emit the issue URL
@@ -843,7 +969,7 @@ _tracker_create_template() {
 # config authored by the maintainer), not agent/user-supplied free text. Only
 # the arbitrary, untrusted values (title/body/labels) go via env.
 _tracker_create_custom() {
-  local repo="$1" title="$2" body_file="$3" labels="$4"
+  local repo="$1" title="$2" body_file="$3" labels="$4" milestone="${5:-}"
   local tpl
   tpl=$(_tracker_create_template "$repo")
   if [ -z "$tpl" ]; then
@@ -852,12 +978,12 @@ _tracker_create_custom() {
   local cmd="$tpl"
   cmd="${cmd//\{owner_repo\}/$repo}"
   TRACKER_REPO="$repo" TRACKER_TITLE="$title" TRACKER_BODY_FILE="$body_file" TRACKER_LABELS="$labels" \
-    eval "$cmd"
+    TRACKER_MILESTONE="$milestone" eval "$cmd"
 }
 
-# Public: tracker_create <owner/repo> <title> [<body_file>] [<labels_csv>]
+# Public: tracker_create <owner/repo> <title> [<body_file>] [<labels_csv>] [<milestone>]
 tracker_create() {
-  local repo="$1" title="$2" body_file="${3:-}" labels="${4:-}"
+  local repo="$1" title="$2" body_file="${3:-}" labels="${4:-}" milestone="${5:-}"
   if [ -z "$repo" ] || [ -z "$title" ]; then
     return 1
   fi
@@ -867,6 +993,14 @@ tracker_create() {
 
   local kind
   kind=$(tracker_issue_kind "$repo")
+  if command -v _tracker_alias_guard >/dev/null 2>&1; then
+    _tracker_issue_guard "$repo" "$kind" || return 1
+  fi
+  if [ "$kind" = az ]; then
+    _tracker_check_private_refs "$repo" "$title" "$body_file" || return $?
+    if [ -z "$milestone" ]; then milestone=$(_tracker_project_value "$repo" milestone) || milestone=""; fi
+    _tracker_az_create "$repo" "$title" "$body_file" "$labels" "$milestone"; return $?
+  fi
   case "$kind" in
     none)
       # Shape-only mode (tracker.kind=none): no tracker CLI to call. Emit the
@@ -882,21 +1016,36 @@ tracker_create() {
 
   _tracker_check_private_refs "$repo" "$title" "$body_file" || return $?
 
-  local raw rc
-  case "$kind" in
-    gh)     raw=$(_tracker_create_gh     "$repo" "$title" "$body_file" "$labels"); rc=$? ;;
-    glab)   raw=$(_tracker_create_glab   "$repo" "$title" "$body_file" "$labels"); rc=$? ;;
-    custom) raw=$(_tracker_create_custom "$repo" "$title" "$body_file" "$labels"); rc=$? ;;
-    *)      raw=$(_tracker_create_gh     "$repo" "$title" "$body_file" "$labels"); rc=$? ;;  # best-effort default
-  esac
-  if [ $rc -ne 0 ] || [ -z "$raw" ]; then
-    return 1
+  # Opt-in milestone (#1830): an explicit argument wins, else the project's
+  # `tracker.milestone` registry key. With neither, it stays empty and no
+  # adapter adds a milestone flag.
+  if [ -z "$milestone" ]; then
+    milestone=$(_tracker_project_value "$repo" milestone 2>/dev/null) || milestone=""
+    # First line only: the python reader can return a multi-line value that
+    # the yq reader would have cut.
+    milestone=${milestone%%$'\n'*}
   fi
 
-  local result
-  result=$(_tracker_extract_ref_url "$raw")
+  local raw rc
+  case "$kind" in
+    gh)     raw=$(_tracker_create_gh     "$repo" "$title" "$body_file" "$labels" "$milestone"); rc=$? ;;
+    glab)   raw=$(_tracker_create_glab   "$repo" "$title" "$body_file" "$labels" "$milestone"); rc=$? ;;
+    custom) raw=$(_tracker_create_custom "$repo" "$title" "$body_file" "$labels" "$milestone"); rc=$? ;;
+    *)      raw=$(_tracker_create_gh     "$repo" "$title" "$body_file" "$labels" "$milestone"); rc=$? ;;  # best-effort default
+  esac
+  local result=""
+  if [ "$rc" -eq 0 ] && [ -n "$raw" ]; then
+    result=$(_tracker_extract_ref_url "$raw") || result=""
+  fi
   if [ -z "$result" ] || [ "$result" = "null" ]; then
-    return 1
+    case "$kind" in
+      glab|custom) return 1 ;;
+      *)
+        printf 'tracker_create: create failed; checking for a completed issue.\n' >&2
+        result=$(_tracker_recover_create_gh "$repo" "$title") || return 1
+        printf 'tracker_create: recovered existing issue after create failure.\n' >&2
+        ;;
+    esac
   fi
   echo "$result"
 }
@@ -1106,6 +1255,7 @@ _tracker_normalise_list_custom() {
 # kind does not pay for a second registry read.
 _tracker_page_cap_for_kind() {
   case "${1:-}" in
+    az) printf '1000\n' ;;
     glab) printf '100\n' ;;
     *)    printf '0\n' ;;
   esac
@@ -1213,6 +1363,15 @@ tracker_list() {
   # override, else the global block (never cwd, never a session marker).
   local kind
   kind=$(tracker_issue_kind "$repo")
+  if command -v _tracker_alias_guard >/dev/null 2>&1; then
+    _tracker_issue_guard "$repo" "$kind" || return 1
+  fi
+  if [ "$kind" = az ]; then
+    if [ -z "$f_limit" ]; then
+      f_limit=$(_tracker_config_get_or '.tracker.list_default_limit' '30' 2>/dev/null) || f_limit=30
+    fi
+    _tracker_az_list "$repo" "$f_state" "$f_assignee" "$f_author" "$f_labels" "$f_search" "$f_since" "${f_limit:-30}"; return $?
+  fi
   case "$kind" in
     none)
       printf '[]\n'
@@ -1366,6 +1525,12 @@ tracker_label_ensure() {
   fi
   local kind
   kind=$(tracker_issue_kind "$repo")
+  if command -v _tracker_alias_guard >/dev/null 2>&1; then
+    _tracker_issue_guard "$repo" "$kind" || return 1
+  fi
+  if [ "$kind" = az ]; then
+    return 0
+  fi
   case "$kind" in
     gh)   _tracker_label_ensure_gh   "$repo" "$name" "$color" "$desc" ;;
     glab) _tracker_label_ensure_glab "$repo" "$name" "$color" "$desc" ;;
@@ -1833,6 +1998,12 @@ tracker_review_submit() {
 
   local kind
   kind=$(tracker_review_kind "$repo")
+  if command -v _tracker_alias_guard >/dev/null 2>&1; then
+    _tracker_alias_guard "$repo" review "$kind" || return 1
+  fi
+  if [ "$kind" = az ]; then
+    _tracker_az_slice3; return $?
+  fi
   [ "$kind" = "none" ] || _tracker_check_private_refs "$repo" "" "$body_file" || return $?
   case "$kind" in
     none)
@@ -1913,6 +2084,12 @@ tracker_review_at_sha() {
 
   local kind
   kind=$(tracker_review_kind "$repo")
+  if command -v _tracker_alias_guard >/dev/null 2>&1; then
+    _tracker_alias_guard "$repo" review "$kind" || return 1
+  fi
+  if [ "$kind" = az ]; then
+    _tracker_az_slice3; return $?
+  fi
   case "$kind" in
     gh) : ;;
     *)  return 3 ;;   # not verifiable on this forge — see FORGE SUPPORT above
@@ -2012,7 +2189,7 @@ _tracker_merge_normalise_delete_branch() {
 # passed as separate argv array elements (never interpolated into an eval'd
 # string), so neither can be mistaken for a flag or shell syntax.
 _tracker_merge_gh() {
-  local repo="$1" pr="$2" strategy="$3" delete_branch="$4" subject="${5:-}" body_file="${6:-}"
+  local repo="$1" pr="$2" strategy="$3" delete_branch="$4" subject="${5:-}" body_file="${6:-}" head_sha="${7:-}"
   _tracker_check_private_refs "$repo" "$subject" "$body_file" || return $?
   local -a args
   args=(pr merge "$pr" --repo "$repo")
@@ -2029,6 +2206,15 @@ _tracker_merge_gh() {
   # gh defaults the subject itself.
   [ -n "$subject" ] && args+=(--subject "$subject")
   [ -n "$body_file" ] && args+=(--body-file "$body_file")
+  # Optional head binding (AgDR-0336). Empty keeps the previous argv.
+  # A value must be the full object id. The forge then refuses a stale head.
+  if [ -n "$head_sha" ]; then
+    case "$head_sha" in
+      [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
+      *) return 1 ;;
+    esac
+    args+=(--match-head-commit "$head_sha")
+  fi
   gh "${args[@]}" >/dev/null
 }
 
@@ -2134,12 +2320,15 @@ _tracker_merge_resolve_sha() {
   jq -nc --arg sha "${sha:-}" '{sha:$sha}' 2>/dev/null
 }
 
-# Public: tracker_pr_merge <owner/repo> <pr> <strategy> [<delete_branch>]
+# Public: tracker_pr_merge <owner/repo> <pr> <strategy> [<delete_branch> [<subject> [<body_file> [<head_sha>]]]]
 #
 # Merge operations resolve `tracker.review_kind`, with the legacy `tracker.kind`
 # value as the fallback for existing projects.
+# head_sha is optional. Empty keeps the previous call shape. A non-empty
+# value must be 40 hex digits. The gh adapter sends it as --match-head-commit.
+# glab and custom refuse a non-empty value.
 tracker_pr_merge() {
-  local repo="$1" pr="$2" strategy delete_branch subject body_file
+  local repo="$1" pr="$2" strategy delete_branch subject body_file head_sha
   if [ -z "$repo" ] || [ -z "$pr" ]; then
     return 1
   fi
@@ -2163,6 +2352,13 @@ tracker_pr_merge() {
   delete_branch=$(_tracker_merge_normalise_delete_branch "${4:-}")
   subject="${5:-}"
   body_file="${6:-}"
+  head_sha="${7:-}"
+  if [ -n "$head_sha" ]; then
+    case "$head_sha" in
+      [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
+      *) return 1 ;;
+    esac
+  fi
 
   # #1136 fail-safe: a subject/body_file pair is only meaningful together
   # (gh's `--subject` with no `--body-file` still falls back to the
@@ -2181,6 +2377,12 @@ tracker_pr_merge() {
 
   local kind
   kind=$(tracker_review_kind "$repo")
+  if command -v _tracker_alias_guard >/dev/null 2>&1; then
+    _tracker_alias_guard "$repo" review "$kind" || return 1
+  fi
+  if [ "$kind" = az ]; then
+    _tracker_az_slice3; return $?
+  fi
   [ "$kind" = "none" ] || _tracker_check_private_refs "$repo" "$subject" "$body_file" || return $?
   case "$kind" in
     none)
@@ -2193,10 +2395,14 @@ tracker_pr_merge() {
 
   local rc
   case "$kind" in
-    gh)     _tracker_merge_gh     "$repo" "$pr" "$strategy" "$delete_branch" "$subject" "$body_file"; rc=$? ;;
-    glab)   _tracker_merge_glab   "$repo" "$pr" "$strategy" "$delete_branch"; rc=$? ;;
-    custom) _tracker_merge_custom "$repo" "$pr" "$strategy" "$delete_branch"; rc=$? ;;
-    *)      _tracker_merge_gh     "$repo" "$pr" "$strategy" "$delete_branch" "$subject" "$body_file"; rc=$? ;;  # see NOTE above
+    gh)     _tracker_merge_gh     "$repo" "$pr" "$strategy" "$delete_branch" "$subject" "$body_file" "$head_sha"; rc=$? ;;
+    glab)
+      [ -z "$head_sha" ] || return 1
+      _tracker_merge_glab   "$repo" "$pr" "$strategy" "$delete_branch"; rc=$? ;;
+    custom)
+      [ -z "$head_sha" ] || return 1
+      _tracker_merge_custom "$repo" "$pr" "$strategy" "$delete_branch"; rc=$? ;;
+    *)      _tracker_merge_gh     "$repo" "$pr" "$strategy" "$delete_branch" "$subject" "$body_file" "$head_sha"; rc=$? ;;  # see NOTE above
   esac
   if [ $rc -ne 0 ]; then
     return $rc
@@ -2266,7 +2472,7 @@ tracker_check_issues() {
   if [ "$verdict" = "disabled" ]; then
     {
       echo "⚠ GitHub Issues is DISABLED on $repo, but tracker.kind is \"$kind\"."
-      echo "  Issue-creating skills (/feature, /bug, /task, /tickets-batch, /idea, …) will fail."
+      echo "  Issue-creating skills (/feature, /bug, /task, /task --batch, /idea, …) will fail."
       echo "  Enable it (needs admin):  $(tracker_issues_enable_hint "$repo")"
       echo "  Or: Settings → General → Features → Issues."
       echo "  (Tracking elsewhere? Set tracker.kind to linear/jira/none in .claude/project-config.json.)"

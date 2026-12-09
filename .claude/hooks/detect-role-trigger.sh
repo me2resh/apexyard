@@ -37,6 +37,14 @@ INPUT=$(cat)
 
 HOOK_EVENT=$(printf '%s' "$INPUT" | jq -r '.hook_event_name // empty' 2>/dev/null)
 TOOL_NAME=$(printf '%s' "$INPUT" | jq -r '.tool_name // empty' 2>/dev/null)
+case "$TOOL_NAME" in
+  Bash|Edit|Write|MultiEdit|NotebookEdit|'') ;;
+  *)
+    # shellcheck source=/dev/null
+    . "$(dirname "$0")/_lib-fail-closed-json.sh" || exit 2
+    if hook_is_shell_call "$INPUT"; then TOOL_NAME=Bash; fi
+    ;;
+esac
 
 # ---------------------------------------------------------------------------
 # Resolve REPO_ROOT once — needed by lookup_role_class for the role-file
@@ -157,13 +165,12 @@ role_banner_already_fired() {
 #
 #   isolated-work-class → instructs the agent to SPAWN the sub-agent via
 #     the Agent tool with `subagent_type: <slug>`. Used for roles whose
-#     work benefits from isolated context + tool restriction (Head-of-X,
-#     Tech Lead, QA, SRE, Security Auditor, Pen Tester, Data Analyst,
-#     etc.).
+#     work benefits from isolated context + tool restriction (Tech Lead,
+#     QA, SRE, Security Auditor, Pen Tester).
 #
 #   in-flow-class → instructs the agent to ADOPT the persona in-thread.
 #     Used for roles that work tightly alongside the main thread
-#     (Backend / Frontend / Platform Engineer, Product Manager, UI / UX
+#     (Backend / Frontend / Platform Engineer, Product Manager, UI
 #     Designer, Data Engineer).
 #
 # Args:
@@ -230,39 +237,29 @@ detect_path_triggers() {
     esac
   fi
 
-  # Security Auditor — auth / crypto / secrets / .env*
-  # Patterns anchored to path boundaries to avoid matching e.g. "author.tsx" or "myauth".
-  case "$rel" in
-    auth|auth/*|*/auth|*/auth/*|\
-    crypto|crypto/*|*/crypto|*/crypto/*|\
-    secrets|secrets/*|*/secrets|*/secrets/*|\
-    .env|.env.*|*/.env|*/.env.*)
+  # Security Auditor: auth / crypto / secrets / .env*, and the TRUST CHAIN
+  # (me2resh/apexyard#777, #1302): production hooks, settings.json matcher
+  # wiring, git-native hooks and their delegated runners. The one list lives
+  # in _lib-security-paths.sh (me2resh/apexyard#2270). The approval-window
+  # merge gate reads the same list. Over-triggering is cheap (the auditor
+  # no-ops on a false positive). A missing library prints no banner. This
+  # hook is advisory.
+  local sec_class=""
+  if [ -r "$(dirname "$0")/_lib-security-paths.sh" ]; then
+    # shellcheck source=/dev/null
+    . "$(dirname "$0")/_lib-security-paths.sh"
+  fi
+  if command -v security_trigger_path >/dev/null 2>&1; then
+    sec_class=$(security_trigger_path "$rel") || sec_class=""
+  fi
+  case "$sec_class" in
+    sensitive)
       emit_banner \
         "Security Auditor" \
         "roles/security/security-auditor.md" \
         "edit touches security-sensitive path ($rel)"
       ;;
-  esac
-
-  # Security Auditor — the TRUST CHAIN (me2resh/apexyard#777).
-  # The framework's most security-critical code is its own enforcement layer:
-  # the hooks that decide whether an action (esp. a merge) is permitted, and the
-  # settings.json matcher wiring that decides whether a gate fires at all, the
-  # git-native hooks, and the runner they delegate to. These
-  # are NOT auth/crypto/secrets paths, so the trigger above misses them — yet a
-  # subtle bug here (a path-traversal write, a fail-open gate, an injection in
-  # the tracker/broker lib) is exactly what the adversarial security lens is for.
-  # Over-triggering is cheap (the auditor no-ops on a false positive); leaving
-  # trust-chain edits to the generalist review alone is the gap #777 closes.
-  case "$rel" in
-    .claude/hooks/tests/*|*/.claude/hooks/tests/*)
-      # Test fixtures exercise the controls but are not controls themselves.
-      ;;
-    .claude/hooks/*|*/.claude/hooks/*|\
-    .claude/settings.json|*/.claude/settings.json|\
-    .githooks/*|*/.githooks/*|\
-    bin/run-pre-push-checks.sh|*/bin/run-pre-push-checks.sh|\
-    bin/run-configured-pre-push-checks.sh|*/bin/run-configured-pre-push-checks.sh)
+    trust-chain)
       emit_banner \
         "Security Auditor" \
         "roles/security/security-auditor.md" \
@@ -371,6 +368,13 @@ detect_label_triggers() {
 # The known-roles table is hard-coded here (not config-driven) — the role
 # files themselves are upstream framework, and the table mirrors the
 # Activation Table in .claude/rules/role-triggers.md.
+#
+# Each row is `pattern|role file|display name`. The display name is
+# optional: without it the banner title-cases the pattern. AgDR-0301
+# merged eight roles into five receivers. The old titles stay in the
+# table as aliases, so "act as the Head of Product" still resolves. An
+# alias row points to the receiver role file and names the receiver.
+# Keep each alias after its receiver row: the de-dupe is per role file.
 # ---------------------------------------------------------------------------
 ROLES_TABLE='
 qa engineer|roles/engineering/qa-engineer.md
@@ -378,23 +382,23 @@ qa|roles/engineering/qa-engineer.md
 security auditor|roles/security/security-auditor.md
 penetration tester|roles/security/penetration-tester.md
 pen tester|roles/security/penetration-tester.md
-head of security|roles/security/head-of-security.md
 tech lead|roles/engineering/tech-lead.md
 solution architect|roles/architecture/solution-architect.md
-head of engineering|roles/engineering/head-of-engineering.md
 backend engineer|roles/engineering/backend-engineer.md
 frontend engineer|roles/engineering/frontend-engineer.md
 platform engineer|roles/engineering/platform-engineer.md
 sre|roles/engineering/sre.md
-head of product|roles/product/head-of-product.md
 product manager|roles/product/product-manager.md
-product analyst|roles/product/product-analyst.md
-head of design|roles/design/head-of-design.md
 ui designer|roles/design/ui-designer.md
-ux designer|roles/design/ux-designer.md
-head of data|roles/data/head-of-data.md
-data analyst|roles/data/data-analyst.md
 data engineer|roles/data/data-engineer.md
+head of security|roles/security/security-auditor.md|Security Auditor (holds the former Head of Security work)
+head of engineering|roles/engineering/tech-lead.md|Tech Lead (holds the former Head of Engineering work)
+head of product|roles/product/product-manager.md|Product Manager (holds the former Head of Product work)
+product analyst|roles/product/product-manager.md|Product Manager (holds the former Product Analyst work)
+head of design|roles/design/ui-designer.md|UI Designer (holds the former Head of Design work)
+ux designer|roles/design/ui-designer.md|UI Designer (holds the former UX Designer work)
+head of data|roles/data/data-engineer.md|Data Engineer (holds the former Head of Data work)
+data analyst|roles/data/data-engineer.md|Data Engineer (holds the former Data Analyst work)
 '
 
 detect_prompt_triggers() {
@@ -415,7 +419,7 @@ detect_prompt_triggers() {
   # mentions "QA Engineer" we'll fire on the longer phrase before the
   # bare "qa" form catches it.
   local fired=""
-  while IFS='|' read -r pattern file; do
+  while IFS='|' read -r pattern file alias_display; do
     [ -z "$pattern" ] && continue
 
     # Skip roles we've already fired for in this prompt (de-dupe).
@@ -437,8 +441,13 @@ detect_prompt_triggers() {
 
     if [ "$hit" = "1" ]; then
       # Capitalise the pattern for the display name (simple title-case).
+      # An alias row (AgDR-0301) carries the receiver's display name.
       local display
-      display=$(printf '%s' "$pattern" | awk '{for(i=1;i<=NF;i++)$i=toupper(substr($i,1,1)) substr($i,2);print}')
+      if [ -n "$alias_display" ]; then
+        display="$alias_display"
+      else
+        display=$(printf '%s' "$pattern" | awk '{for(i=1;i<=NF;i++)$i=toupper(substr($i,1,1)) substr($i,2);print}')
+      fi
       emit_banner \
         "$display" \
         "$file" \

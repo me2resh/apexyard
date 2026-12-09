@@ -1,0 +1,254 @@
+{
+  "specVersion": "0.1",
+  "id": "plan-apexyard-release-candidates",
+  "revision": 1,
+  "project": {
+    "id": "apexyard"
+  },
+  "title": "Release candidates: test each framework release before it ships",
+  "intent": "Every framework release is cut first as a release candidate. Ops repositories that opt in test it in real use. The final release then ships the same content without a rebuild. An ops repository can update to a candidate and back off it through one supported path. That path runs every migration the candidate needs: the update chain, hooks, the settings merge, the adapter reconcile and the sub-packs. Stable users see no candidate unless they opt in.",
+  "outcomes": [
+    {
+      "id": "o1-rc-cut",
+      "title": "Each release is cut first as a candidate with its own tag, pre-release entry, assets and sub-packs, and the stable channel does not change.",
+      "intent": "The owner can test the exact release content before any stable user receives it."
+    },
+    {
+      "id": "o2-promote-unchanged",
+      "title": "The final release comes from the last candidate with the same content, and only after the promotion criteria pass.",
+      "intent": "What the owner tested is what ships."
+    },
+    {
+      "id": "o3-update-to-rc",
+      "title": "/update moves an ops repository from any supported stable release to a candidate and runs every migration the candidate needs.",
+      "intent": "A candidate gets tested through the same path that a final release uses."
+    },
+    {
+      "id": "o4-back-off",
+      "title": "/update moves an ops repository from a candidate back to the last stable release, or forward to the final release.",
+      "intent": "Testing a candidate is safe, because the way back is one supported command."
+    },
+    {
+      "id": "o5-rc-aware-signals",
+      "title": "The drift banner, the CLI version and the doctor report show the candidate state correctly.",
+      "intent": "An operator always knows whether the ops repository runs a candidate, and what to do next."
+    },
+    {
+      "id": "o6-install-rc",
+      "title": "Each install path can install a named candidate, and the default install stays on the latest stable release.",
+      "intent": "The install paths get tested on a candidate before a final release depends on them."
+    },
+    {
+      "id": "o7-release-smoke-matrix",
+      "title": "The release smoke runs the full update matrix against each candidate before promotion.",
+      "intent": "Each candidate proves both update directions on local test data before an owner tests it in real use."
+    }
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac1-1",
+      "outcomeId": "o1-rc-cut",
+      "statement": "The release skill cuts a candidate from the release branch. The candidate tag follows the D1 naming and points at the release branch tip."
+    },
+    {
+      "id": "ac1-2",
+      "outcomeId": "o1-rc-cut",
+      "statement": "Each candidate has a GitHub pre-release entry. The latest stable release stays the repository's latest release."
+    },
+    {
+      "id": "ac1-3",
+      "outcomeId": "o1-rc-cut",
+      "statement": "Each candidate gets the CLI archive, its checksum, the installer, the formula file and the npm tarball from the build path of a final release."
+    },
+    {
+      "id": "ac1-4",
+      "outcomeId": "o1-rc-cut",
+      "statement": "The candidate tree carries a fresh sub-pack extraction that passes the leak smoke test. The extraction also runs for each final tag that CI pushes."
+    },
+    {
+      "id": "ac1-5",
+      "outcomeId": "o1-rc-cut",
+      "statement": "A candidate never changes main, the stable tags, the latest npm dist-tag or the Homebrew formula."
+    },
+    {
+      "id": "ac1-6",
+      "outcomeId": "o1-rc-cut",
+      "statement": "A fix found during a candidate lands on dev through a normal PR. The next candidate number carries it, and no candidate tag moves."
+    },
+    {
+      "id": "ac1-7",
+      "outcomeId": "o1-rc-cut",
+      "statement": "The release process document and the release skill describe the candidate cut, the fix loop and the withdrawal of a candidate."
+    },
+    {
+      "id": "ac1-8",
+      "outcomeId": "o1-rc-cut",
+      "statement": "The owner decides D1 to D5 in AgDR-0340. Each decision is recorded before the first slice that depends on it merges."
+    },
+    {
+      "id": "ac2-1",
+      "outcomeId": "o2-promote-unchanged",
+      "statement": "The final release tag has the same Git tree as the last candidate tag. The tag workflow fails closed when the trees differ."
+    },
+    {
+      "id": "ac2-2",
+      "outcomeId": "o2-promote-unchanged",
+      "statement": "Promotion changes no framework file. Only the version stamps in the CLI assets differ from the last candidate's assets."
+    },
+    {
+      "id": "ac2-3",
+      "outcomeId": "o2-promote-unchanged",
+      "statement": "The release PR records a result for each D3 promotion criterion. A failed or missing result blocks the promotion."
+    },
+    {
+      "id": "ac2-4",
+      "outcomeId": "o2-promote-unchanged",
+      "statement": "The changelog follows the D4 decision. The final changelog section lists every change in the last candidate."
+    },
+    {
+      "id": "ac2-5",
+      "outcomeId": "o2-promote-unchanged",
+      "statement": "After promotion, the candidate pre-release links to the final release. The main to dev sync runs as for any release."
+    },
+    {
+      "id": "ac3-1",
+      "outcomeId": "o3-update-to-rc",
+      "statement": "/update accepts an explicit candidate target and the D2 opt-in. Without either, /update never offers or applies a candidate."
+    },
+    {
+      "id": "ac3-2",
+      "outcomeId": "o3-update-to-rc",
+      "statement": "The version anchor, the file update engine and the migration chain accept candidate versions. One shared helper ranks a candidate below its final release."
+    },
+    {
+      "id": "ac3-3",
+      "outcomeId": "o3-update-to-rc",
+      "statement": "The update to a candidate writes framework files and hooks and merges settings.json with the security confirmation. It keeps every adopter-owned file."
+    },
+    {
+      "id": "ac3-4",
+      "outcomeId": "o3-update-to-rc",
+      "statement": "The update walks the migration chain to the candidate's core version. It then writes the exact candidate tag to the version anchor."
+    },
+    {
+      "id": "ac3-5",
+      "outcomeId": "o3-update-to-rc",
+      "statement": "The update reconciles an installed Codex adapter, the opencode command wrappers and the declared portfolio adapters. A reconcile failure fails the update."
+    },
+    {
+      "id": "ac3-6",
+      "outcomeId": "o3-update-to-rc",
+      "statement": "A test updates a fixture ops repository from the latest stable release to a candidate. It checks files, settings, hooks, migrations, the anchor and adapters."
+    },
+    {
+      "id": "ac3-7",
+      "outcomeId": "o3-update-to-rc",
+      "statement": "A test updates a fixture from an older stable release straight to a candidate. Each intermediate migration runs once, in version order."
+    },
+    {
+      "id": "ac3-8",
+      "outcomeId": "o3-update-to-rc",
+      "statement": "A test updates a fixture from one candidate to the next candidate of the same version. A changed migration script runs again, and an unchanged one does not."
+    },
+    {
+      "id": "ac3-9",
+      "outcomeId": "o3-update-to-rc",
+      "statement": "The update steps live in one script. /update, apexyard update and the release smoke all run that script."
+    },
+    {
+      "id": "ac3-10",
+      "outcomeId": "o3-update-to-rc",
+      "statement": "After the update, the sub-pack bundles under marketplace/ match the candidate's extraction. The update publishes no sub-pack."
+    },
+    {
+      "id": "ac4-1",
+      "outcomeId": "o4-back-off",
+      "statement": "One /update command moves a candidate ops repository back to the last stable release. Framework files, hooks and settings then match that release, and adopter edits stay."
+    },
+    {
+      "id": "ac4-2",
+      "outcomeId": "o4-back-off",
+      "statement": "Each migration that a candidate adds is safe to leave applied, or it has a revert script. The back-off runs each revert script."
+    },
+    {
+      "id": "ac4-3",
+      "outcomeId": "o4-back-off",
+      "statement": "The back-off writes the stable tag to the version anchor and reconciles the adapters. A later update to a candidate works from that state."
+    },
+    {
+      "id": "ac4-4",
+      "outcomeId": "o4-back-off",
+      "statement": "A failed update to a candidate follows the D5 decision. The operator sees the version that remains and the exact retry command."
+    },
+    {
+      "id": "ac4-5",
+      "outcomeId": "o4-back-off",
+      "statement": "A test moves a fixture from stable to a candidate and back to stable. Framework files, settings.json, hook wiring and the anchor then match the stable release."
+    },
+    {
+      "id": "ac4-6",
+      "outcomeId": "o4-back-off",
+      "statement": "A test moves a fixture from a candidate to its final release. No framework file changes, no migration runs again, and the anchor names the final tag."
+    },
+    {
+      "id": "ac4-7",
+      "outcomeId": "o4-back-off",
+      "statement": "A test moves a fixture from a withdrawn candidate to the next real release. The migration chain starts from the candidate's stable base."
+    },
+    {
+      "id": "ac5-1",
+      "outcomeId": "o5-rc-aware-signals",
+      "statement": "The drift banner reads the version anchor first. An ops repository on a candidate sees a newer candidate, the final release or a withdrawal."
+    },
+    {
+      "id": "ac5-2",
+      "outcomeId": "o5-rc-aware-signals",
+      "statement": "An ops repository that has not opted in never sees a candidate in the drift banner. It sees the final release after promotion."
+    },
+    {
+      "id": "ac5-3",
+      "outcomeId": "o5-rc-aware-signals",
+      "statement": "apexyard --version and apexyard doctor show a candidate version with its candidate label. Doctor warns when the final release of that candidate exists."
+    },
+    {
+      "id": "ac5-4",
+      "outcomeId": "o5-rc-aware-signals",
+      "statement": "Hooks, skills, scripts and workflows compare versions through the shared helper only. Tests cover candidate, final and older-release order."
+    },
+    {
+      "id": "ac6-1",
+      "outcomeId": "o6-install-rc",
+      "statement": "The curl installer, the npm launcher and apexyard init each install a named candidate. The new ops repository records the exact candidate tag in its anchor."
+    },
+    {
+      "id": "ac6-2",
+      "outcomeId": "o6-install-rc",
+      "statement": "Without a named version, every install path installs the latest stable release. The npm package publishes a candidate under the next dist-tag only."
+    },
+    {
+      "id": "ac6-3",
+      "outcomeId": "o6-install-rc",
+      "statement": "The Homebrew formula never points at a candidate. The getting-started guide gives the candidate install step for each install path."
+    },
+    {
+      "id": "ac7-1",
+      "outcomeId": "o7-release-smoke-matrix",
+      "statement": "The release smoke covers stable to candidate, candidate to stable, older stable to candidate, and candidate to final. Each stage runs the shared update script."
+    },
+    {
+      "id": "ac7-2",
+      "outcomeId": "o7-release-smoke-matrix",
+      "statement": "The release smoke installs the candidate through each live install path. It checks the anchor, the hook wiring and the doctor result."
+    },
+    {
+      "id": "ac7-3",
+      "outcomeId": "o7-release-smoke-matrix",
+      "statement": "The release smoke runs in CI for each candidate tag and records its result on the pre-release entry. A failed result blocks promotion."
+    },
+    {
+      "id": "ac7-4",
+      "outcomeId": "o7-release-smoke-matrix",
+      "statement": "The release smoke uses local test data and creates no remote repository. The slice PR records the added CI time."
+    }
+  ]
+}

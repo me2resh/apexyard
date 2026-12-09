@@ -163,6 +163,34 @@ run_case "Bug with Given / When / Then + Repro → pass" \
   0 "" \
   "gh issue create --title '[Bug] logout not clearing session' --body \"$BUG_OK_BODY\""
 
+# Both Bug headings remain valid. Repro remains required.
+BUG_SCENARIOS_BODY="${BUG_OK_BODY/## Given \/ When \/ Then/## Scenarios}"
+run_case "Bug with Scenarios only passes" \
+  0 "" \
+  "gh issue create --title '[Bug] new heading' --body \"$BUG_SCENARIOS_BODY\""
+run_case "Bug with neither heading blocks" \
+  2 "missing section: ## Scenarios|Given / When / Then" \
+  "gh issue create --title '[Bug] no scenario' --body '## Repro
+1. Trigger the bug.'"
+run_case "Bug with empty Scenarios blocks" \
+  2 "empty section: ## Scenarios|Given / When / Then" \
+  "gh issue create --title '[Bug] empty scenario' --body '## Scenarios
+
+## Repro
+1. Trigger the bug.'"
+run_case "Bug with empty Scenarios and valid old heading passes" \
+  0 "" \
+  "gh issue create --title '[Bug] both headings' --body \"## Scenarios
+
+$BUG_OK_BODY\""
+run_case "Bug with Scenarios but no Repro blocks" \
+  2 "missing section: ## Repro" \
+  "gh issue create --title '[Bug] no repro' --body '## Scenarios
+Scenario: expected result
+  Given a user
+  When the user acts
+  Then the result is correct'"
+
 # --- Bug: heading variant — no spaces around slashes -----------------------
 BUG_OK_COMPACT='## Given/When/Then
 Given X

@@ -14,7 +14,7 @@ set -u
 
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 GENERATOR="$ROOT/bin/sync-codex-adapter.sh"
-SKILL="$ROOT/.claude/skills/update/SKILL.md"
+SKILL="$ROOT/.claude/skills/update/scripts/update.sh"
 TMPROOT=$(mktemp -d "${TMPDIR:-/tmp}/update-codex-reconcile.XXXXXX")
 trap 'rm -rf "$TMPROOT"' EXIT
 
@@ -123,16 +123,16 @@ else
   pass "explicit reconciliation propagates generator failure"
 fi
 
-call_count=$(grep -c '^reconcile_installed_codex_adapter ||' "$SKILL")
-early_call=$(grep -n '^reconcile_installed_codex_adapter ||' "$SKILL" | head -n 1 | cut -d: -f1)
-current_report=$(grep -n 'echo "Fork is up to date with upstream/main' "$SKILL" | head -n 1 | cut -d: -f1)
-late_heading=$(grep -n '^### 8d\. Reconcile an installed Codex adapter' "$SKILL" | cut -d: -f1)
-final_heading=$(grep -n '^### 9\. Final state' "$SKILL" | cut -d: -f1)
+call_count=$(grep -c '^  *reconcile_installed_codex_adapter ||' "$SKILL")
+early_call=$(grep -n '^  reconcile || exit 1' "$SKILL" | head -n 1 | cut -d: -f1)
+current_report=$(grep -n "echo 'Fork is up to date with upstream/main" "$SKILL" | head -n 1 | cut -d: -f1)
+late_heading=$(grep -n '^reconcile || exit 1' "$SKILL" | cut -d: -f1)
+final_heading=$(grep -n "^printf 'Synced to" "$SKILL" | cut -d: -f1)
 
-if [ "$call_count" -eq 2 ]; then
-  pass "skill has exactly two strict reconciliation call sites"
+if [ "$call_count" -eq 1 ]; then
+  pass "runner has one strict reconciliation function"
 else
-  fail "skill has exactly two strict reconciliation call sites" "found $call_count"
+  fail "runner has one strict reconciliation function" "found $call_count"
 fi
 if [ -n "$early_call" ] && [ -n "$current_report" ] && [ "$early_call" -lt "$current_report" ]; then
   pass "already-current path reconciles before reporting success"

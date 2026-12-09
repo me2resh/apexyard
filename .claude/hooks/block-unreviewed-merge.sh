@@ -45,6 +45,10 @@
 # The typed /approve-merge path omits approval_channel and stays at
 # skill_version=2. Carry-over rules are the same for both.
 #
+# When no CEO marker exists, an approval window (me2resh/apexyard#2270,
+# AgDR-0341) can stand in for it. approval_window_gate in
+# _lib-approval-window.sh checks every window condition and fails closed.
+#
 # Other fields (approved_at, approval_summary) are written by the skill
 # or the menu hook. The menu path checks them. The typed path does not.
 #
@@ -465,6 +469,10 @@ REX_SHA=$(tr -d '[:space:]' < "$REX_APPROVAL")
 # merge-tree mismatch all fall through to the ordinary stale-marker block
 # below. No agent writes a marker for this. The gate decides on its own,
 # from state a local file write cannot fabricate.
+# #2192: a conflict-free rebase also carries over when the new head descends from
+# the base tip and its tree equals an isolated merge-tree of REX_SHA and
+# that tip (off with merge.rebase_carry_over: false). Every carry-over also
+# needs equal change fingerprints and prints an EVIDENCE line. AgDR-0330.
 _CARRY_OVER="false"
 if [ -n "$REX_SHA" ] && [ -n "$CURRENT_SHA" ] && [ "$REX_SHA" != "$CURRENT_SHA" ] \
    && command -v rex_approval_carries_over >/dev/null 2>&1; then
@@ -472,6 +480,12 @@ if [ -n "$REX_SHA" ] && [ -n "$CURRENT_SHA" ] && [ "$REX_SHA" != "$CURRENT_SHA" 
   # the CEO check below (#1796).
   rex_approval_carries_over "${CMD_REPO:-}" "$REX_SHA" "$CURRENT_SHA" "${BASE_REF_NAME:-}" >/dev/null
   _CARRY_OVER="${_REX_CARRY_LAST:-unknown}"
+  # Evidence line (#2192): the update kind and both change fingerprints.
+  if [ "$_CARRY_OVER" = "true" ]; then
+    # EVIDENCE, not NOTE: a NOTE on a pass reads as "not verified" to
+    # apexyard-pr-status, and this line is verified evidence.
+    printf 'EVIDENCE: Rex approval carries over (%s).\n' "${_REX_CARRY_EVIDENCE:-no evidence recorded}" >&2
+  fi
 fi
 if [ "$_CARRY_OVER" = "timeout" ]; then
   # apexyard_gh already printed the BLOCKED timeout line (#1796).
@@ -647,6 +661,30 @@ MSG
       CEO_SKILL_VERSION="$_inline_skill_version"
     fi
   fi
+  # --- Approval window branch (me2resh/apexyard#2270, AgDR-0341) ---
+  # No per-PR human marker. A human approval window can stand in for it
+  # only when approval_window_gate proves every condition: an active window
+  # for this exact repo, the repo opted in, Rex at the current HEAD (no
+  # carry-over) in the marker AND in a posted forge review, a merge command
+  # pinned with --match-head-commit, green CI, not behind, not release or
+  # sync, no excluded path, Hakim's posted approval for a security trigger
+  # path, and a pre-merge QA PASS when works_check is required.
+  # rc 0 allows and writes evidence. rc 2 blocks with a reason. rc 1
+  # (no window) and a missing library fall through to the block below.
+  # block-merge-on-red-ci.sh still runs as its own gate.
+  if [ "$_INLINE_CEO_MARKER" != "valid" ] && [ -r "$HOOK_DIR/_lib-approval-window.sh" ]; then
+    # shellcheck source=/dev/null
+    if . "$HOOK_DIR/_lib-approval-window.sh" && command -v approval_window_gate >/dev/null 2>&1; then
+      approval_window_gate "$MARKER_HOME" "${CMD_REPO:-}" "$PR_NUMBER" "$CURRENT_SHA" "$REX_SHA" "$COMMAND"
+      _AW_RC=$?
+      if [ "$_AW_RC" -eq 0 ]; then
+        exit 0
+      fi
+      if [ "$_AW_RC" -ne 1 ]; then
+        exit 2
+      fi
+    fi
+  fi
   if [ "$_INLINE_CEO_MARKER" != "valid" ]; then
     cat >&2 <<MSG
 BLOCKED: PR #${PR_NUMBER} has Rex approval but no ${APPROVER_TITLE} approval marker.
@@ -807,6 +845,9 @@ if [ -n "$CEO_SHA" ] && [ -n "$CURRENT_SHA" ] && [ "$CEO_SHA" != "$CURRENT_SHA" 
   # and base match (#1796).
   rex_approval_carries_over "${CMD_REPO:-}" "$CEO_SHA" "$CURRENT_SHA" "${BASE_REF_NAME:-}" >/dev/null
   _CEO_CARRY_OVER="${_REX_CARRY_LAST:-unknown}"
+  if [ "$_CEO_CARRY_OVER" = "true" ]; then
+    printf 'EVIDENCE: %s approval carries over (%s).\n' "$APPROVER_TITLE" "${_REX_CARRY_EVIDENCE:-no evidence recorded}" >&2
+  fi
 fi
 if [ "$_CEO_CARRY_OVER" = "timeout" ]; then
   # apexyard_gh already printed the BLOCKED timeout line (#1796).

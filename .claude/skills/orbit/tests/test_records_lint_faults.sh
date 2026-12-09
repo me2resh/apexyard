@@ -100,6 +100,9 @@ git -C "$sb" commit -qm base
 git -C "$sb" update-ref refs/remotes/origin/dev HEAD
 git -C "$sb" checkout -qb "orbit/${plan#plan-}-cycle"
 expect "own initiative no changed records" 0 "records-lint: OK"
+# Record the slice Ship plan in the documented Plan notes file.
+printf '\n## Ship plan: slice-demo-o1\n\ninvisible: behind a flag\n' >> "$orbit_root/plans/$plan.notes.md"
+expect "Ship plan in Plan notes on an orbit branch" 0 "records-lint: OK"
 set_why "Changed reason."
 jq '.planId = "plan-other"' "$slice" > "$slice.t" && mv "$slice.t" "$slice"
 expect "cross initiative slice" 15 "Record belongs to another initiative."

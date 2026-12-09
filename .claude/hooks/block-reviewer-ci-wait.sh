@@ -63,7 +63,7 @@ printf '%s' "$INPUT" | jq -e '
   (.tool_input.command | type == "string") and
   ([.agent_type, .agent_id, .session_id] | all(. == null or type == "string"))
 ' >/dev/null 2>&1 || exit 0
-SESSION="${SESSION:-${CLAUDE_CODE_SESSION_ID:-}}"
+SESSION="${SESSION:-${CLAUDE_CODE_SESSION_ID:-${APEXYARD_SESSION_ID:-}}}"
 
 HOOK_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)
 if [ -f "$HOOK_DIR/_lib-review-markers.sh" ]; then

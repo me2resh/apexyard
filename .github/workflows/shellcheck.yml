@@ -37,6 +37,9 @@ jobs:
       - name: Run ShellCheck
         uses: ludeeus/action-shellcheck@00cae500b08a931fb5698e11e79bfbd38e612a38 # 2.0.0
         with:
+          # Pin the ShellCheck binary. Without this input the action downloads
+          # the latest stable release, and a new release fails every PR (#2206). Decided by AgDR-0332.
+          version: v0.12.0
           scandir: "./.claude/hooks"
           severity: warning
           ignore_paths: >-

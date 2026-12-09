@@ -165,6 +165,24 @@ printf '%s\n' 'acme/app#9:rex' > "$NOLIB/.claude/session/active-reviewer"
 run_nolib "lib missing, any caller with a marker: commit blocked (old behaviour)" "$(payload backend-engineer a1 'git commit -m x')" blocked
 rm -f "$NOLIB/.claude/session/active-reviewer"
 
+# --- 9. APEXYARD_SESSION_ID fallback when CLAUDE_CODE_SESSION_ID is unset (#2168) ---
+unset CLAUDE_CODE_SESSION_ID
+export APEXYARD_SESSION_ID="agy-sess-1"
+AGY_M=$(active_reviewer_marker_path "$TMP" "" "acme/app" 11 rex)
+case "$AGY_M" in "$TMP/.claude/session/active-reviewers/agy-sess-1/"*) check "APEXYARD_SESSION_ID keys per-review marker when CLAUDE_CODE_SESSION_ID is unset" ok ;; *) check "APEXYARD_SESSION_ID keys per-review marker when CLAUDE_CODE_SESSION_ID is unset" no "$AGY_M" ;; esac
+mkdir -p "$(dirname "$AGY_M")"
+printf '%s\n' 'acme/app#11:rex' > "$AGY_M"
+expect_eq "APEXYARD_SESSION_ID untyped sub-agent with marker is reviewer" "$(review_caller_class '{"agent_id":"a2"}' "$TMP")" reviewer
+run_hook "APEXYARD_SESSION_ID reviewer commit is blocked" "$(payload code-reviewer a2 'git commit -m x')" blocked
+run_hook "APEXYARD_SESSION_ID main commit is allowed" "$(payload '' '' 'git commit -m x')" allowed
+APEXYARD_SESSION_ID="agy-sess-other" expect_eq "another APEXYARD_SESSION_ID does not see agy-sess-1 marker" "$(APEXYARD_SESSION_ID="agy-sess-other" review_caller_class '{"agent_id":"a2"}' "$TMP")" untyped-agent
+(cd "$TMP" && "$TMP/.claude/hooks/clear-active-reviewer-marker.sh" >/dev/null 2>&1)
+[ ! -f "$AGY_M" ] && check "SessionStart clears APEXYARD_SESSION_ID active-reviewer marker" ok || check "SessionStart clears APEXYARD_SESSION_ID active-reviewer marker" no "still exists"
+export CLAUDE_CODE_SESSION_ID="claude-wins"
+BOTH_M=$(active_reviewer_marker_path "$TMP" "" "acme/app" 11 rex)
+case "$BOTH_M" in "$TMP/.claude/session/active-reviewers/claude-wins/"*) check "CLAUDE_CODE_SESSION_ID takes precedence over APEXYARD_SESSION_ID" ok ;; *) check "CLAUDE_CODE_SESSION_ID takes precedence over APEXYARD_SESSION_ID" no "$BOTH_M" ;; esac
+unset CLAUDE_CODE_SESSION_ID APEXYARD_SESSION_ID
+
 echo
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]

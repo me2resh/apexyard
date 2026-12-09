@@ -4,7 +4,7 @@ description: Write a feature spec or PRD from a problem statement or feature ide
 argument-hint: "<feature or problem statement>"
 ---
 
-# /write-spec — Feature Specification
+# /write-spec: Feature Specification
 
 Writing: read docs/skills/shared/writing-rule.md before you write a durable artifact.
 
@@ -12,9 +12,9 @@ Write a feature specification or product requirements document (PRD).
 
 ## Activated role
 
-When `/write-spec` runs, activate the **[Product Manager](../../../roles/product/product-manager.md)** role — they own PRD creation, user stories, and acceptance criteria. For roadmap-level prioritisation calls, escalate to the **[Head of Product](../../../roles/product/head-of-product.md)**.
+When `/write-spec` runs, activate the **[Product Manager](../../../roles/product/product-manager.md)** role. They own PRD creation, user stories, and acceptance criteria. For roadmap-level prioritisation calls, escalate to the **human approver** (AgDR-0301).
 
-Design-heavy features should also involve the **[UX Designer](../../../roles/design/ux-designer.md)** (for user flows) and the **[UI Designer](../../../roles/design/ui-designer.md)** (for component specs) once the PRD has a problem statement. Technical feasibility review happens at the Tech Design phase, not here — the `/write-spec` output hands off to the [Tech Lead](../../../roles/engineering/tech-lead.md) who activates for Phase 2.
+Design-heavy features should also involve the **[UI Designer](../../../roles/design/ui-designer.md)** (for user flows and component specs) once the PRD has a problem statement. Technical feasibility review happens at the Tech Design phase, not here: the `/write-spec` output hands off to the [Tech Lead](../../../roles/engineering/tech-lead.md) who activates for Phase 2.
 
 See [`.claude/rules/role-triggers.md`](../../rules/role-triggers.md) for the full activation protocol.
 
@@ -36,19 +36,19 @@ Accept any of: a feature name, a problem statement, a user request, or a vague i
 
 Ask conversationally:
 
-- **User problem** — what problem does this solve? Who experiences it?
-- **Target users** — which user segment(s)?
-- **Success metrics** — how will we know this worked?
-- **Constraints** — technical, timeline, dependencies?
-- **Prior art** — has this been attempted before?
+- **User problem**: what problem does this solve? Who experiences it?
+- **Target users**: which user segment(s)?
+- **Success metrics**: how will we know this worked?
+- **Constraints**: technical, timeline, dependencies?
+- **Prior art**: has this been attempted before?
 
 ### 3. Pull Context from Connected Tools
 
 If the project has integrations available:
 
-- **GitHub Issues** (the default tracker) — search for related issues, epics, or features in the project's repo. Teams using other trackers (Linear, Jira) can substitute the equivalent search.
-- **Notion / Confluence** — search for related research, specs, or design docs
-- **Figma** — pull related mockups or wireframes
+- **GitHub Issues** (the default tracker): search for related issues, epics, or features in the project's repo. Teams using other trackers (Linear, Jira) can substitute the equivalent search.
+- **Notion / Confluence**: search for related research, specs, or design docs
+- **Figma**: pull related mockups or wireframes
 
 ### 4. Generate the PRD
 
@@ -94,14 +94,25 @@ The PRD should include:
 
 The list above is illustrative. Use the resolved template's Required and Conditional guidance. Do not add an empty conditional section only because it appears in this example.
 
-### 5. Review and Iterate
+### 5. Check Traceability
+
+Run the PRD-only traceability check after you save the draft. Resolve the ApexYard ops fork first, as `docs/skills/shared/ops-root.md` describes. A managed-project clone has no `bin/` folder, so do not use the current repository root:
+
+```bash
+ops_root=$(p="${APEXYARD_OPS_PIN_DIR:-$HOME/.claude/apexyard}/ops-root-${CLAUDE_CODE_SESSION_ID:-}"; r=""; [ -z "${APEXYARD_OPS_DISABLE_PIN:-}" ] && [ -f "$p" ] && IFS= read -r r < "$p"; [ -f "$r/.claude/hooks/_lib-ops-root.sh" ] || { r="$PWD"; while [ -n "$r" ] && [ ! -f "$r/.claude/hooks/_lib-ops-root.sh" ]; do r=${r%/*}; done; }; [ -f "$r/.claude/hooks/_lib-ops-root.sh" ] && . "$r/.claude/hooks/_lib-ops-root.sh" && resolve_ops_root) && [ -n "$ops_root" ] || { echo "No ops root. See docs/skills/shared/ops-root.md." >&2; exit 1; }
+"$ops_root/bin/check-traceability.sh" --prd '<prd-path>'
+```
+
+The check confirms that every user story has a requirement and that every requirement serves a user story. Report each `BLOCK` line to the author as a gap to fix. Report each `WARN` line as advice. The check is advisory. Continue the skill when it exits non-zero. See me2resh/apexyard#1749.
+
+### 6. Review and Iterate
 
 After generating the draft: ask if sections need adjustment, offer follow-ups.
 
-### 6. Create the Tracking Ticket
+### 7. Create the Tracking Ticket
 
 Offer to create an epic / feature ticket in the team's tracker with the PRD content.
 
 ---
 
-*Part of [ApexYard](https://github.com/me2resh/apexyard) — multi-project SDLC framework for Claude Code · MIT.*
+*Part of [ApexYard](https://github.com/me2resh/apexyard): multi-project SDLC framework for Claude Code · MIT.*

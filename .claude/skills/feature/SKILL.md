@@ -5,7 +5,7 @@ argument-hint: "<short title of the feature>"
 allowed-tools: Bash, Read, Write
 ---
 
-# /feature — Create a Feature Request Ticket
+# /feature: Create a Feature Request Ticket
 
 Writing: read docs/skills/shared/writing-rule.md before you write a durable artifact.
 
@@ -13,7 +13,7 @@ Creates a structured GitHub Issue for a new feature with a user story, acceptanc
 
 ## Path resolution
 
-Read the registry path via `portfolio_registry`, the per-project docs dir via `portfolio_projects_dir`, and the ideas backlog via `portfolio_ideas_backlog` — all from `.claude/hooks/_lib-portfolio-paths.sh`. Source the helper at the top of any bash block that touches those paths:
+Read the registry path via `portfolio_registry`, the per-project docs dir via `portfolio_projects_dir`, and the ideas backlog via `portfolio_ideas_backlog`: all from `.claude/hooks/_lib-portfolio-paths.sh`. Source the helper at the top of any bash block that touches those paths:
 
 ```bash
 source "$(git rev-parse --show-toplevel)/.claude/hooks/_lib-read-config.sh"
@@ -21,7 +21,7 @@ source "$(git rev-parse --show-toplevel)/.claude/hooks/_lib-portfolio-paths.sh"
 registry=$(portfolio_registry)
 ```
 
-Defaults match today's single-fork layout (`./apexyard.projects.yaml`, `./projects`, `./projects/ideas-backlog.md`). Adopters in split-portfolio mode override the `portfolio.{registry, projects_dir, ideas_backlog}` keys in `.claude/project-config.json`. Don't hardcode literal `apexyard.projects.yaml` or `projects/` paths in bash blocks — the helper resolves whichever mode the adopter is in. See `docs/multi-project.md`.
+Defaults match today's single-fork layout (`./apexyard.projects.yaml`, `./projects`, `./projects/ideas-backlog.md`). Adopters in split-portfolio mode override the `portfolio.{registry, projects_dir, ideas_backlog}` keys in `.claude/project-config.json`. Don't hardcode literal `apexyard.projects.yaml` or `projects/` paths in bash blocks. The helper resolves whichever mode the adopter is in. See `docs/multi-project.md`.
 
 ## Usage
 
@@ -33,7 +33,7 @@ Defaults match today's single-fork layout (`./apexyard.projects.yaml`, `./projec
 
 ## Process
 
-### 0. Write the active-issue-skill marker (REQUIRED — me2resh/apexyard#268)
+### 0. Write the active-issue-skill marker (REQUIRED: me2resh/apexyard#268)
 
 Before any `gh issue create` (or other tracker CLI), write this skill's name to the active-issue-skill marker so `require-skill-for-issue-create.sh` lets the command through. At skill entry:
 
@@ -78,7 +78,7 @@ What's the feature? Give me a short title.
 
 ### 3. Gather details (one question at a time)
 
-Ask conversationally — do NOT batch all questions. Wait for each answer before asking the next.
+Ask conversationally. Do NOT batch all questions. Wait for each answer before asking the next.
 
 **a) User Story**
 
@@ -93,10 +93,23 @@ If the user gives a casual answer ("users should be able to upload photos"), res
 
 ```
 What are the acceptance criteria? List the specific things that must be true when this is done.
-(You can write them as bullet points — I'll format them as checkboxes.)
+(You can write them as bullet points. I'll format them as checkboxes.)
 ```
 
-**c) Design Notes**
+**c) Scenarios**
+
+```
+For each acceptance criterion, describe at least one scenario:
+- Given: what is the starting state?
+- When: what action happens?
+- Then: what is the expected result?
+```
+
+Follow the format in `docs/skills/shared/scenarios.md`.
+Write at least one scenario for each acceptance criterion.
+If the user gives a casual description, write it as Given/When/Then lines and confirm.
+
+**d) Design Notes**
 
 ```
 Any design notes? (screenshots, mockups, Figma links, or "no UI changes")
@@ -104,20 +117,28 @@ Any design notes? (screenshots, mockups, Figma links, or "no UI changes")
 
 If the user says something like "no" or "none", use "No UI changes" as the value.
 
-**d) Priority**
+**e) Priority**
 
 ```
 Priority?
-1. P0 — must-have for current milestone
-2. P1 — ship soon after launch
-3. P2 — future / v2+
+1. P0: must-have for current milestone
+2. P1: ship soon after launch
+3. P2: future / v2+
 ```
 
-**e) Out of Scope (optional)**
+**f) Out of Scope (optional)**
 
 ```
 Anything explicitly out of scope? (or press Enter to skip)
 ```
+
+### Ship plan
+
+Ask: "How does this ship safely on merge?"
+Record the answer in `## Ship plan` as a route and one line of how.
+Use `invisible`, `backward-compatible`, or `complete` from `.claude/rules/workflow-gates.md`.
+For a screen that needs later tickets, record `invisible: behind a flag` when the operator chooses that protection.
+Keep this section in resolved templates, adopter overrides, and inline fallbacks.
 
 ### 4. Resolve the feature body template
 
@@ -131,7 +152,7 @@ template=$(portfolio_resolve_template tickets/feature.md)   # → custom-templat
 
 Single-fork adopters (no `portfolio` block) and adopters with no override fall straight through to `templates/tickets/feature.md`. Adopters who want a customised feature-body shape drop their version at `<private_repo>/custom-templates/tickets/feature.md`. See `templates/README.md` for the path-mirroring convention.
 
-**Backward-compat fallback**: if `portfolio_resolve_template` returns empty (template file missing — partial adopter setup), fall back to the inline heredoc body below and print a one-line WARN on stderr (`WARN: tickets/feature.md template missing — using inline fallback`). This preserves the pre-refactor behaviour for adopters whose installations don't yet have the new template files.
+**Backward-compat fallback**: if `portfolio_resolve_template` returns empty (template file missing: partial adopter setup), fall back to the inline heredoc body below and print a one-line WARN on stderr (`WARN: tickets/feature.md template missing: using inline fallback`). This preserves the pre-refactor behaviour for adopters whose installations don't yet have the new template files.
 
 Read `.claude/rules/writing-standard.md` before drafting. Treat the resolved template as the source of truth. Keep required sections, remove empty conditional sections, replace unknown required values with `TBD`, and delete the guidance comment before filing.
 
@@ -139,7 +160,7 @@ Read `.claude/rules/writing-standard.md` before drafting. Treat the resolved tem
 
 Substitute the gathered inputs into the resolved template (or the inline heredoc fallback), then display the full ticket using the resolved shape (the default `templates/tickets/feature.md` shape is reproduced below):
 
-```
+````
 Here's the ticket I'll create:
 
 ---
@@ -148,10 +169,26 @@ Here's the ticket I'll create:
 ## User Story
 As a {persona}, I want {goal} so that {benefit}.
 
+## Ship plan
+{route}: {one line of how}
+
 ## Acceptance Criteria
 - [ ] {criterion 1}
 - [ ] {criterion 2}
 - [ ] ...
+
+## Scenarios
+```gherkin
+Scenario: {scenario for criterion 1}
+  Given {starting state}
+  When {action}
+  Then {expected result}
+
+Scenario: {scenario for criterion 2}
+  Given {starting state}
+  When {action}
+  Then {expected result}
+```
 
 ## Design Notes
 {notes}
@@ -172,7 +209,7 @@ Labels: enhancement, {P0|P1|P2}
 Repo: {owner/repo}
 
 Create this ticket? (yes / edit / cancel)
-```
+````
 
 ### 6. Handle response
 
@@ -205,21 +242,22 @@ BODY
 # in tracker_create and rm below. The PreToolUse gate must read the file
 # before the create call runs; it cannot resolve a shell variable at that time.
 
-# tracker_create <owner/repo> <title> <body_file> [<labels_csv>] → {"ref","url"}.
+# tracker_create <owner/repo> <title> <body_file> [<labels_csv>] [<milestone>] → {"ref","url"}.
+# The milestone is optional: omit it and the project's tracker.milestone default (if any) applies.
 # Gated by require-skill-for-issue-create.sh; the step-0 marker keeps it allowed.
 result="$(tracker_create "{owner/repo}" "[Feature] {title}" "$body_file" "enhancement,{priority}")"
 rc=$?
 rm -f "$body_file"
 if [ "$rc" -eq 3 ]; then
   # tracker.kind=none (shape-only): no tracker to create in. tracker_create
-  # printed the rendered ticket body to stdout — surface it for manual /
+  # printed the rendered ticket body to stdout: surface it for manual /
   # external filing instead of a non-existent CLI/auth failure.
-  echo "Tracker is 'none' (shape-only) — nothing was created in a tracker." >&2
+  echo "Tracker is 'none' (shape-only): nothing was created in a tracker." >&2
   echo "File this in your external system (e.g. Jira/Linear via MCP):" >&2
   printf '%s\n' "$result"
   exit 0
 elif [ "$rc" -ne 0 ] || [ -z "$result" ]; then
-  echo "Issue creation failed — check the tracker CLI / auth. Nothing was created." >&2
+  echo "Issue creation failed: check the tracker CLI / auth. Nothing was created." >&2
   exit 1
 fi
 ```
@@ -229,7 +267,7 @@ fi
 ```bash
 ref="$(printf '%s' "$result" | jq -r '.ref')"
 url="$(printf '%s' "$result" | jq -r '.url')"
-echo "Created: {owner/repo}#${ref} — {title}"
+echo "Created: {owner/repo}#${ref}, {title}"
 echo "${url}"
 ```
 
@@ -239,9 +277,10 @@ echo "${url}"
 2. **Always confirm before creating.** Show the full ticket and get explicit "yes".
 3. **User story format is required.** Restructure casual answers into As a / I want / So that.
 4. **At least one acceptance criterion.** Don't create tickets with empty ACs.
-5. **Labels auto-applied.** `enhancement` always, plus the priority label. The priority label scheme is read from `.claude/project-config.*.json` → `.ticket.label_priority_scheme` (default `P0,P1,P2,P3`); forks that use a different scheme (e.g. `priority-p0`) configure it there.
-6. **Title prefix.** `[Feature]` by default. The accepted prefix list is read from `.claude/project-config.*.json` → `.ticket.prefix_whitelist`; if a fork has added alternate feature-class prefixes (e.g. `[Enhancement]`), this skill will accept them. See apexyard#109 for the schema.
+5. **Scenarios are required.** Write a `## Scenarios` section with at least one scenario for each acceptance criterion. Each scenario has one Given, one When, and one Then line. And lines are allowed. See `docs/skills/shared/scenarios.md`.
+6. **Labels auto-applied.** `enhancement` always, plus the priority label. The priority label scheme is read from `.claude/project-config.*.json` → `.ticket.label_priority_scheme` (default `P0,P1,P2,P3`); forks that use a different scheme (e.g. `priority-p0`) configure it there.
+7. **Title prefix.** `[Feature]` by default. The accepted prefix list is read from `.claude/project-config.*.json` → `.ticket.prefix_whitelist`; if a fork has added alternate feature-class prefixes (e.g. `[Enhancement]`), this skill will accept them. See apexyard#109 for the schema.
 
 ---
 
-*Part of [ApexYard](https://github.com/me2resh/apexyard) — multi-project SDLC framework for Claude Code · MIT.*
+*Part of [ApexYard](https://github.com/me2resh/apexyard): multi-project SDLC framework for Claude Code · MIT.*

@@ -82,7 +82,15 @@ const conformance = JSON.parse(fs.readFileSync(`${tmp}/conformance.json`));
 assert('workflow_call' in conformance.on);
 assert.equal(w.jobs['hook-test-suite'].name, 'hook test suite');
 assert.deepEqual(w.jobs['hook-test-suite'].needs, ['tier', 'hook-tests', 'conformance']);
-assert.equal(w.jobs['hook-test-suite'].if, 'always()');
+// A schedule runs only in the canonical repository (#1981). tier gates every
+// job that needs it; hook-test-suite and badge start with always(), so they
+// carry the guard themselves. nightly-failure skips in a fork only through its
+// failure clause, so this test pins that condition too.
+const scheduleGuard = "github.event_name != 'schedule' || github.repository == 'me2resh/apexyard'";
+assert.equal(w.jobs['hook-test-suite'].if, `always() && (${scheduleGuard})`);
+assert.equal(w.jobs.tier.if, scheduleGuard);
+assert.equal(conformance.jobs.conform.if, scheduleGuard);
+assert.equal(conformance.jobs.badge.if, "always() && ((github.event_name == 'schedule' && github.repository == 'me2resh/apexyard') || github.event_name == 'workflow_dispatch')");
 assert.deepEqual(w.on.push.branches, ['dev', 'main']);
 assert.equal(w.on.schedule[0].cron, '17 3 * * *');
 assert('workflow_dispatch' in w.on);
@@ -93,36 +101,63 @@ assert.equal(w.jobs.conformance.secrets, 'inherit');
 assert.equal(w.jobs.conformance.if, "needs.tier.outputs.tier == 'release' && vars.CONFORMANCE_ON_RELEASE == 'true'");
 assert.deepEqual(w.jobs.conformance.permissions, { contents: 'write', actions: 'read' });
 assert.deepEqual(w.jobs['nightly-failure'].permissions, { issues: 'write' });
+assert.equal(w.jobs['nightly-failure'].if, "always() && github.event_name == 'schedule' && needs.hook-test-suite.result == 'failure'");
 assert.equal(w.permissions.contents, 'read');
+assert.deepEqual(w.jobs.tier.permissions, { contents: 'read', actions: 'read' });
+for (const job of ['tier', 'hook-tests']) {
+  assert.equal(String(w.jobs[job].steps[0].with['persist-credentials']), 'false');
+}
+const decisionTest = w.jobs.tier.steps.findIndex(s => s.run === 'bash .claude/hooks/tests/test_pr_test_tier.sh');
+const decisionStep = w.jobs.tier.steps.findIndex(s => s.id === 'select');
+assert(decisionTest >= 0 && decisionTest < decisionStep);
+const decisionEnv = w.jobs.tier.steps[decisionStep].env;
+assert.equal(decisionEnv.GH_TOKEN, '${{ github.token }}');
+assert.equal(decisionEnv.HEAD_REPO, '${{ github.event.pull_request.head.repo.full_name }}');
+assert.equal(decisionEnv.BASE_BRANCH, '${{ github.base_ref }}');
+assert.equal(decisionEnv.PR_NUMBER, '${{ github.event.pull_request.number }}');
 const select = w.jobs.tier.steps.find(s => s.id === 'select').run;
 function tier(event, paths, branch = '', title = '') {
   fs.writeFileSync(`${tmp}/output`, '');
-  const result = spawnSync('bash', ['-c', 'git() { printf "%s\\n" "$CHANGED"; };\n' + select], {
+  fs.writeFileSync(`${tmp}/decision-calls`, '');
+  const result = spawnSync('bash', ['-c', 'bash() { if [ \"$1\" = bin/select-pr-test-tier.sh ]; then echo called >> \"$RUNNER_TEMP/decision-calls\"; printf \"%s\\n\" \"$2\"; else command bash \"$@\"; fi; };\n' + 'git() { printf "%s\\n" "$CHANGED"; };\n' + select], {
     cwd: root, encoding: 'utf8', env: { ...process.env, EVENT: event, CHANGED: paths,
       HEAD_BRANCH: branch, PR_TITLE: title, BASE_SHA: 'base', HEAD_SHA: 'head',
       RUNNER_TEMP: tmp, GITHUB_OUTPUT: `${tmp}/output` }
   });
   assert.equal(result.status, 0, result.stderr);
+  const calls = fs.readFileSync(`${tmp}/decision-calls`, 'utf8');
+  const release = branch.startsWith('release/v') || title.startsWith('release(');
+  assert.equal(calls, event === 'pull_request' && !release ? 'called\n' : '');
   const output = fs.readFileSync(`${tmp}/output`, 'utf8').trim().split('\n');
   return { tier: output[0].slice(5), matrix: JSON.parse(output[1].slice(7)).include };
 }
+// Each label runs as 3 shards (#2248, AgDR-0337). Linux only, no macOS.
+function shardsOf(matrix, label) {
+  return matrix.filter(m => m.label === label).map(m => `${m.shard}/${m.shards}`);
+}
 for (const event of ['push', 'schedule', 'workflow_dispatch']) {
   const r = tier(event, 'README.md');
-  assert.equal(r.tier, 'heavy'); assert.equal(r.matrix.length, 2);
-  assert.deepEqual(r.matrix.map(m => m.label), ['linux jq-1.7', 'linux jq-1.8']);
-  assert.deepEqual(r.matrix.filter(m => m.shard), []);
+  assert.equal(r.tier, 'heavy'); assert.equal(r.matrix.length, 6);
+  assert.deepEqual([...new Set(r.matrix.map(m => m.label))], ['linux jq-1.7', 'linux jq-1.8']);
+  assert.deepEqual(shardsOf(r.matrix, 'linux jq-1.7'), ['1/3', '2/3', '3/3']);
+  assert.deepEqual(shardsOf(r.matrix, 'linux jq-1.8'), ['1/3', '2/3', '3/3']);
+  assert.ok(r.matrix.every(m => m.os === 'ubuntu-latest'));
 }
 assert.equal(tier('pull_request', 'README.md\ndocs/image.png').tier, 'docs');
 for (const path of ['.claude/skills/demo/SKILL.md', '.claude/hooks/example.sh', '.claude/hooks/_lib-tracker.sh']) {
   const r = tier('pull_request', path);
-  assert.equal(r.tier, 'light'); assert.equal(r.matrix.length, 1);
-  assert.equal(r.matrix[0].label, 'linux jq-1.7');
-  assert.equal(r.matrix[0].os, 'ubuntu-latest');
+  assert.equal(r.tier, 'light'); assert.equal(r.matrix.length, 3);
+  assert.deepEqual(shardsOf(r.matrix, 'linux jq-1.7'), ['1/3', '2/3', '3/3']);
+  assert.ok(r.matrix.every(m => m.os === 'ubuntu-latest'));
 }
 for (const [branch, title] of [['release/v1.0', 'docs'], ['feature/example', 'release(1.0): ship']]) {
   const r = tier('pull_request', 'README.md', branch, title);
-  assert.equal(r.tier, 'release'); assert.equal(r.matrix.length, 2);
+  assert.equal(r.tier, 'release'); assert.equal(r.matrix.length, 6);
 }
+// The run step passes the shard to the runner through its environment.
+const runStep = w.jobs['hook-tests'].steps.find(s => s.name === 'Run the hook test suite');
+assert.equal(runStep.env.HOOK_TEST_SHARD, '${{ matrix.shard }}');
+assert.equal(runStep.env.HOOK_TEST_SHARDS, '${{ matrix.shards }}');
 const summary = w.jobs['hook-test-suite'].steps[0].run;
 function check(tier, matrix, conform, tierResult = 'success', on = 'true') {
   return spawnSync('bash', ['-e', '-c', summary], { env: { ...process.env,

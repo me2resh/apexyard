@@ -26,6 +26,7 @@
 #
 # Section matching:
 #   - Case-insensitive.
+#   - A pipe separates alternative headings. One must have content.
 #   - Whitespace-tolerant: `## User Story`, `##  User  Story`, `##User Story`.
 #   - Slash variants are canonicalised: a section named "Given / When / Then"
 #     matches headings like `## Given/When/Then`, `## Given / When / Then`,
@@ -179,7 +180,7 @@ else
     if [ -f "$cur/onboarding.yaml" ] && [ -f "$cur/apexyard.projects.yaml" ]; then
       OPS_ROOT="$cur"; break
     fi
-    cur=$(dirname "$cur")
+    parent=$(dirname "$cur"); [ "$parent" = "$cur" ] && break; cur="$parent"
   done
 fi
 
@@ -266,7 +267,7 @@ if [ -z "$REQUIRED_SECTIONS" ] && [ "$HAVE_CONFIG_LIB" = "0" ]; then
   case "$CANONICAL_PREFIX" in
     Feature) REQUIRED_SECTIONS=$(printf 'User Story\nAcceptance Criteria\n') ;;
     Chore)   REQUIRED_SECTIONS=$(printf 'Driver\nScope\nAcceptance Criteria\n') ;;
-    Bug)     REQUIRED_SECTIONS=$(printf 'Given / When / Then\nRepro\n') ;;
+    Bug)     REQUIRED_SECTIONS=$(printf 'Scenarios|Given / When / Then\nRepro\n') ;;
     Docs)    REQUIRED_SECTIONS=$(printf 'Driver\nAcceptance Criteria\n') ;;
     Spike)   REQUIRED_SECTIONS=$(printf 'Hypothesis\nBudget\nKill Criteria\nDisposition\n') ;;
     *)       REQUIRED_SECTIONS="" ;;
@@ -324,30 +325,37 @@ ERRORS=""
 while IFS= read -r section; do
   [ -z "$section" ] && continue
 
-  regex=$(heading_regex "$section")
+  matched=0
+  valid=0
+  # Check each alternative with the existing heading and content rules.
+  while IFS= read -r alternative; do
+    regex=$(heading_regex "$alternative")
+    line_no=$(echo "$FULL_BODY" | grep -n -iE "$regex" | head -1 | cut -d: -f1)
+    [ -z "$line_no" ] && continue
+    matched=1
 
-  # Find the line number of the first matching heading (case-insensitive).
-  line_no=$(echo "$FULL_BODY" | grep -n -iE "$regex" | head -1 | cut -d: -f1)
+    content=$(echo "$FULL_BODY" | awk -v start="$line_no" '
+      NR <= start { next }
+      /^[[:space:]]*##[[:space:]]/ { exit }
+      { print }
+    ')
+    stripped=$(echo "$content" | sed -E '/^[[:space:]]*$/d; /^[[:space:]]*##[[:space:]]/d' | tr -d '[:space:]')
+    if [ -n "$stripped" ]; then
+      valid=1
+      break
+    fi
+  done <<ALTERNATIVES
+$(printf '%s' "$section" | tr '|' '\n')
+ALTERNATIVES
 
-  if [ -z "$line_no" ]; then
-    ERRORS="${ERRORS}  - missing section: ## ${section}
+  if [ "$valid" = 0 ]; then
+    if [ "$matched" = 0 ]; then
+      ERRORS="${ERRORS}  - missing section: ## ${section}
 "
-    continue
-  fi
-
-  # Slice from line_no+1 to the next `## ` heading (or EOF). awk is clearer
-  # than sed for this range.
-  content=$(echo "$FULL_BODY" | awk -v start="$line_no" '
-    NR <= start { next }
-    /^[[:space:]]*##[[:space:]]/ { exit }
-    { print }
-  ')
-
-  # Non-empty = at least one line with a non-whitespace, non-heading char.
-  stripped=$(echo "$content" | sed -E '/^[[:space:]]*$/d; /^[[:space:]]*##[[:space:]]/d' | tr -d '[:space:]')
-  if [ -z "$stripped" ]; then
-    ERRORS="${ERRORS}  - empty section: ## ${section} (heading present, no content)
+    else
+      ERRORS="${ERRORS}  - empty section: ## ${section} (heading present, no content)
 "
+    fi
   fi
 done <<EOF
 $REQUIRED_SECTIONS

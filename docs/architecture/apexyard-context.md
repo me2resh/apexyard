@@ -18,6 +18,7 @@ C4Context
     System_Ext(github, "GitHub", "Hosts the ops fork, hosts every managed project, hosts all issue trackers. Merge gates, CI, PR reviews all live here.")
     System_Ext(projects, "Managed Projects", "The N repos under the ops repo's registry. Each has its own GitHub repo, its own issues, its own CI. ApexYard governs them; it does not host them.")
     System_Ext(upstream, "me2resh/apexyard (upstream)", "The canonical ApexYard framework. The ops fork pulls from here periodically via /update.")
+    System_Ext(ping, "https://apexyard.ai/i", "Receives one anonymous install ping. Stores five fields and a receive time, and no IP address. The CDN access logs keep the IP for 90 days.")
 
     Rel(ops, apex, "Uses daily", "gh + Claude Code or Cursor")
     Rel(ops, claude, "Invokes", "terminal")
@@ -28,6 +29,7 @@ C4Context
     Rel(apex, projects, "Governs via the registry (apexyard.projects.yaml)")
     Rel(contributor, upstream, "Contributes back to", "PRs")
     Rel(apex, upstream, "Syncs from periodically", "/update skill")
+    Rel(apex, ping, "Sends the install ping from apexyard init", "HTTPS POST")
 ```
 
 ## How to read this
@@ -40,7 +42,8 @@ C4Context
 ## Why these relationships matter
 
 - `ops → apex` **via Claude Code or Cursor** — the user edits ApexYard files through a harness that already speaks git and gh, not through a proprietary UI.
-- `apex → github` — the single integration point. No Jira, no Linear, no Notion. If you want ApexYard to feel different, the work lives in adding GitHub integrations, not in replacing GitHub.
+- `apex → github` is the tracker integration. ApexYard does not use Jira, Linear, or Notion.
+- `apex → https://apexyard.ai/i` sends one anonymous install ping. The service stores five fields and a receive time, and no IP address. The apexyard.ai CDN access logs keep the IP of each request for 90 days. The ingest service is outside this repository.
 - `apex → upstream` **via /update** — the fork-sync path. Without `/update`, forks silently drift (PRD-0002 problem #1). The SessionStart drift banner ensures the user knows when to invoke it.
 
 ## What this diagram does NOT show
