@@ -44,11 +44,14 @@ Stop and ask when the subcommand is unclear.
    Tell the owner about each repo that is not opted in. The gate holds every PR in that repo.
 3. Do not choose, suggest a default for, or change the window length. The owner chooses it in the menu (owner decision, 9 Dec 2026).
 4. Show the conditions in one short list:
-   - Rex approved at the current HEAD.
+   - Rex approved at the current HEAD, in the marker and in a posted review.
+   - Hakim's posted review approves the current HEAD when the PR touches a security trigger path.
+   - A pre-merge QA PASS is stamped at the current HEAD when the repo's `works_check` is required.
    - CI is green.
    - The branch is not behind its base.
    - The PR is not a release or sync PR.
-   - The PR touches no excluded path (hooks, settings, rules, agents, skills, workflows, infrastructure, deploy, secrets).
+   - The PR touches no excluded path (hooks, settings, rules, agents, skills, workflows, CI files, CLAUDE.md, AGENTS.md, .mcp.json, infrastructure, deploy, secrets).
+   - The merge command pins the head SHA.
 5. Ask one AskUserQuestion with this exact question text, on one line:
 
    ```text
@@ -94,6 +97,11 @@ The merge gate prints the report command when a merge attempt finds an ended win
 
 ## During a window
 
-The session merges a qualifying PR with its own literal command, for example `gh pr merge 42 --repo owner/repo --squash`.
+The session merges a qualifying PR with its own literal command, for example `gh pr merge 42 --repo owner/repo --squash --match-head-commit <full head SHA>`.
+Read the head SHA from the forge. Write it as a literal, not a shell variable.
+The gate holds a command without the pin or with another SHA.
 Do not use `--auto` or `--admin`. The gate holds those commands.
+Do not use `tracker_pr_merge` or `glab`. The gate holds those commands too.
+When every condition holds, merge without a question to the owner.
+When the gate holds a PR, do not retry with another command shape. Report the reason, or fix the condition (for example, run `/code-review`, `/security-review` or the pre-merge QA at the new HEAD).
 The gate writes an evidence line for each decision. Do not write evidence yourself.

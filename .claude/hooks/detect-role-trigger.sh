@@ -237,39 +237,29 @@ detect_path_triggers() {
     esac
   fi
 
-  # Security Auditor — auth / crypto / secrets / .env*
-  # Patterns anchored to path boundaries to avoid matching e.g. "author.tsx" or "myauth".
-  case "$rel" in
-    auth|auth/*|*/auth|*/auth/*|\
-    crypto|crypto/*|*/crypto|*/crypto/*|\
-    secrets|secrets/*|*/secrets|*/secrets/*|\
-    .env|.env.*|*/.env|*/.env.*)
+  # Security Auditor: auth / crypto / secrets / .env*, and the TRUST CHAIN
+  # (me2resh/apexyard#777, #1302): production hooks, settings.json matcher
+  # wiring, git-native hooks and their delegated runners. The one list lives
+  # in _lib-security-paths.sh (me2resh/apexyard#2270). The approval-window
+  # merge gate reads the same list. Over-triggering is cheap (the auditor
+  # no-ops on a false positive). A missing library prints no banner. This
+  # hook is advisory.
+  local sec_class=""
+  if [ -r "$(dirname "$0")/_lib-security-paths.sh" ]; then
+    # shellcheck source=/dev/null
+    . "$(dirname "$0")/_lib-security-paths.sh"
+  fi
+  if command -v security_trigger_path >/dev/null 2>&1; then
+    sec_class=$(security_trigger_path "$rel") || sec_class=""
+  fi
+  case "$sec_class" in
+    sensitive)
       emit_banner \
         "Security Auditor" \
         "roles/security/security-auditor.md" \
         "edit touches security-sensitive path ($rel)"
       ;;
-  esac
-
-  # Security Auditor — the TRUST CHAIN (me2resh/apexyard#777).
-  # The framework's most security-critical code is its own enforcement layer:
-  # the hooks that decide whether an action (esp. a merge) is permitted, and the
-  # settings.json matcher wiring that decides whether a gate fires at all, the
-  # git-native hooks, and the runner they delegate to. These
-  # are NOT auth/crypto/secrets paths, so the trigger above misses them — yet a
-  # subtle bug here (a path-traversal write, a fail-open gate, an injection in
-  # the tracker/broker lib) is exactly what the adversarial security lens is for.
-  # Over-triggering is cheap (the auditor no-ops on a false positive); leaving
-  # trust-chain edits to the generalist review alone is the gap #777 closes.
-  case "$rel" in
-    .claude/hooks/tests/*|*/.claude/hooks/tests/*)
-      # Test fixtures exercise the controls but are not controls themselves.
-      ;;
-    .claude/hooks/*|*/.claude/hooks/*|\
-    .claude/settings.json|*/.claude/settings.json|\
-    .githooks/*|*/.githooks/*|\
-    bin/run-pre-push-checks.sh|*/bin/run-pre-push-checks.sh|\
-    bin/run-configured-pre-push-checks.sh|*/bin/run-configured-pre-push-checks.sh)
+    trust-chain)
       emit_banner \
         "Security Auditor" \
         "roles/security/security-auditor.md" \

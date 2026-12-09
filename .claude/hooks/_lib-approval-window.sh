@@ -40,8 +40,21 @@ _LIB_APPROVAL_WINDOW_SOURCED=1
 APPROVAL_WINDOW_MAX_SECONDS=43200
 APPROVAL_WINDOW_MAX_REPOS=10
 APPROVAL_WINDOW_VERSION=1
-APPROVAL_WINDOW_CONDITIONS="window_valid,repo_opted_in,rex_at_head,ci_green,not_behind,not_release_or_sync,no_excluded_path,session_merge"
+APPROVAL_WINDOW_CONDITIONS="window_valid,repo_opted_in,rex_at_head,ci_green,not_behind,not_release_or_sync,no_excluded_path,session_merge,merge_pinned_to_head,rex_posted_at_head,hakim_for_security,qa_pass_when_required"
 APPROVAL_WINDOW_LABEL_END="End merge window"
+
+# Owner decision, 9 Dec 2026 (AgDR-0341 "Forge evidence"): a window merge
+# also needs
+#   merge_pinned_to_head   the gh merge command carries
+#                          --match-head-commit <the checked head SHA>
+#   rex_posted_at_head     Rex's posted review on the forge at the head, with
+#                          an **APPROVED** verdict, in addition to the marker
+#   hakim_for_security     Hakim's posted **APPROVED** review at the head when
+#                          the diff touches a Security Auditor trigger path
+#                          (_lib-security-paths.sh)
+#   qa_pass_when_required  a pre-merge QA PASS stamp at the head when the
+#                          repo's works_check is required: true
+_AW_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 
 if ! command -v apexyard_gh >/dev/null 2>&1; then
   _aw_timeout_lib="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)/_lib-gh-timeout.sh"
@@ -388,6 +401,10 @@ approval_window_find() {
 
 # approval_window_excluded_path <path>
 # The default floor. No window and no config can remove an entry.
+# 9 Dec 2026: agent instruction files (CLAUDE.md, AGENTS.md), MCP server
+# config (.mcp.json), CI helper scripts (.github/scripts/), files in a
+# secrets/ folder at any depth, and CI files of other forges (GitLab,
+# CircleCI, Azure Pipelines, Bitbucket, Jenkins, Dependabot) joined it.
 approval_window_excluded_path() {
   local p="$1" b
   [ -n "$p" ] || return 0
@@ -401,6 +418,9 @@ approval_window_excluded_path() {
     */.claude/skills/*|*/.claude/commands/*|*/.claude/project-config*|*/roles/*|\
     */.github/workflows/*|*/.github/actions/*|*/.github/CODEOWNERS|*/CODEOWNERS|\
     */.githooks/*|*/.husky/*|*/.gitattributes|*/.gitmodules|\
+    */CLAUDE.md|*/AGENTS.md|*/.mcp.json|*/.github/scripts/*|*/.github/dependabot.y*ml|\
+    */.gitlab-ci.yml|*/.gitlab/*|*/.circleci/*|*/azure-pipelines*.y*ml|*/bitbucket-pipelines.y*ml|\
+    */secrets/*|\
     */infra/*|*/infrastructure/*|*/terraform/*|*/terragrunt/*|*/.terraform*|\
     */deploy/*|*/deployment/*|*/deployments/*|*/k8s/*|*/kubernetes/*|*/helm/*|*/charts/*|\
     */apexyard.projects.yaml|*/onboarding.yaml)
@@ -409,7 +429,7 @@ approval_window_excluded_path() {
   if [ "$rc" = 1 ]; then
     case "$b" in
       *.tf|*.tfvars|*.tfstate|*.tf.json|*.hcl|terramate*|\
-      Dockerfile*|*.dockerfile|docker-compose*|compose.y*ml|compose.*.y*ml|\
+      Dockerfile*|*.dockerfile|docker-compose*|Jenkinsfile*|compose.y*ml|compose.*.y*ml|\
       netlify.toml|vercel.json|fly.toml|render.yaml|app.yaml|serverless.y*ml|Procfile|\
       cdk.json|samconfig.toml|template.y*ml|\
       .env|.env.*|*.env|*.pem|*.key|*.p12|*.pfx|*.jks|*.keystore|id_rsa*|id_ed25519*|id_ecdsa*|\
@@ -454,18 +474,20 @@ approval_window_release_class() {
 
 # _aw_checks_green <checks-output>
 # rc 0 when every row is pass or skipping and one row at least is pass.
+# The state is the second tab-separated field of the non-TTY gh output, so a
+# check name or description that contains "fail" does not change the state.
 _aw_checks_green() {
-  local text="$1" line field state saw_pass=0
+  local text="$1" line state rest saw_pass=0
   [ -n "$text" ] || return 1
   while IFS= read -r line || [ -n "$line" ]; do
     [ -n "${line//[[:space:]]/}" ] || continue
     state=""
-    set -f
-    # shellcheck disable=SC2086
-    for field in $line; do
-      case "$field" in pass|fail|pending|skipping|cancel) state=$field ;; esac
-    done
-    set +f
+    case "$line" in
+      *$'\t'*) IFS=$'\t' read -r _ state rest <<EOF
+$line
+EOF
+        ;;
+    esac
     case "$state" in
       pass) saw_pass=1 ;;
       skipping) ;;
@@ -475,6 +497,176 @@ _aw_checks_green() {
 $text
 EOF
   [ "$saw_pass" = 1 ]
+}
+
+# approval_window_merge_pin <command> <head-sha>
+# rc 0 when the command carries --match-head-commit with the exact checked
+# head SHA, and no other value. rc 1 otherwise. gh then refuses the merge when
+# a push moves the head between this check and the merge. A shell variable is
+# not a pin: the gate cannot see its value.
+approval_window_merge_pin() {
+  local cmd="$1" head="$2" vals v n=0
+  printf '%s' "$head" | grep -Eq '^[0-9a-f]{40}$' || return 1
+  vals=$(printf '%s\n' "$cmd" | grep -oE -- "--match-head-commit(=|[[:space:]]+)[\"']?[^[:space:]\"';&|)]*[\"']?" |
+    sed -E "s/^--match-head-commit(=|[[:space:]]+)//; s/[\"']//g")
+  while IFS= read -r v; do
+    [ -n "$v" ] || continue
+    [ "$v" = "$head" ] || return 1
+    n=$((n + 1))
+  done <<EOF
+$vals
+EOF
+  # A flag with no readable value (for example a variable) is not a pin.
+  [ "$n" -ge 1 ] || return 1
+  [ "$(printf '%s\n' "$cmd" | grep -oE -- '--match-head-commit' | grep -c .)" = "$n" ]
+}
+
+# approval_window_security_hit <path>
+# rc 0 when the path is a Security Auditor trigger path. The list is
+# _lib-security-paths.sh (from .claude/rules/role-triggers.md). The match is
+# case-insensitive here, so a case change cannot skip Hakim.
+# rc 2 when the list cannot be loaded.
+approval_window_security_hit() {
+  if ! command -v security_trigger_path >/dev/null 2>&1; then
+    [ -r "$_AW_LIB_DIR/_lib-security-paths.sh" ] || return 2
+    # shellcheck source=/dev/null
+    . "$_AW_LIB_DIR/_lib-security-paths.sh" || return 2
+    command -v security_trigger_path >/dev/null 2>&1 || return 2
+  fi
+  security_trigger_path "$(_aw_lower "$1")" >/dev/null
+}
+
+# approval_window_qa_required <owner/repo>
+# Read works_check the way /code-review step 8 and require-works-verdict.sh
+# do: portfolio_registry, then works_config.
+# rc 0: required: true. rc 1: not required (no registry file, no works_check
+# text in it, or no required: true). rc 2: unreadable. The caller holds.
+approval_window_qa_required() {
+  local repo registry scan config
+  repo=$(_aw_lower "$1")
+  if ! command -v portfolio_registry >/dev/null 2>&1; then
+    [ -r "$_AW_LIB_DIR/_lib-portfolio-paths.sh" ] || return 2
+    # shellcheck source=/dev/null
+    . "$_AW_LIB_DIR/_lib-portfolio-paths.sh" || return 2
+    command -v portfolio_registry >/dev/null 2>&1 || return 2
+  fi
+  registry=$(portfolio_registry) || return 2
+  [ -n "$registry" ] || return 2
+  # Same rule as require-works-verdict.sh: no registry file, no works check.
+  [ -e "$registry" ] || return 1
+  [ -f "$registry" ] && [ -r "$registry" ] || return 2
+  scan=$(sed -e 's/^[[:space:]]*#.*//' -e 's/[[:space:]]#.*//' "$registry") || return 2
+  case "$scan" in *works_check*) : ;; *) return 1 ;; esac
+  if ! command -v works_config >/dev/null 2>&1; then
+    [ -r "$_AW_LIB_DIR/_lib-works-verdict.sh" ] || return 2
+    # shellcheck source=/dev/null
+    . "$_AW_LIB_DIR/_lib-works-verdict.sh" || return 2
+    command -v works_config >/dev/null 2>&1 || return 2
+  fi
+  config=$(works_config "$(cat "$registry")" "$repo" 2>/dev/null) || return 2
+  case "$(printf '%s' "$config" | jq -r '.required' 2>/dev/null)" in
+    true) return 0 ;;
+    false) return 1 ;;
+    *) return 2 ;;
+  esac
+}
+
+# approval_window_forge_read <owner/repo> <pr>
+# One GraphQL read: the viewer login, the PR head, the last 100 reviews and
+# the last 100 comments. Print the JSON. rc 1 on a failed or invalid read.
+approval_window_forge_read() {
+  local repo="$1" pr="$2" query json
+  # shellcheck disable=SC2016 # GraphQL variables, not shell expansions.
+  query='query($owner:String!,$name:String!,$pr:Int!){viewer{login} repository(owner:$owner,name:$name){pullRequest(number:$pr){headRefOid comments(last:100){pageInfo{hasPreviousPage} nodes{body author{login __typename} authorAssociation createdAt lastEditedAt url}} reviews(last:100){pageInfo{hasPreviousPage} nodes{body state author{login __typename} authorAssociation createdAt submittedAt lastEditedAt url commit{oid}}}}}}'
+  json=$(apexyard_gh api graphql -f "query=$query" -f "owner=${repo%/*}" -f "name=${repo#*/}" -F "pr=$pr" 2>/dev/null) || return 1
+  printf '%s' "$json" | jq -e '
+      .errors == null and (.data.viewer.login | type == "string") and
+      (.data.repository.pullRequest.headRefOid | type == "string") and
+      (.data.repository.pullRequest.reviews.nodes | type == "array") and
+      (.data.repository.pullRequest.comments.nodes | type == "array") and
+      (.data.repository.pullRequest.reviews.pageInfo.hasPreviousPage | type == "boolean") and
+      (.data.repository.pullRequest.comments.pageInfo.hasPreviousPage | type == "boolean")' >/dev/null 2>&1 || return 1
+  printf '%s' "$json"
+}
+
+# approval_window_review_verdict <forge-json> <rex|hakim> <head> <pr> <mode> <app>
+# Read the latest unedited review at <head> that the reviewer identity posted
+# with the reviewer's body header and footer. Print APPROVED, NOT_APPROVED or
+# NONE. The verdict lives in the body (AgDR-0075): GitHub refuses an APPROVE
+# state on the operator's own PR, so a COMMENTED review with **APPROVED** in
+# its Verdict block counts. A CHANGES_REQUESTED state never counts.
+# Identity: review_identity.kind github_app needs the app bot. Otherwise the
+# operator login (the GraphQL viewer) posts both Rex and Hakim (AgDR-0235).
+approval_window_review_verdict() {
+  local json="$1" who="$2" head="$3" pr="$4" mode="$5" app="${6%\[bot\]}" heading footer
+  case "$who" in
+    rex) heading="## Code Review: PR #$pr"; footer='Reviewed by Rex \(Code Reviewer Agent\)' ;;
+    hakim) heading="## Security Review: PR #$pr"; footer='Reviewed by Hakim \(Security Auditor\)' ;;
+    *) return 1 ;;
+  esac
+  printf '%s' "$json" | jq -r --arg head "$head" --arg mode "$mode" --arg app "$app" \
+      --arg heading "$heading" --arg footer "$footer" '
+    def verdict_block:
+      . as $l
+      | ([range(0; length) | select($l[.] | test("^### Verdict(\\s|$)"))] | first) as $i
+      | if $i == null then [] else
+          $l[($i + 1):] as $rest
+          | ([range(0; $rest | length) | select($rest[.] | test("^### |^---\\s*$"))] | first // ($rest | length)) as $e
+          | $rest[0:$e]
+        end;
+    .data.viewer.login as $viewer
+    | [.data.repository.pullRequest.reviews.nodes[]
+       | select(.lastEditedAt == null and .author != null and .author.login != null)
+       | select(if $mode == "github_app" then
+           (.author.__typename == "Bot" and .author.login == $app)
+         else .author.login == $viewer end)
+       | select((.commit.oid // "") == $head)
+       | select(.state == "COMMENTED" or .state == "APPROVED" or .state == "CHANGES_REQUESTED")
+       | (.body // "" | gsub("\r"; "") | split("\n")) as $l
+       | select(any($l[]; . == $heading))
+       | select(any($l[]; test($footer)))
+       | ($l | verdict_block) as $v
+       | {time: .submittedAt,
+          ok: (.state != "CHANGES_REQUESTED"
+               and any($l[]; test("Reviewed commit: `" + $head + "`"))
+               and any($v[]; test("^\\*\\*APPROVED\\*\\*\\s*$"))
+               and (any($v[]; test("CHANGES REQUESTED")) | not))}]
+    | sort_by(.time) | last
+    | if . == null then "NONE" elif .ok then "APPROVED" else "NOT_APPROVED" end' 2>/dev/null
+}
+
+# approval_window_qa_stamp <forge-json> <head> <mode> <app>
+# The /code-review step 8 rules: a "## Pre-merge QA (Salim)" comment or review,
+# unedited, with one stamp line
+#   <!-- apexyard-pre-merge-qa: sha=<full head sha> status=PASS -->
+# The author is OWNER, MEMBER or COLLABORATOR, or the Rex account (the app bot
+# in github_app mode, else the operator login). The latest stamp at <head>
+# decides. Print PASS, FAIL, INCOMPLETE or NONE.
+approval_window_qa_stamp() {
+  local json="$1" head="$2" mode="$3" app="${4%\[bot\]}"
+  printf '%s' "$json" | jq -r --arg head "$head" --arg mode "$mode" --arg app "$app" '
+    .data.viewer.login as $viewer
+    | .data.repository.pullRequest as $pr
+    | [($pr.comments, $pr.reviews) | select(.pageInfo.hasPreviousPage)
+        | if (.nodes | length) == 0 then error("empty truncated list")
+          else [.nodes[].createdAt] | min end] as $cuts
+    | [($pr.comments.nodes[] | . + {time: .createdAt}),
+       ($pr.reviews.nodes[] | . + {time: .submittedAt})
+       | select(.lastEditedAt == null and .author != null and .author.login != null)
+       | select((.authorAssociation as $a | (["OWNER","MEMBER","COLLABORATOR"] | index($a)) != null)
+           or (if $mode == "github_app" then
+                 (.author.__typename == "Bot" and .author.login == $app)
+               else .author.login == $viewer end))
+       | select(.time != null and (.time as $t | all($cuts[]; $t >= .)))
+       | . as $item | (.body // "" | gsub("\r"; "") | split("\n")) as $lines
+       | select($lines[0] == "## Pre-merge QA (Salim)")
+       | select(([$lines[] | scan("<!-- apexyard-pre-merge-qa:")] | length) == 1)
+       | $lines[]
+       | capture("^<!-- apexyard-pre-merge-qa: sha=(?<sha>[0-9a-f]{40}) status=(?<status>PASS|FAIL|INCOMPLETE) -->$")
+       | select(.sha == $head)
+       | . + {time: $item.time}]
+    | sort_by(.time) | last
+    | if . == null then "NONE" else .status end' 2>/dev/null
 }
 
 # approval_window_evidence <marker_home> <id> <repo> <pr> <sha> <decision> <reason> <checks-json>
@@ -501,8 +693,10 @@ approval_window_evidence() {
 approval_window_gate() {
   local home="$1" repo="$2" pr="$3" cur="$4" rex="$5" cmd="$6"
   local id rc pr_json files_json checks_out checks_rc behind reason="" n_files got_files
-  local head_sha head_ref base_ref title state changed bad
+  local head_sha head_ref base_ref title state changed bad sec_hit sec_rc
+  local forge_json id_mode id_app verdict qa_rc qa_status
   local c_opt=false c_rex=false c_ci=false c_behind=false c_rel=false c_path=false c_cmd=false
+  local c_pin=false c_rex_posted=false c_hakim=false c_qa=false
 
   if [ -z "$repo" ] || ! _aw_repo_ok "$repo"; then
     # Without an explicit owner/repo the window cannot match a repo.
@@ -511,7 +705,7 @@ approval_window_gate() {
   id=$(approval_window_find "$home" "$repo")
   rc=$?
   if [ "$rc" = 2 ]; then
-    printf 'BLOCKED: approval window record is invalid or unreadable: %s. No window merge is allowed until the owner removes or replaces it.\n' "$id" >&2
+    printf 'BLOCKED: approval window record is invalid or unreadable: %s. No window merge is allowed until the owner removes or replaces it. Until then, each PR needs /approve-merge <pr>.\n' "$id" >&2
     return 2
   fi
   if [ "$rc" != 0 ]; then
@@ -526,7 +720,8 @@ approval_window_gate() {
   _aw_checks_json() {
     jq -cn --argjson opt "$c_opt" --argjson cmd "$c_cmd" --argjson rex "$c_rex" \
       --argjson rel "$c_rel" --argjson path "$c_path" --argjson behind "$c_behind" --argjson ci "$c_ci" \
-      '{window_valid:true,repo_opted_in:$opt,session_merge:$cmd,rex_at_head:$rex,not_release_or_sync:$rel,no_excluded_path:$path,not_behind:$behind,ci_green:$ci}'
+      --argjson pin "$c_pin" --argjson posted "$c_rex_posted" --argjson hakim "$c_hakim" --argjson qa "$c_qa" \
+      '{window_valid:true,repo_opted_in:$opt,session_merge:$cmd,merge_pinned_to_head:$pin,rex_at_head:$rex,not_release_or_sync:$rel,no_excluded_path:$path,not_behind:$behind,ci_green:$ci,rex_posted_at_head:$posted,hakim_for_security:$hakim,qa_pass_when_required:$qa}'
   }
   _aw_hold() {
     reason="$1"
@@ -556,6 +751,12 @@ approval_window_gate() {
   if ! printf '%s' "$cur" | grep -Eq '^[0-9a-f]{40}$'; then
     _aw_hold "the PR head SHA is unknown"; return 2
   fi
+  # Pin the merge to the checked head. gh pr merge --match-head-commit makes
+  # the forge refuse the merge when a push lands after this check.
+  if ! approval_window_merge_pin "$cmd" "$cur"; then
+    _aw_hold "the merge command is not pinned to the checked head; add --match-head-commit $cur"; return 2
+  fi
+  c_pin=true
   if [ "$rex" != "$cur" ]; then
     _aw_hold "Rex approved ${rex:0:7}, but HEAD is ${cur:0:7}"; return 2
   fi
@@ -602,10 +803,20 @@ approval_window_gate() {
     _aw_hold "the changed-file list is incomplete ($got_files of $changed)"; return 2
   fi
   bad=""
+  sec_hit=""
+  sec_rc=0
   while IFS= read -r n_files; do
     [ -n "$n_files" ] || continue
     if approval_window_excluded_path "$n_files"; then
       bad="$n_files"; break
+    fi
+    if [ -z "$sec_hit" ]; then
+      approval_window_security_hit "$n_files"
+      case $? in
+        0) sec_hit="$n_files" ;;
+        1) ;;
+        *) sec_rc=2 ;;
+      esac
     fi
   done <<EOF
 $(printf '%s' "$files_json" | jq -r '.[] | .filename, (.previous_filename // empty)')
@@ -614,6 +825,9 @@ EOF
     _aw_hold "the PR touches an excluded path ($bad)"; return 2
   fi
   c_path=true
+  if [ "$sec_rc" != 0 ]; then
+    _aw_hold "the security trigger list (_lib-security-paths.sh) cannot be loaded"; return 2
+  fi
 
   if ! command -v is_pr_behind_base >/dev/null 2>&1; then
     _aw_hold "the behind check is not loaded"; return 2
@@ -630,6 +844,58 @@ EOF
     _aw_hold "CI is not green (every check must pass; no checks counts as not green)"; return 2
   fi
   c_ci=true
+
+  # --- Forge evidence (owner decision, 9 Dec 2026) ---
+  # A marker file is local. These checks read the posted reviews and comments.
+  # The shipped defaults set review_identity.kind, so an empty read means the
+  # config is unreadable. Any value other than github_app posts with the
+  # operator login, the same rule as _tracker_review_identity_is_app.
+  id_mode=$(config_get '.review_identity.kind // empty' 2>/dev/null) || id_mode=""
+  if [ -z "$id_mode" ]; then
+    _aw_hold "review_identity.kind is unreadable, so the reviewer identity is unknown"; return 2
+  fi
+  [ "$id_mode" = github_app ] || id_mode=operator
+  id_app=""
+  if [ "$id_mode" = github_app ]; then
+    id_app=$(config_get '.review_identity.app_slug // empty' 2>/dev/null) || id_app=""
+    if [ -z "${id_app%\[bot\]}" ]; then
+      _aw_hold "review_identity.app_slug is required to identify the reviewer app"; return 2
+    fi
+  fi
+
+  approval_window_qa_required "$repo"
+  qa_rc=$?
+  if [ "$qa_rc" = 2 ]; then
+    _aw_hold "the works_check config for the repo is unreadable"; return 2
+  fi
+
+  forge_json=$(approval_window_forge_read "$repo" "$pr") ||
+    { _aw_hold "the forge read of reviews and comments failed or returned an invalid response"; return 2; }
+  if [ "$(printf '%s' "$forge_json" | jq -r '.data.repository.pullRequest.headRefOid')" != "$cur" ]; then
+    _aw_hold "the PR head changed during the check"; return 2
+  fi
+
+  verdict=$(approval_window_review_verdict "$forge_json" rex "$cur" "$pr" "$id_mode" "$id_app")
+  if [ "$verdict" != APPROVED ]; then
+    _aw_hold "no posted Rex review with an APPROVED verdict at ${cur:0:7} (latest: ${verdict:-unreadable})"; return 2
+  fi
+  c_rex_posted=true
+
+  if [ -n "$sec_hit" ]; then
+    verdict=$(approval_window_review_verdict "$forge_json" hakim "$cur" "$pr" "$id_mode" "$id_app")
+    if [ "$verdict" != APPROVED ]; then
+      _aw_hold "the PR touches a security trigger path ($sec_hit) and has no posted Hakim review with an APPROVED verdict at ${cur:0:7} (latest: ${verdict:-unreadable})"; return 2
+    fi
+  fi
+  c_hakim=true
+
+  if [ "$qa_rc" = 0 ]; then
+    qa_status=$(approval_window_qa_stamp "$forge_json" "$cur" "$id_mode" "$id_app")
+    if [ "$qa_status" != PASS ]; then
+      _aw_hold "works_check is required and no pre-merge QA PASS is stamped at ${cur:0:7} (latest: ${qa_status:-unreadable})"; return 2
+    fi
+  fi
+  c_qa=true
 
   if ! approval_window_evidence "$home" "$id" "$repo" "$pr" "$cur" allowed "all conditions hold" "$(_aw_checks_json)"; then
     printf 'BLOCKED: approval window %s could not write the evidence record for PR #%s. No window merge without evidence.\n' "$id" "$pr" >&2

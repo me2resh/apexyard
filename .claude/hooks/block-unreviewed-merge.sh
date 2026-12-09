@@ -665,8 +665,11 @@ MSG
   # No per-PR human marker. A human approval window can stand in for it
   # only when approval_window_gate proves every condition: an active window
   # for this exact repo, the repo opted in, Rex at the current HEAD (no
-  # carry-over), green CI, not behind, not release or sync, and no excluded
-  # path. rc 0 allows and writes evidence. rc 2 blocks with a reason. rc 1
+  # carry-over) in the marker AND in a posted forge review, a merge command
+  # pinned with --match-head-commit, green CI, not behind, not release or
+  # sync, no excluded path, Hakim's posted approval for a security trigger
+  # path, and a pre-merge QA PASS when works_check is required.
+  # rc 0 allows and writes evidence. rc 2 blocks with a reason. rc 1
   # (no window) and a missing library fall through to the block below.
   # block-merge-on-red-ci.sh still runs as its own gate.
   if [ "$_INLINE_CEO_MARKER" != "valid" ] && [ -r "$HOOK_DIR/_lib-approval-window.sh" ]; then

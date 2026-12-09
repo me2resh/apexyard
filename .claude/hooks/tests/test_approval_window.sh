@@ -66,6 +66,14 @@ sb=${0%/bin/gh}
 m() { cat "$sb/mock/$1" 2>/dev/null; }
 args="$*"
 case "$args" in
+  "api graphql"*)
+    [ -f "$sb/mock/graphql_fail" ] && exit 1
+    jq -n --arg head "$(m head)" --arg viewer "$(m viewer)" \
+      --argjson reviews "$(m reviews)" --argjson comments "$(m comments)" \
+      '{data:{viewer:{login:$viewer},repository:{pullRequest:{headRefOid:$head,
+        reviews:{pageInfo:{hasPreviousPage:false},nodes:$reviews},
+        comments:{pageInfo:{hasPreviousPage:false},nodes:$comments}}}}}'
+    ;;
   *"pr view"*"headRefOid"*) m head ;;
   *"pr view"*"baseRefName"*) echo dev ;;
   *"pr view"*"headRefName"*) m head_ref ;;
@@ -116,9 +124,62 @@ new_sb() {
   printf 'build\tpass\t1m\thttps://example.invalid\ntest\tpass\t2m\thttps://example.invalid\n' > "$sb/mock/checks"
   printf '0' > "$sb/mock/checks_rc"
   printf 'MERGED' > "$sb/mock/state_word"
+  printf 'operator' > "$sb/mock/viewer"
+  printf '[]' > "$sb/mock/comments"
   opt_in "$sb" "$REPO" "$OTHER"
   rex_at "$sb" 42 "$HEAD_SHA" "$REPO"
+  set_reviews "$sb" "$(review_node rex 42 "$HEAD_SHA" APPROVED)"
   printf '%s' "$sb"
+}
+
+# review_body <rex|hakim> <pr> <sha> <verdict>: the agent output format.
+# shellcheck disable=SC2016 # Markdown backticks, not command substitution.
+review_body() {
+  local who="$1" pr="$2" sha="$3" verdict="$4"
+  if [ "$who" = rex ]; then
+    printf 'Not covered by the checks: None\nImportant 0 | Nit 0 | Pre-existing 0\n## Code Review: PR #%s\n**Commit**: `%s`\n\n### Verdict\n**%s**\nNot covered by the checks: None\n\n---\n🤖 Reviewed by Rex (Code Reviewer Agent)\n📌 Reviewed commit: `%s`\n' "$pr" "$sha" "$verdict" "$sha"
+  else
+    printf '## Security Review: PR #%s\n\n**Commit**: `%s`\n\n### Verdict\n**%s**\nNot covered by the checks: None\n\n---\n🛡️ Reviewed by Hakim (Security Auditor)\n📌 Reviewed commit: `%s`\n' "$pr" "$sha" "$verdict" "$sha"
+  fi
+}
+
+# review_node <rex|hakim> <pr> <sha> <verdict> [login] [typename] [edited] [time]
+review_node() {
+  jq -cn --arg body "$(review_body "$1" "$2" "$3" "$4")" --arg sha "$3" \
+    --arg login "${5:-operator}" --arg type "${6:-User}" --arg edited "${7:-}" \
+    --arg t "${8:-2026-12-09T10:00:00Z}" '
+    {body:$body, state:"COMMENTED", author:{login:$login,__typename:$type},
+     authorAssociation:"OWNER", createdAt:$t, submittedAt:$t,
+     lastEditedAt:(if $edited == "" then null else $edited end),
+     url:"https://example.invalid/r", commit:{oid:$sha}}'
+}
+
+# set_reviews <sb> <node>...: the posted reviews the forge returns.
+set_reviews() {
+  local sb="$1"
+  shift
+  if [ "$#" = 0 ]; then printf '[]' > "$sb/mock/reviews"; return; fi
+  printf '%s\n' "$@" | jq -cs . > "$sb/mock/reviews"
+}
+
+# qa_comment <sha> <status> [association] [login] [time]
+qa_comment() {
+  jq -cn --arg body "$(printf '## Pre-merge QA (Salim)\n\nResults.\n\n<!-- apexyard-pre-merge-qa: sha=%s status=%s -->' "$1" "$2")" \
+    --arg a "${3:-OWNER}" --arg login "${4:-salim-runner}" --arg t "${5:-2026-12-09T11:00:00Z}" '
+    {body:$body, author:{login:$login,__typename:"User"}, authorAssociation:$a,
+     createdAt:$t, lastEditedAt:null, url:"https://example.invalid/c"}'
+}
+
+set_comments() {
+  local sb="$1"
+  shift
+  if [ "$#" = 0 ]; then printf '[]' > "$sb/mock/comments"; return; fi
+  printf '%s\n' "$@" | jq -cs . > "$sb/mock/comments"
+}
+
+# works_required <sb> <true|false>: a registry entry for REPO.
+works_required() {
+  printf 'projects:\n  - name: apexyard\n    repo: %s\n    works_check:\n      required: %s\n      kind: web\n' "$REPO" "$2" > "$1/apexyard.projects.yaml"
 }
 
 opt_in() {
@@ -174,9 +235,16 @@ window_files() { window_list "$1" | grep -c .; }
 window_id() { window_list "$1" | head -1; }
 
 # merge <sb> <pr> [repo] [extra flags]
+# The merge is pinned to the mock head with --match-head-commit unless
+# mock/pin holds other pin text (an empty file means no pin).
 merge() {
-  local sb="$1" pr="$2" repo="${3:-$REPO}" extra="${4:-}" input
-  input=$(jq -nc --arg c "gh pr merge $pr --repo $repo --squash$extra" '{tool_name:"Bash",tool_input:{command:$c}}')
+  local sb="$1" pr="$2" repo="${3:-$REPO}" extra="${4:-}" input pin
+  if [ -f "$sb/mock/pin" ]; then
+    pin=$(cat "$sb/mock/pin")
+  else
+    pin=" --match-head-commit $(cat "$sb/mock/head")"
+  fi
+  input=$(jq -nc --arg c "gh pr merge $pr --repo $repo --squash$extra$pin" '{tool_name:"Bash",tool_input:{command:$c}}')
   in_sb "$sb" bash -c 'bash .claude/hooks/block-unreviewed-merge.sh' <<< "$input" 2>"$sb/gate.err" >/dev/null
 }
 
@@ -328,7 +396,7 @@ sb=$(new_sb)
 open_window "$sb" "$REPO"
 expect_merge "qualifying PR merges inside the window" 0 "EVIDENCE: approval window" "$sb" 42
 ev=$(evidence "$sb")
-if printf '%s' "$ev" | jq -e --arg sha "$HEAD_SHA" 'select(.decision == "allowed" and .pr == 42 and .sha == $sha and (.window_id | length) > 0 and .checks.ci_green and .checks.rex_at_head and .checks.no_excluded_path and .checks.not_behind and .checks.not_release_or_sync and .checks.repo_opted_in)' >/dev/null; then
+if printf '%s' "$ev" | jq -e --arg sha "$HEAD_SHA" 'select(.decision == "allowed" and .pr == 42 and .sha == $sha and (.window_id | length) > 0 and .checks.ci_green and .checks.rex_at_head and .checks.no_excluded_path and .checks.not_behind and .checks.not_release_or_sync and .checks.repo_opted_in and .checks.merge_pinned_to_head and .checks.rex_posted_at_head and .checks.hakim_for_security and .checks.qa_pass_when_required)' >/dev/null; then
   pass "window merge writes an evidence record"
 else
   fail "window merge writes an evidence record" "$ev"
@@ -339,6 +407,7 @@ rm -rf "$sb"
 sb=$(new_sb)
 open_window "$sb" "$REPO"
 rex_at "$sb" 77 "$HEAD_SHA"
+set_reviews "$sb" "$(review_node rex 77 "$HEAD_SHA" APPROVED)"
 expect_merge "a PR opened after the window starts is covered" 0 "" "$sb" 77
 rm -rf "$sb"
 
@@ -418,10 +487,14 @@ rm -rf "$sb"
 # The floor itself, checked through the library (the gate path above uses it).
 for path in .github/workflows/ci.yml infra/main.tf deploy/app.yaml .env.production config/prod.pem \
             .claude/settings.json .claude/settings.local.json .claude/rules/x.md .claude/skills/a/SKILL.md \
-            .claude/agents/a.md .claude/project-config.json Dockerfile pkg/.CLAUDE/Hooks/x.sh; do
+            .claude/agents/a.md .claude/project-config.json Dockerfile pkg/.CLAUDE/Hooks/x.sh \
+            CLAUDE.md docs/CLAUDE.md AGENTS.md pkg/agents.md .mcp.json .github/scripts/release.sh \
+            config/secrets/prod.yaml secrets/db.json .gitlab-ci.yml .gitlab/ci/build.yml \
+            .circleci/config.yml azure-pipelines.yml bitbucket-pipelines.yml Jenkinsfile \
+            ci/Jenkinsfile.prod .github/dependabot.yml; do
   approval_window_excluded_path "$path" && pass "excluded path: $path" || fail "excluded path: $path" "not excluded"
 done
-for path in src/app.ts docs/guide.md README.md; do
+for path in src/app.ts docs/guide.md README.md src/author.ts docs/agents-guide.md; do
   approval_window_excluded_path "$path" && fail "ordinary path: $path" "excluded" || pass "ordinary path: $path"
 done
 sb=$(new_sb)
@@ -531,6 +604,177 @@ rm -rf "$sb"
 sb=$(new_sb)
 open_window "$sb" "$REPO"
 expect_merge "--admin is not a window merge" 2 "auto or --admin" "$sb" 42 "$REPO" " --admin"
+rm -rf "$sb"
+
+# --- New default excluded paths through the gate ------------------------------------
+
+for path in CLAUDE.md AGENTS.md .mcp.json .github/scripts/x.sh config/secrets/app.json .gitlab-ci.yml; do
+  sb=$(new_sb)
+  open_window "$sb" "$REPO"
+  jq -cn --arg f "$path" '[{filename:$f}]' > "$sb/mock/files"
+  expect_merge "excluded path blocks through the gate: $path" 2 "excluded path" "$sb" 42
+  rm -rf "$sb"
+done
+
+# --- CI state field (Rex nit 5) -------------------------------------------------------
+
+sb=$(new_sb)
+open_window "$sb" "$REPO"
+printf 'fail-fast-lint\tpass\t1m\tu\n' > "$sb/mock/checks"
+expect_merge "a passing check named fail-fast is green" 0 "EVIDENCE" "$sb" 42
+rm -rf "$sb"
+
+# --- Merge pinned to the checked head -------------------------------------------------
+
+sb=$(new_sb)
+open_window "$sb" "$REPO"
+: > "$sb/mock/pin"
+expect_merge "an unpinned merge holds" 2 "not pinned to the checked head" "$sb" 42
+ev=$(evidence "$sb")
+if printf '%s' "$ev" | jq -e 'select(.decision == "held" and (.checks.merge_pinned_to_head | not) and .checks.session_merge)' >/dev/null; then
+  pass "an unpinned merge writes a held record with the pin check false"
+else
+  fail "an unpinned merge writes a held record with the pin check false" "$ev"
+fi
+rm -rf "$sb"
+
+sb=$(new_sb)
+open_window "$sb" "$REPO"
+printf ' --match-head-commit %s' "$OLD_SHA" > "$sb/mock/pin"
+expect_merge "a merge pinned to another SHA holds" 2 "not pinned" "$sb" 42
+rm -rf "$sb"
+
+sb=$(new_sb)
+open_window "$sb" "$REPO"
+# shellcheck disable=SC2016
+printf ' --match-head-commit "$HEAD"' > "$sb/mock/pin"
+expect_merge "a pin through a shell variable holds" 2 "not pinned" "$sb" 42
+rm -rf "$sb"
+
+sb=$(new_sb)
+open_window "$sb" "$REPO"
+printf ' --match-head-commit=%s' "$HEAD_SHA" > "$sb/mock/pin"
+expect_merge "a pin in --flag=value form merges" 0 "EVIDENCE" "$sb" 42
+rm -rf "$sb"
+
+if approval_window_merge_pin "gh pr merge 1 --match-head-commit $HEAD_SHA --match-head-commit $OLD_SHA" "$HEAD_SHA"; then
+  fail "two different pins are not a pin" "accepted"
+else
+  pass "two different pins are not a pin"
+fi
+
+# --- Rex posted review on the forge ---------------------------------------------------
+
+rex_case() {
+  local label="$1" regex="$2" sb
+  shift 2
+  sb=$(new_sb)
+  open_window "$sb" "$REPO"
+  set_reviews "$sb" "$@"
+  expect_merge "$label" 2 "$regex" "$sb" 42
+  rm -rf "$sb"
+}
+rex_case "a marker with no posted Rex review holds" "no posted Rex review.*NONE"
+rex_case "a posted Rex review at an older commit holds" "no posted Rex review" \
+  "$(review_node rex 42 "$OLD_SHA" APPROVED)"
+rex_case "a posted Rex CHANGES REQUESTED verdict holds" "NOT_APPROVED" \
+  "$(review_node rex 42 "$HEAD_SHA" "CHANGES REQUESTED")"
+rex_case "a later Rex review that is not APPROVED holds" "NOT_APPROVED" \
+  "$(review_node rex 42 "$HEAD_SHA" APPROVED)" \
+  "$(review_node rex 42 "$HEAD_SHA" "CHANGES REQUESTED" operator User "" 2026-12-09T12:00:00Z)"
+rex_case "a Rex-format review by another login holds" "no posted Rex review" \
+  "$(review_node rex 42 "$HEAD_SHA" APPROVED someone-else)"
+rex_case "an edited Rex review holds" "no posted Rex review" \
+  "$(review_node rex 42 "$HEAD_SHA" APPROVED operator User 2026-12-09T10:05:00Z)"
+rex_case "a review for another PR number holds" "no posted Rex review" \
+  "$(review_node rex 41 "$HEAD_SHA" APPROVED)"
+rex_case "a Hakim review does not count as Rex" "no posted Rex review" \
+  "$(review_node hakim 42 "$HEAD_SHA" APPROVED)"
+
+sb=$(new_sb)
+open_window "$sb" "$REPO"
+: > "$sb/mock/graphql_fail"
+expect_merge "a failed forge read holds" 2 "forge read of reviews" "$sb" 42
+rm -rf "$sb"
+
+# review_identity github_app: only the app bot counts.
+sb=$(new_sb)
+open_window "$sb" "$REPO"
+jq '. + {review_identity:{kind:"github_app",app_slug:"rex-app"}}' "$sb/.claude/project-config.json" > "$sb/cfg.tmp" &&
+  mv "$sb/cfg.tmp" "$sb/.claude/project-config.json"
+expect_merge "github_app mode: an operator-posted Rex review holds" 2 "no posted Rex review" "$sb" 42
+set_reviews "$sb" "$(review_node rex 42 "$HEAD_SHA" APPROVED rex-app Bot)"
+expect_merge "github_app mode: the app bot's Rex review merges" 0 "EVIDENCE" "$sb" 42
+rm -rf "$sb"
+
+# --- Hakim for security trigger paths ---------------------------------------------------
+
+hakim_case() {
+  local label="$1" want="$2" regex="$3" sb
+  shift 3
+  sb=$(new_sb)
+  open_window "$sb" "$REPO"
+  printf '[{"filename":"src/auth/login.ts"}]' > "$sb/mock/files"
+  set_reviews "$sb" "$(review_node rex 42 "$HEAD_SHA" APPROVED)" "$@"
+  expect_merge "$label" "$want" "$regex" "$sb" 42
+  rm -rf "$sb"
+}
+hakim_case "a security path without Hakim holds" 2 "security trigger path \(src/auth/login.ts\).*Hakim.*NONE"
+hakim_case "a security path with Hakim APPROVED at head merges" 0 "EVIDENCE" \
+  "$(review_node hakim 42 "$HEAD_SHA" APPROVED operator User "" 2026-12-09T10:30:00Z)"
+hakim_case "a security path with Hakim CHANGES REQUESTED holds" 2 "Hakim.*NOT_APPROVED" \
+  "$(review_node hakim 42 "$HEAD_SHA" "CHANGES REQUESTED" operator User "" 2026-12-09T10:30:00Z)"
+hakim_case "a security path with Hakim at an older commit holds" 2 "Hakim" \
+  "$(review_node hakim 42 "$OLD_SHA" APPROVED operator User "" 2026-12-09T10:30:00Z)"
+
+sb=$(new_sb)
+open_window "$sb" "$REPO"
+printf '[{"filename":"src/Crypto/keys.ts"}]' > "$sb/mock/files"
+expect_merge "a case change does not skip the Hakim check" 2 "security trigger path" "$sb" 42
+rm -rf "$sb"
+
+sb=$(new_sb)
+open_window "$sb" "$REPO"
+printf '[{"filename":"bin/run-pre-push-checks.sh"}]' > "$sb/mock/files"
+expect_merge "a trust-chain runner needs Hakim" 2 "security trigger path" "$sb" 42
+rm -rf "$sb"
+
+for path in src/auth/x.ts auth lib/crypto/a.go .env.local bin/run-pre-push-checks.sh; do
+  approval_window_security_hit "$path" && pass "security trigger: $path" || fail "security trigger: $path" "not a trigger"
+done
+for path in src/author.ts src/app.ts .claude/hooks/tests/test_x.sh; do
+  approval_window_security_hit "$path" && fail "not a security trigger: $path" "trigger" || pass "not a security trigger: $path"
+done
+
+# --- Salim pre-merge QA when works_check is required --------------------------------------
+
+qa_case() {
+  local label="$1" want="$2" regex="$3" required="$4" sb
+  shift 4
+  sb=$(new_sb)
+  open_window "$sb" "$REPO"
+  works_required "$sb" "$required"
+  set_comments "$sb" "$@"
+  expect_merge "$label" "$want" "$regex" "$sb" 42
+  rm -rf "$sb"
+}
+qa_case "works_check required without a QA stamp holds" 2 "pre-merge QA PASS.*NONE" true
+qa_case "works_check required with a QA PASS at head merges" 0 "EVIDENCE" true \
+  "$(qa_comment "$HEAD_SHA" PASS)"
+qa_case "a later QA FAIL at head holds" 2 "latest: FAIL" true \
+  "$(qa_comment "$HEAD_SHA" PASS)" "$(qa_comment "$HEAD_SHA" FAIL OWNER salim-runner 2026-12-09T12:00:00Z)"
+qa_case "a QA PASS at another SHA holds" 2 "pre-merge QA PASS" true \
+  "$(qa_comment "$OLD_SHA" PASS)"
+qa_case "a QA PASS from an outside author holds" 2 "pre-merge QA PASS" true \
+  "$(qa_comment "$HEAD_SHA" PASS NONE drive-by)"
+qa_case "a QA PASS from the Rex account merges" 0 "EVIDENCE" true \
+  "$(qa_comment "$HEAD_SHA" PASS NONE operator)"
+qa_case "works_check not required needs no QA stamp" 0 "EVIDENCE" false
+
+sb=$(new_sb)
+open_window "$sb" "$REPO"
+printf 'projects:\n  - name: [broken\n    works_check: {required: true\n' > "$sb/apexyard.projects.yaml"
+expect_merge "an unreadable works_check config holds" 2 "works_check config .* unreadable" "$sb" 42
 rm -rf "$sb"
 
 # --- Revoke and report -----------------------------------------------------------
