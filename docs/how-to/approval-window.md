@@ -50,7 +50,7 @@ Type `Not yet` to write nothing. The skill is human-only. The agent cannot start
 For each merge without a per-PR human marker, the gate allows the merge only when all of these hold:
 
 - An active window covers this exact repo.
-- The repo is opted in.
+- The repo config turns the window on.
 - Rex approved the current HEAD SHA.
 - CI is green. Every check passes or skips, and one check at least passes.
 - The branch is not behind its base.
