@@ -195,3 +195,46 @@ The framework is plain markdown + shell — no build step, no SaaS, no lock-in. 
 - **`README.md`** — public-facing intro (humans + agents)
 - **`SYSTEM.md`** — optional custom system prompt pi reads alongside `AGENTS.md`; a short operating-posture primer, not a duplicate of this file
 - **`docs/harnesses/pi.md`** — what works / doesn't yet for pi specifically
+
+<!-- harness-map:begin -->
+<!-- Written by /harness-map. Run /harness-map refresh to update the text between the markers. People own the text outside the markers. -->
+
+## What this repo is
+
+ApexYard is a repository-based framework for software delivery across a portfolio of projects. Markdown files define roles, skills, workflows, and rules. Shell hooks check tickets, reviews, tests, and human approval before changes proceed.
+
+## Rules before you build
+
+1. Search the code for an existing helper, config reader or test fixture before you add one.
+2. Reuse existing code before you add new code. The concern index in `docs/harness-map/architecture.md` shows where each concern lives.
+Use grep to search the rule files by rule id, area or keyword: `docs/harness-map/architecture.md` and `docs/harness-map/decision-rules.md`.
+Do not read the rule files whole. Apply the rules that match the change.
+
+## Layout
+
+See AGENTS.md: Framework repo orientation (above).
+
+## Conventions
+
+See AGENTS.md: Framework repo orientation (above).
+
+## Known traps
+
+- Hooks are guardrails against mistakes, not a security boundary.
+- Keep controls fail-closed. A hook crash, timeout or missing evidence is not success.
+- Read config and portfolio paths through the shared helpers. Split portfolios keep files outside the fork.
+- CI runs hook tests on Linux. Check Bash 3.2 before push.
+- Full list: "Known traps (full list)" in `docs/harness-map/architecture.md`.
+
+## Keep this map current
+
+- Change this section and `docs/harness-map/` in the same PR as the code that they describe.
+- Run `/harness-map refresh` when a map file is past its `stale_after` date.
+- Last verified: 2026-12-10 at 0a6844a7.
+
+<!-- harness-map:reference Layout	Framework repo orientation (above) -->
+
+<!-- harness-map:reference Conventions	Framework repo orientation (above) -->
+
+<!-- harness-map:reference Commands	omit -->
+<!-- harness-map:end -->

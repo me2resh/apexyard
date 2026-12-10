@@ -1,0 +1,676 @@
+---
+owner: "me2resh"
+verified_by: "me2resh"
+verified_on: 2026-12-10
+stale_after: 2027-01-09
+sources:
+  - "docs/agdr/AgDR-0001-rule-mechanization-hooks.md"
+  - "docs/agdr/AgDR-0002-warning-to-blocker-upgrade.md"
+  - "docs/agdr/AgDR-0003-mermaid-c4-for-diagrams.md"
+  - "docs/agdr/AgDR-0004-analytics-and-consent.md"
+  - "docs/agdr/AgDR-0005-tag-based-upstream-drift.md"
+  - "docs/agdr/AgDR-0006-project-configurable-ticket-schema.md"
+  - "docs/agdr/AgDR-0007-release-cut-branch-model.md"
+  - "docs/agdr/AgDR-0008-changelog-fallback-for-squash-merged-forks.md"
+  - "docs/agdr/AgDR-0009-voice-prompts-on-pause.md"
+  - "docs/agdr/AgDR-0010-portfolio-config-and-self-healing.md"
+  - "docs/agdr/AgDR-0011-bootstrap-skill-exemption.md"
+  - "docs/agdr/AgDR-0012-approve-merge-streamline-and-harden.md"
+  - "docs/agdr/AgDR-0013-sunset-voice-prompts.md"
+  - "docs/agdr/AgDR-0014-launch-check-trend-tracking.md"
+  - "docs/agdr/AgDR-0015-command-context-over-pwd-in-hooks.md"
+  - "docs/agdr/AgDR-0016-journey-html-rendering.md"
+  - "docs/agdr/AgDR-0017-spike-skill-schema-and-exemptions.md"
+  - "docs/agdr/AgDR-0018-persona-naming-convention.md"
+  - "docs/agdr/AgDR-0019-audit-artefact-persistence.md"
+  - "docs/agdr/AgDR-0020-adopter-handbooks-for-rex.md"
+  - "docs/agdr/AgDR-0021-split-portfolio-v2-path-resolution.md"
+  - "docs/agdr/AgDR-0022-private-customs-name-collision-semantics.md"
+  - "docs/agdr/AgDR-0023-custom-templates-override-semantics.md"
+  - "docs/agdr/AgDR-0024-threat-dragon-export.md"
+  - "docs/agdr/AgDR-0025-process-skill-bpmn-and-discovery.md"
+  - "docs/agdr/AgDR-0026-dfd-skill-as-source-of-truth.md"
+  - "docs/agdr/AgDR-0027-investigation-skill-and-template.md"
+  - "docs/agdr/AgDR-0028-tech-vision-skill-design.md"
+  - "docs/agdr/AgDR-0029-pr-summary-narrative-quality.md"
+  - "docs/agdr/AgDR-0030-skill-gated-ticket-create.md"
+  - "docs/agdr/AgDR-0031-ticket-template-uniformity.md"
+  - "docs/agdr/AgDR-0032-update-chain-migrations.md"
+  - "docs/agdr/AgDR-0033-tracker-abstraction.md"
+  - "docs/agdr/AgDR-0034-pdf-export-and-converter-dispatch.md"
+  - "docs/agdr/AgDR-0035-per-feature-diagrams.md"
+  - "docs/agdr/AgDR-0036-inferred-mockups-honesty.md"
+  - "docs/agdr/AgDR-0037-rex-domain-handbooks.md"
+  - "docs/agdr/AgDR-0038-jq-as-hard-dependency.md"
+  - "docs/agdr/AgDR-0039-hook-self-correction-shape.md"
+  - "docs/agdr/AgDR-0040-codify-rule-skill.md"
+  - "docs/agdr/AgDR-0041-sessionstart-v2-anchor-sweep.md"
+  - "docs/agdr/AgDR-0042-harnessability-scoring-dimensions.md"
+  - "docs/agdr/AgDR-0043-geo-audit-skill.md"
+  - "docs/agdr/AgDR-0044-token-efficiency-wave-1.md"
+  - "docs/agdr/AgDR-0045-mutation-test-skill.md"
+  - "docs/agdr/AgDR-0046-site-counts-drift-prevention.md"
+  - "docs/agdr/AgDR-0047-framework-packaging-and-distribution.md"
+  - "docs/agdr/AgDR-0048-topology-templates.md"
+  - "docs/agdr/AgDR-0049-marketplace-subpacks-as-funnel.md"
+  - "docs/agdr/AgDR-0050-agent-runtime-overhaul.md"
+  - "docs/agdr/AgDR-0051-plan-initiative-skill.md"
+  - "docs/agdr/AgDR-0052-release-sync-skill.md"
+  - "docs/agdr/AgDR-0053-sync-pr-merge-strategy.md"
+  - "docs/agdr/AgDR-0054-solution-architect-role.md"
+  - "docs/agdr/AgDR-0055-launch-check-workflow-mode.md"
+  - "docs/agdr/AgDR-0056-subagent-mcp-first.md"
+  - "docs/agdr/AgDR-0057-handover-checklist-selection.md"
+  - "docs/agdr/AgDR-0058-reindex-after-pull.md"
+  - "docs/agdr/AgDR-0059-upstream-feedback-skills.md"
+  - "docs/agdr/AgDR-0060-review-marker-repo-qualifier.md"
+  - "docs/agdr/AgDR-0061-security-scan-tooling.md"
+  - "docs/agdr/AgDR-0062-rex-marker-authenticity.md"
+  - "docs/agdr/AgDR-0063-semgrep-severity-policy.md"
+  - "docs/agdr/AgDR-0064-onboarding-example-file-and-guard.md"
+  - "docs/agdr/AgDR-0065-framework-security-hardening.md"
+  - "docs/agdr/AgDR-0066-per-worktree-ticket-marker-tier.md"
+  - "docs/agdr/AgDR-0067-gate-hook-test-suite-in-ci.md"
+  - "docs/agdr/AgDR-0068-governed-looping.md"
+  - "docs/agdr/AgDR-0069-fallow-in-code-review.md"
+  - "docs/agdr/AgDR-0070-mcp-search-gate-mode.md"
+  - "docs/agdr/AgDR-0071-detect-github-issues-enabled.md"
+  - "docs/agdr/AgDR-0072-per-project-tracker-config-and-creation-abstraction.md"
+  - "docs/agdr/AgDR-0073-handover-agents-md-generation.md"
+  - "docs/agdr/AgDR-0074-orchestrator-cost-model.md"
+  - "docs/agdr/AgDR-0075-code-reviewer-local-marker-is-gate-signal.md"
+  - "docs/agdr/AgDR-0076-release-automation.md"
+  - "docs/agdr/AgDR-0077-walking-skeleton-and-prototype-skills.md"
+  - "docs/agdr/AgDR-0078-the-contrarian-advisory-agent.md"
+  - "docs/agdr/AgDR-0079-framework-filing-schema-exemption.md"
+  - "docs/agdr/AgDR-0080-board-automation-attach-points.md"
+  - "docs/agdr/AgDR-0081-pr-create-structural-parse.md"
+  - "docs/agdr/AgDR-0082-pi-gate-dispatcher-adapter.md"
+  - "docs/agdr/AgDR-0083-pi-agents-md-advisory-bridge.md"
+  - "docs/agdr/AgDR-0084-workflow-least-privilege-and-pip-pin.md"
+  - "docs/agdr/AgDR-0085-structurizr-dsl-escape-hatch.md"
+  - "docs/agdr/AgDR-0086-hooks-stay-bash-not-ported.md"
+  - "docs/agdr/AgDR-0087-reasoning-agents-require-frontier-model.md"
+  - "docs/agdr/AgDR-0088-codex-adapter-generation.md"
+  - "docs/agdr/AgDR-0089-eval-agents-methodology.md"
+  - "docs/agdr/AgDR-0090-handover-badge-offer.md"
+  - "docs/agdr/AgDR-0091-cursor-adapter-generation.md"
+  - "docs/agdr/AgDR-0092-opencode-gate-adapter.md"
+  - "docs/agdr/AgDR-0093-tracker-list-query-translation.md"
+  - "docs/agdr/AgDR-0094-release-provenance-trailer.md"
+  - "docs/agdr/AgDR-0095-conformance-ci-badge.md"
+  - "docs/agdr/AgDR-0096-scorecard-fork-guard.md"
+  - "docs/agdr/AgDR-0097-onboard-first-run-orchestrator.md"
+  - "docs/agdr/AgDR-0098-fresh-fork-detection-shared-lib.md"
+  - "docs/agdr/AgDR-0099-cognitive-memory-layer-phase0.md"
+  - "docs/agdr/AgDR-0100-onboarding-glossary-storage.md"
+  - "docs/agdr/AgDR-0101-jit-aside-first-encounter-detection.md"
+  - "docs/agdr/AgDR-0102-update-reconciles-installed-codex-adapter.md"
+  - "docs/agdr/AgDR-0103-configurable-approver-display-title.md"
+  - "docs/agdr/AgDR-0104-trust-chain-controls-vs-backstops.md"
+  - "docs/agdr/AgDR-0105-retire-lifecycle-agents.md"
+  - "docs/agdr/AgDR-0106-ui-design-gate-authority.md"
+  - "docs/agdr/AgDR-0107-right-size-ceremony.md"
+  - "docs/agdr/AgDR-0108-agdr-materiality-threshold.md"
+  - "docs/agdr/AgDR-0109-marker-write-gate-is-a-backstop.md"
+  - "docs/agdr/AgDR-0110-human-gate-on-approval-not-review.md"
+  - "docs/agdr/AgDR-0111-marker-gate-plain-advisory.md"
+  - "docs/agdr/AgDR-0112-verify-posted-review-at-head.md"
+  - "docs/agdr/AgDR-0113-heredoc-stripper-additive-only.md"
+  - "docs/agdr/AgDR-0114-block-main-push-honest-naming-blocking-backstop.md"
+  - "docs/agdr/AgDR-0115-managed-clone-terminal-push-accept-residual.md"
+  - "docs/agdr/AgDR-0116-lean-tier-reachable.md"
+  - "docs/agdr/AgDR-0117-trust-chain-meta-gate-stays-advisory.md"
+  - "docs/agdr/AgDR-0118-centralize-lib-self-location-anchor.md"
+  - "docs/agdr/AgDR-0119-framework-self-audit-destination.md"
+  - "docs/agdr/AgDR-0120-memoise-session-scoped-resolution.md"
+  - "docs/agdr/AgDR-0121-multi-repo-registry-project.md"
+  - "docs/agdr/AgDR-0122-v54-migration-untrack-project-config.md"
+  - "docs/agdr/AgDR-0123-gate-invisible-review-marker-detection.md"
+  - "docs/agdr/AgDR-0124-universal-evidence-grounding-contract.md"
+  - "docs/agdr/AgDR-0125-proportionate-work-extends-right-size-tiers.md"
+  - "docs/agdr/AgDR-0126-writing-standard-two-modes.md"
+  - "docs/agdr/AgDR-0127-cross-harness-quality-regression.md"
+  - "docs/agdr/AgDR-0128-right-size-review-ceremony.md"
+  - "docs/agdr/AgDR-0129-handover-branch-exemption-and-shadowed-skill-recovery.md"
+  - "docs/agdr/AgDR-0130-fail-closed-json-payloads.md"
+  - "docs/agdr/AgDR-0131-migration-gate-refuses-unresolvable-target.md"
+  - "docs/agdr/AgDR-0132-approve-merge-release-pr-body-trailer.md"
+  - "docs/agdr/AgDR-0133-portfolio-multi-repo-aggregation.md"
+  - "docs/agdr/AgDR-0134-controlled-technical-writing-profile.md"
+  - "docs/agdr/AgDR-0135-safe-commit-command-tokenization.md"
+  - "docs/agdr/AgDR-0138-premium-hook-safe-fallback-harness.md"
+  - "docs/agdr/AgDR-0139-merge-gate-repo-resolution-precedence.md"
+  - "docs/agdr/AgDR-0140-shared-build-handbook-discovery.md"
+  - "docs/agdr/AgDR-0141-normalize-linked-worktree-ops-root.md"
+  - "docs/agdr/AgDR-0142-staged-private-reference-commit-gate.md"
+  - "docs/agdr/AgDR-0143-scope-protected-branch-backstop.md"
+  - "docs/agdr/AgDR-0144-dismiss-stale-forge-approvals.md"
+  - "docs/agdr/AgDR-0145-review-class-agents-read-only.md"
+  - "docs/agdr/AgDR-0146-split-tracker-hosts.md"
+  - "docs/agdr/AgDR-0147-review-worktree-provisioning.md"
+  - "docs/agdr/AgDR-0148-nested-ops-root-discovery.md"
+  - "docs/agdr/AgDR-0149-explicit-tracker-repository-guard.md"
+  - "docs/agdr/AgDR-0150-large-pr-files-api.md"
+  - "docs/agdr/AgDR-0151-native-first-cursor-overlay.md"
+  - "docs/agdr/AgDR-0152-session-pin-ops-fork-validation.md"
+  - "docs/agdr/AgDR-0153-trust-chain-delegated-gate-paths.md"
+  - "docs/agdr/AgDR-0154-preserve-update-sync-ancestry.md"
+  - "docs/agdr/AgDR-0155-portfolio-harness-adapters.md"
+  - "docs/agdr/AgDR-0156-split-portfolio-adapter-anchor.md"
+  - "docs/agdr/AgDR-0157-bash-pretooluse-dispatcher.md"
+  - "docs/agdr/AgDR-0158-nested-ops-root-anchor-precedence.md"
+  - "docs/agdr/AgDR-0159-sessionstart-dispatcher.md"
+  - "docs/agdr/AgDR-0160-token-efficiency-wave-2.md"
+  - "docs/agdr/AgDR-0161-validate-rex-review-body-before-marker.md"
+  - "docs/agdr/AgDR-0162-dispatch-merge-gates-inside-wrappers.md"
+  - "docs/agdr/AgDR-0163-commit-refs-dash-c-outranks-payload-cwd.md"
+  - "docs/agdr/AgDR-0164-orbit-adapter-boundary.md"
+  - "docs/agdr/AgDR-0166-session-scoped-active-reviewer-marker.md"
+  - "docs/agdr/AgDR-0167-gate-path-pattern-coverage.md"
+  - "docs/agdr/AgDR-0168-unextractable-target-honors-session-ticket-only.md"
+  - "docs/agdr/AgDR-0169-dispatcher-fail-closed-merge-gates.md"
+  - "docs/agdr/AgDR-0170-merge-flow-stale-base-and-sync-merge-strategy.md"
+  - "docs/agdr/AgDR-0171-quote-masking-is-diagnostic-only.md"
+  - "docs/agdr/AgDR-0172-reviewer-severity-bar-and-delta-re-reviews.md"
+  - "docs/agdr/AgDR-0173-git-native-pre-push-command-execution.md"
+  - "docs/agdr/AgDR-0174-override-only-key-allowlist-derived-by-scan.md"
+  - "docs/agdr/AgDR-0175-dependency-bot-branch-prefix-exemption.md"
+  - "docs/agdr/AgDR-0176-dependency-audit-ecosystem-dispatch.md"
+  - "docs/agdr/AgDR-0177-tracker-list-completeness-status.md"
+  - "docs/agdr/AgDR-0178-cheaper-merge-refresh.md"
+  - "docs/agdr/AgDR-0179-orbit-handoff-one-issue-per-slice.md"
+  - "docs/agdr/AgDR-0180-registry-public-flag-leak-exemption.md"
+  - "docs/agdr/AgDR-0181-fail-closed-bash-command-scrubbing.md"
+  - "docs/agdr/AgDR-0182-bytewise-staged-leak-scan.md"
+  - "docs/agdr/AgDR-0183-posix-sourced-lib-static-check-and-dash-gap.md"
+  - "docs/agdr/AgDR-0184-dependency-audit-tool-hash-pins-deferred.md"
+  - "docs/agdr/AgDR-0185-isolate-tracker-config-reads.md"
+  - "docs/agdr/AgDR-0186-optional-search-in-generated-agents.md"
+  - "docs/agdr/AgDR-0187-cursor-skill-one-root-override-wins.md"
+  - "docs/agdr/AgDR-0188-reviewer-scratch-clone-ticket-gate.md"
+  - "docs/agdr/AgDR-0190-origin-identity-offline-public-proof.md"
+  - "docs/agdr/AgDR-0191-write-detector-output-inplace-bundled-c.md"
+  - "docs/agdr/AgDR-0192-allowlisted-tracker-gate-scrubbing.md"
+  - "docs/agdr/AgDR-0193-migration-gate-relative-path-match.md"
+  - "docs/agdr/AgDR-0194-dependency-audit-fail-closed-hash-transition.md"
+  - "docs/agdr/AgDR-0196-merge-command-data-and-library-integrity.md"
+  - "docs/agdr/AgDR-0197-release-closes-from-body-and-list-removed-lines.md"
+  - "docs/agdr/AgDR-0198-pin-install-advice-to-main-worktree.md"
+  - "docs/agdr/AgDR-0199-ci-snapshot-and-posix-test-coverage.md"
+  - "docs/agdr/AgDR-0200-external-contribution-title-gate-exemption.md"
+  - "docs/agdr/AgDR-0201-sha-bound-pre-merge-qa-reuse.md"
+  - "docs/agdr/AgDR-0202-share-artifact-completeness-validation.md"
+  - "docs/agdr/AgDR-0203-write-detector-versioned-python-and-heredoc-fail-closed.md"
+  - "docs/agdr/AgDR-0204-merge-gate-raw-shapes.md"
+  - "docs/agdr/AgDR-0205-scoped-reviewer-worktree-add.md"
+  - "docs/agdr/AgDR-0206-compare-pre-push-pin-by-identity.md"
+  - "docs/agdr/AgDR-0207-pin-ci-snapshot-full-shas.md"
+  - "docs/agdr/AgDR-0208-release-changelog-timeout-and-missing-pr-warn.md"
+  - "docs/agdr/AgDR-0210-build-isolation-setting.md"
+  - "docs/agdr/AgDR-0211-remove-search-mcp-integration.md"
+  - "docs/agdr/AgDR-0212-gated-ci-blocks-the-merge.md"
+  - "docs/agdr/AgDR-0213-head-runs-on-every-merge.md"
+  - "docs/agdr/AgDR-0214-bound-merge-variable-check-to-data-view.md"
+  - "docs/agdr/AgDR-0215-pi-coding-agent-1x-brace-expansion.md"
+  - "docs/agdr/AgDR-0216-hook-test-session-isolation.md"
+  - "docs/agdr/AgDR-0217-orbit-slice-guard.md"
+  - "docs/agdr/AgDR-0218-managed-project-context-injection.md"
+  - "docs/agdr/AgDR-0219-worktree-ticket-gate-exemptions.md"
+  - "docs/agdr/AgDR-0220-push-time-leak-scan.md"
+  - "docs/agdr/AgDR-0221-orbit-uncovered-outcome-warning.md"
+  - "docs/agdr/AgDR-0222-ticket-marker-in-worktree-git-dir.md"
+  - "docs/agdr/AgDR-0223-v58-migration-noop.md"
+  - "docs/agdr/AgDR-0224-shared-awk-fallback-helper.md"
+  - "docs/agdr/AgDR-0225-light-ceremony-for-orbit-records.md"
+  - "docs/agdr/AgDR-0226-orbit-initiative-term.md"
+  - "docs/agdr/AgDR-0227-fork-only-plugins-location.md"
+  - "docs/agdr/AgDR-0228-fail-closed-dispatcher-and-ticket-first.md"
+  - "docs/agdr/AgDR-0229-exact-fast-paths-and-weighted-test-shards.md"
+  - "docs/agdr/AgDR-0230-orbit-records-branches-without-ticket.md"
+  - "docs/agdr/AgDR-0231-reviewer-scratchpad-ticket-gate.md"
+  - "docs/agdr/AgDR-0232-carry-approvals-across-base-merge-chains.md"
+  - "docs/agdr/AgDR-0233-rule-excludes-per-clone.md"
+  - "docs/agdr/AgDR-0234-approve-from-menu.md"
+  - "docs/agdr/AgDR-0235-reviewer-github-app.md"
+  - "docs/agdr/AgDR-0236-tiered-ci.md"
+  - "docs/agdr/AgDR-0238-hosting-first-scaffold-interview.md"
+  - "docs/agdr/AgDR-0239-slice-pr-carries-progress.md"
+  - "docs/agdr/AgDR-0240-scaffold-starter-local-store.md"
+  - "docs/agdr/AgDR-0241-v59-migration-noop.md"
+  - "docs/agdr/AgDR-0242-share-git-global-option-matcher.md"
+  - "docs/agdr/AgDR-0243-fork-ci-upstream-sources.md"
+  - "docs/agdr/AgDR-0244-ci-gate-check-runs-fallback.md"
+  - "docs/agdr/AgDR-0246-windows-path-forms.md"
+  - "docs/agdr/AgDR-0247-portable-merge-matcher.md"
+  - "docs/agdr/AgDR-0248-process-bpmn-grid-layout.md"
+  - "docs/agdr/AgDR-0249-preflight-doctor.md"
+  - "docs/agdr/AgDR-0250-session-keyed-exemption-markers.md"
+  - "docs/agdr/AgDR-0251-routing-restore-default.md"
+  - "docs/agdr/AgDR-0252-portfolio-first-push.md"
+  - "docs/agdr/AgDR-0253-git-alias-resolution-gates.md"
+  - "docs/agdr/AgDR-0254-reject-lean-effort-rex-delta.md"
+  - "docs/agdr/AgDR-0255-adapter-unit-tests-on-pr.md"
+  - "docs/agdr/AgDR-0256-merge-gate-pr-metadata-share.md"
+  - "docs/agdr/AgDR-0257-ticket-marker-session-branch-warning.md"
+  - "docs/agdr/AgDR-0258-slice-provenance-after-branch-update.md"
+  - "docs/agdr/AgDR-0259-no-macos-ci-runners.md"
+  - "docs/agdr/AgDR-0260-write-target-segment-prefilter.md"
+  - "docs/agdr/AgDR-0261-require-subagent-for-code-edits.md"
+  - "docs/agdr/AgDR-0262-git-routing-quoted-heredoc-strip.md"
+  - "docs/agdr/AgDR-0263-commit-format-file-write-heredoc.md"
+  - "docs/agdr/AgDR-0264-git-routing-past-redirections.md"
+  - "docs/agdr/AgDR-0265-push-ref-past-redirections.md"
+  - "docs/agdr/AgDR-0266-reviewer-body-write-scope.md"
+  - "docs/agdr/AgDR-0267-shell-text-gates-are-guardrails.md"
+  - "docs/agdr/AgDR-0269-route-continued-and-variable-verbs.md"
+  - "docs/agdr/AgDR-0270-heredoc-substitution-commit-message.md"
+  - "docs/agdr/AgDR-0271-commit-message-past-redirections.md"
+  - "docs/agdr/AgDR-0272-pr-check-concurrency-per-event.md"
+  - "docs/agdr/AgDR-0273-knowledge-base-front-matter-and-indexes.md"
+  - "docs/agdr/AgDR-0274-ownership-manifest.md"
+  - "docs/agdr/AgDR-0275-file-level-three-way-update.md"
+  - "docs/agdr/AgDR-0276-cli-distribution-channels.md"
+  - "docs/agdr/AgDR-0277-shared-docs-lint.md"
+  - "docs/agdr/AgDR-0278-conformance-zero-cost-schedule.md"
+  - "docs/agdr/AgDR-0279-diagram-model-and-html-view.md"
+  - "docs/agdr/AgDR-0280-cursor-shell-gate-classification.md"
+  - "docs/agdr/AgDR-0281-session-start-adapter-cache.md"
+  - "docs/agdr/AgDR-0282-headless-start-ticket-helper.md"
+  - "docs/agdr/AgDR-0283-portfolio-directory-permission.md"
+  - "docs/agdr/AgDR-0284-worktree-owner-records.md"
+  - "docs/agdr/AgDR-0285-read-only-worktree-report.md"
+  - "docs/agdr/AgDR-0286-cleanup-owner-preservation-checks.md"
+  - "docs/agdr/AgDR-0287-framework-dependency-audit-on-dev.md"
+  - "docs/agdr/AgDR-0288-commit-format-list-separators.md"
+  - "docs/agdr/AgDR-0289-gate-fork-schedules-to-canonical-repo.md"
+  - "docs/agdr/AgDR-0290-approval-quiz-and-explain-pr.md"
+  - "docs/agdr/AgDR-0291-per-ticket-progress-note.md"
+  - "docs/agdr/AgDR-0292-human-review-queue.md"
+  - "docs/agdr/AgDR-0293-record-base-health.md"
+  - "docs/agdr/AgDR-0294-model-and-effort-tier-map.md"
+  - "docs/agdr/AgDR-0296-gate-band-and-approval-pane.md"
+  - "docs/agdr/AgDR-0297-requirements-traceability-check.md"
+  - "docs/agdr/AgDR-0298-conformance-opencode-only-matrix.md"
+  - "docs/agdr/AgDR-0299-opencode-top-level-shim.md"
+  - "docs/agdr/AgDR-0300-publish-create-apexyard-npm.md"
+  - "docs/agdr/AgDR-0301-agent-roster-15.md"
+  - "docs/agdr/AgDR-0302-skill-modes-and-alias-stubs.md"
+  - "docs/agdr/AgDR-0303-cleanup-at-merge.md"
+  - "docs/agdr/AgDR-0305-light-review-copies.md"
+  - "docs/agdr/AgDR-0306-disk-budget-at-session-start.md"
+  - "docs/agdr/AgDR-0307-exclusive-lock-directory-creation.md"
+  - "docs/agdr/AgDR-0308-opencode-single-plugin-entry.md"
+  - "docs/agdr/AgDR-0309-reliability-checklist-format.md"
+  - "docs/agdr/AgDR-0310-gate-config-from-base.md"
+  - "docs/agdr/AgDR-0311-rex-policy-from-base-branch.md"
+  - "docs/agdr/AgDR-0312-new-gate-modes-verified-trailers.md"
+  - "docs/agdr/AgDR-0313-pre-existing-findings-remediation-sla.md"
+  - "docs/agdr/AgDR-0314-security-sla-tracker-records.md"
+  - "docs/agdr/AgDR-0315-overlay-tighten-only.md"
+  - "docs/agdr/AgDR-0316-pinned-drift-rescue.md"
+  - "docs/agdr/AgDR-0317-backfilled-decision-records.md"
+  - "docs/agdr/AgDR-0318-github-install-counts.md"
+  - "docs/agdr/AgDR-0319-decision-record-coverage-checks.md"
+  - "docs/agdr/AgDR-0320-dependency-record-link.md"
+  - "docs/agdr/AgDR-0321-approach-skill.md"
+  - "docs/agdr/AgDR-0322-vision-evidence-drafts.md"
+  - "docs/agdr/AgDR-0324-extra-branch-patterns.md"
+  - "docs/agdr/AgDR-0325-agy-harness-adapter.md"
+  - "docs/agdr/AgDR-0326-harness-map.md"
+  - "docs/agdr/AgDR-0327-scenarios-in-tickets-and-reviews.md"
+  - "docs/agdr/AgDR-0328-branch-suggested-template.md"
+  - "docs/agdr/AgDR-0329-merge-parent-trust-in-secrets-gate.md"
+  - "docs/agdr/AgDR-0330-rebase-carry-over-and-change-fingerprint.md"
+  - "docs/agdr/AgDR-0331-carry-over-check-in-workspace-clone.md"
+  - "docs/agdr/AgDR-0332-pin-shellcheck-version.md"
+  - "docs/agdr/AgDR-0333-release-smoke-on-release-prs.md"
+  - "docs/agdr/AgDR-0334-bulk-reader-agent.md"
+  - "docs/agdr/AgDR-0335-works-verdict.md"
+  - "docs/agdr/AgDR-0336-convoy-merges.md"
+  - "docs/agdr/AgDR-0337-shard-linux-hook-tests.md"
+  - "docs/agdr/AgDR-0338-anonymous-install-ping.md"
+  - "docs/agdr/AgDR-0339-azure-devops-adapter.md"
+  - "docs/agdr/AgDR-0340-release-candidates.md"
+  - "docs/agdr/AgDR-0341-approval-window.md"
+version: 1
+status: active
+---
+
+<!-- Written by /harness-map. Run /harness-map refresh to update this file. -->
+
+# Decision rules
+
+- Rule mechanization — which four hooks to ship and what thresholds they enforce (rule-id: docs/agdr/AgDR-0001-rule-mechanization-hooks)
+- Warning-to-blocker upgrade for branch-name and PR-title validation (rule-id: docs/agdr/AgDR-0002-warning-to-blocker-upgrade)
+- Mermaid C4 as the diagramming format for ApexYard-managed projects (rule-id: docs/agdr/AgDR-0003-mermaid-c4-for-diagrams)
+- Google Analytics + self-rolled consent banner for the landing page (rule-id: docs/agdr/AgDR-0004-analytics-and-consent)
+- Tag-based upstream drift detection (shift from per-commit) (rule-id: docs/agdr/AgDR-0005-tag-based-upstream-drift)
+- Project-configurable ticket / branch / commit / PR schema (rule-id: docs/agdr/AgDR-0006-project-configurable-ticket-schema)
+- Adopt release-cut branch model (dev + main + tags) for apexyard (rule-id: docs/agdr/AgDR-0007-release-cut-branch-model)
+- CHANGELOG-fallback in check-upstream-drift.sh for squash-merged sync PRs (rule-id: docs/agdr/AgDR-0008-changelog-fallback-for-squash-merged-forks)
+- Voice prompts on assistant pause — macOS `say` Stop hook + config gate (rule-id: docs/agdr/AgDR-0009-voice-prompts-on-pause)
+- Portfolio config block + self-healing skill audit + `/split-portfolio` migration helper (rule-id: docs/agdr/AgDR-0010-portfolio-config-and-self-healing)
+- Bootstrap-skill exemption for the ticket-first gate + Bash-write coverage (rule-id: docs/agdr/AgDR-0011-bootstrap-skill-exemption)
+- /approve-merge — structured CEO marker + same-turn merge (rule-id: docs/agdr/AgDR-0012-approve-merge-streamline-and-harden)
+- Sunset the voice-prompts-on-pause feature (rule-id: docs/agdr/AgDR-0013-sunset-voice-prompts)
+- AgDR-0014 — `/launch-check` historical trend tracking (chart format, schema, opt-in) (rule-id: docs/agdr/AgDR-0014-launch-check-trend-tracking)
+- Resolve git context from the command, not from `$PWD`, in validation hooks (rule-id: docs/agdr/AgDR-0015-command-context-over-pwd-in-hooks)
+- Hand-rolled SVG + inline JS as the rendering format for `/journey` HTML (rule-id: docs/agdr/AgDR-0016-journey-html-rendering)
+- Spike skill — schema additions, naming, exemption set, disposition gate (rule-id: docs/agdr/AgDR-0017-spike-skill-schema-and-exemptions)
+- Persona Naming Convention — Classical Arabic Names for All Roles + Agents (rule-id: docs/agdr/AgDR-0018-persona-naming-convention)
+- AgDR-0019 — Audit-skill artefact persistence: schema shape, lib API, launch-check backward-compat (rule-id: docs/agdr/AgDR-0019-audit-artefact-persistence)
+- AgDR-0020 — Adopter handbooks consumed by Rex during code review: scope, discovery, format, enforcement (rule-id: docs/agdr/AgDR-0020-adopter-handbooks-for-rex)
+- AgDR-0021 — Split-portfolio v2 path resolution: marker file, migration shape, and consumer routing (rule-id: docs/agdr/AgDR-0021-split-portfolio-v2-path-resolution)
+- Private Customs — Delivery Mechanism, Name-Collision Semantics, and Two-Layer Handbook Discovery (rule-id: docs/agdr/AgDR-0022-private-customs-name-collision-semantics)
+- Custom-templates layer: override semantics + path-mirroring discovery (rule-id: docs/agdr/AgDR-0023-custom-templates-override-semantics)
+- OWASP Threat Dragon v2 JSON as the export format for `/threat-model --format=dragon` (rule-id: docs/agdr/AgDR-0024-threat-dragon-export)
+- `/process` skill — BPMN 2.0 target, discovery-first authoring, cross-repo via registry (rule-id: docs/agdr/AgDR-0025-process-skill-bpmn-and-discovery)
+- AgDR-0026: `/dfd` skill as single source of truth — Mermaid primary, Threat Dragon JSON secondary (rule-id: docs/agdr/AgDR-0026-dfd-skill-as-source-of-truth)
+- Investigation skill — methodology choice, ticket-type vs label, live-doc vs after-the-fact (rule-id: docs/agdr/AgDR-0027-investigation-skill-and-template)
+- AgDR-0028: `/tech-vision` skill — interactive section-by-section authoring, markdown-only output (rule-id: docs/agdr/AgDR-0028-tech-vision-skill-design)
+- AgDR-0029 — PR summary narrative quality: prose rule + Rex advisory check (rule-id: docs/agdr/AgDR-0029-pr-summary-narrative-quality)
+- AgDR-0030 — Skill-gated ticket-create (multi-tracker) (rule-id: docs/agdr/AgDR-0030-skill-gated-ticket-create)
+- Ticket-template uniformity: every ticket-creating skill reads its body from `templates/tickets/<name>.md` (rule-id: docs/agdr/AgDR-0031-ticket-template-uniformity)
+- `/update` walks the per-version migration chain (rule-id: docs/agdr/AgDR-0032-update-chain-migrations)
+- AgDR-0033 — Tracker abstraction for mechanical hooks (`_lib-tracker.sh`) (rule-id: docs/agdr/AgDR-0033-tracker-abstraction)
+- AgDR-0034 — `/pdf` skill: converter dispatch + destination prompt (rule-id: docs/agdr/AgDR-0034-pdf-export-and-converter-dispatch)
+- AgDR-0035 — Per-feature Mermaid sub-graphs as a dedicated `/feature-diagram` skill (rule-id: docs/agdr/AgDR-0035-per-feature-diagrams)
+- Inferred mockups — ASCII-only, opt-in, with mandatory disclaimer headers (rule-id: docs/agdr/AgDR-0036-inferred-mockups-honesty)
+- Rex domain handbooks — path-glob frontmatter (rule-id: docs/agdr/AgDR-0037-rex-domain-handbooks)
+- AgDR-0038 — `jq` as a hard dependency (declare + check + warn) (rule-id: docs/agdr/AgDR-0038-jq-as-hard-dependency)
+- Standardised self-correction guidance shape for blocking hooks (rule-id: docs/agdr/AgDR-0039-hook-self-correction-shape)
+- AgDR-0040 — /codify-rule skill design (rule-id: docs/agdr/AgDR-0040-codify-rule-skill)
+- SessionStart hook wrappers must recognise both ops-fork anchors (rule-id: docs/agdr/AgDR-0041-sessionstart-v2-anchor-sweep)
+- AgDR-0042 — Harnessability scoring dimensions and thresholds (rule-id: docs/agdr/AgDR-0042-harnessability-scoring-dimensions)
+- AgDR-0043 — `/geo-audit`: GEO + AEO sibling to `/seo-audit` (rule-id: docs/agdr/AgDR-0043-geo-audit-skill)
+- AgDR-0044 — Token-efficiency Wave 1: mechanical compression of CLAUDE.md, skill descriptions, and a chatty SessionStart hook (rule-id: docs/agdr/AgDR-0044-token-efficiency-wave-1)
+- AgDR-0045 — `/mutation-test`: behaviour-quality sensor closes the behaviour-harness gap (rule-id: docs/agdr/AgDR-0045-mutation-test-skill)
+- Site framework-counts drift prevention via CI workflow (rule-id: docs/agdr/AgDR-0046-site-counts-drift-prevention)
+- AgDR-0047 — Framework packaging & distribution (rule-id: docs/agdr/AgDR-0047-framework-packaging-and-distribution)
+- Harness templates by topology — framework-curated bundles per service shape (rule-id: docs/agdr/AgDR-0048-topology-templates)
+- Marketplace sub-packs (audit-pack + safety-hooks) as a framework funnel (rule-id: docs/agdr/AgDR-0049-marketplace-subpacks-as-funnel)
+- AgDR-0050 — Agent runtime overhaul (rule-id: docs/agdr/AgDR-0050-agent-runtime-overhaul)
+- AgDR-0051 — `/plan-initiative` — initiative → milestones → tasks with dependency-aware sequencing (rule-id: docs/agdr/AgDR-0051-plan-initiative-skill)
+- Add /release-sync skill to reconcile dev/main squash divergence after each release (rule-id: docs/agdr/AgDR-0052-release-sync-skill)
+- Sync PRs must use --merge (true merge), not --squash (rule-id: docs/agdr/AgDR-0053-sync-pr-merge-strategy)
+- Add a Solution Architect review role (one role, review-only, gated before Build) (rule-id: docs/agdr/AgDR-0054-solution-architect-role)
+- Add an opt-in `--workflow` mode to `/launch-check` (parallel + adversarial verify) (rule-id: docs/agdr/AgDR-0055-launch-check-workflow-mode)
+- Make sub-agents MCP-first (prompt-level, mirroring the main-loop rule) (rule-id: docs/agdr/AgDR-0056-subagent-mcp-first)
+- `/handover` — checklist-first document selection + per-doc template pick (rule-id: docs/agdr/AgDR-0057-handover-checklist-selection)
+- Suggest MCP reindex after a workspace clone is pulled/updated (rule-id: docs/agdr/AgDR-0058-reindex-after-pull)
+- Two skills for filing framework feedback upstream (`/report-apexyard-bug`, `/request-apexyard-feature`) (rule-id: docs/agdr/AgDR-0059-upstream-feedback-skills)
+- Review Marker Repo Qualifier — Scoping Markers to (repo, pr) Pairs (rule-id: docs/agdr/AgDR-0060-review-marker-repo-qualifier)
+- Security-scan tooling + cadence for the framework repo (rule-id: docs/agdr/AgDR-0061-security-scan-tooling)
+- Rex Marker Authenticity — Prompt-Convention Guardrails + Advisory Warn Hook (Mechanical Gate Deferred) (rule-id: docs/agdr/AgDR-0062-rex-marker-authenticity)
+- Semgrep release-gate severity policy: fail-on-ERROR (rule-id: docs/agdr/AgDR-0063-semgrep-severity-policy)
+- Onboarding config: example-file pattern + commit-time guard (rule-id: docs/agdr/AgDR-0064-onboarding-example-file-and-guard)
+- Harden the framework repo's own security scanning (rule-id: docs/agdr/AgDR-0065-framework-security-hardening)
+- Per-worktree ticket marker tier (same-project concurrent agents) (rule-id: docs/agdr/AgDR-0066-per-worktree-ticket-marker-tier)
+- Gate the hook test suite in CI (rule-id: docs/agdr/AgDR-0067-gate-hook-test-suite-in-ci)
+- AgDR-0068 — Governed looping as an apexyard pattern (rule-id: docs/agdr/AgDR-0068-governed-looping)
+- AgDR-0069 — Run Fallow static analysis as a code-review step on JS/TS diffs (rule-id: docs/agdr/AgDR-0069-fallow-in-code-review)
+- Optional mechanical gate mode for suggest-mcp-search.sh (rule-id: docs/agdr/AgDR-0070-mcp-search-gate-mode)
+- Detect (and offer to enable) GitHub Issues during /setup + /handover (rule-id: docs/agdr/AgDR-0071-detect-github-issues-enabled)
+- Per-project tracker config + `tracker_create` creation abstraction (rule-id: docs/agdr/AgDR-0072-per-project-tracker-config-and-creation-abstraction)
+- AgDR-0073 — `/handover` generates an in-repo `AGENTS.md` (opt-in, assessment-derived, PR-delivered) (rule-id: docs/agdr/AgDR-0073-handover-agents-md-generation)
+- AgDR-0074 — Orchestrator cost model: in-thread persona adoption defeats the per-agent model matrix for in-flow work (rule-id: docs/agdr/AgDR-0074-orchestrator-cost-model)
+- Code-reviewer flow is auto-mode-friendly — the local marker is the gate signal, not a GitHub "Approved" state (rule-id: docs/agdr/AgDR-0075-code-reviewer-local-marker-is-gate-signal)
+- Release automation — one-command bump + changelog + release PR + auto-tag (rule-id: docs/agdr/AgDR-0076-release-automation)
+- Walking-Skeleton + Prototype skills — completing the early-work taxonomy (rule-id: docs/agdr/AgDR-0077-walking-skeleton-and-prototype-skills)
+- The Contrarian — an advisory premise-level adversary (rule-id: docs/agdr/AgDR-0078-the-contrarian-advisory-agent)
+- Framework-filing skills are exempt from the project ticket schema (rule-id: docs/agdr/AgDR-0079-framework-filing-schema-exemption)
+- AgDR-0080 — Board automation: CLI attach-points with graceful-degrade vs GitHub Actions vs GitHub-native Workflows (rule-id: docs/agdr/AgDR-0080-board-automation-attach-points)
+- Parse gh pr create structurally — body-file, multi-line, body-example (rule-id: docs/agdr/AgDR-0081-pr-create-structural-parse)
+- pi Gate Dispatcher — a Single-Extension Adapter Over the Bash Hooks (rule-id: docs/agdr/AgDR-0082-pi-gate-dispatcher-adapter)
+- AgDR-0083 — `AGENTS.md` becomes the dual-purpose pi advisory bridge, not a new file (rule-id: docs/agdr/AgDR-0083-pi-agents-md-advisory-bridge)
+- AgDR-0084 — Job-scoped write permissions + Docker-digest pin over pip hash-locking (rule-id: docs/agdr/AgDR-0084-workflow-least-privilege-and-pip-pin)
+- Structurizr DSL as a dependency-free escape hatch for L3+ C4 diagrams (rule-id: docs/agdr/AgDR-0085-structurizr-dsl-escape-hatch)
+- AgDR-0086 — Keep `.claude/hooks` in bash; support other OSes via adapter-over-bash + Git Bash, not a language port (rule-id: docs/agdr/AgDR-0086-hooks-stay-bash-not-ported)
+- AgDR-0087 — Reasoning-layer agents require a frontier model; local/open LLMs are a harness concern, not a framework change (rule-id: docs/agdr/AgDR-0087-reasoning-agents-require-frontier-model)
+- AgDR-0088 — Codex adapter delegates gates to the Claude runtime (rule-id: docs/agdr/AgDR-0088-codex-adapter-generation)
+- AgDR-0089 — `/eval-agents` scores against frozen ground-truth defect sets, never a prose rubric (rule-id: docs/agdr/AgDR-0089-eval-agents-methodology)
+- AgDR-0090 — `/handover` offers a "Governed by ApexYard" README badge (opt-in, idempotent, PR-delivered) (rule-id: docs/agdr/AgDR-0090-handover-badge-offer)
+- AgDR-0091 — Cursor adapter: event-mapped delegation with a stdin remap, fail-closed on the security-critical gates (rule-id: docs/agdr/AgDR-0091-cursor-adapter-generation)
+- opencode Gate Adapter — Settings.json-Derived Dispatcher Over the Bash Hooks (rule-id: docs/agdr/AgDR-0092-opencode-gate-adapter)
+- `tracker_list` + cross-tracker query-translation model (rule-id: docs/agdr/AgDR-0093-tracker-list-query-translation)
+- Release provenance: record the cut SHA in the squash commit, don't infer it (rule-id: docs/agdr/AgDR-0094-release-provenance-trailer)
+- Conformance CI — Credentialed Multi-Runtime Gate Matrix + Live Badge (rule-id: docs/agdr/AgDR-0095-conformance-ci-badge)
+- Gate `scorecard.yml` to the Canonical Repo (rule-id: docs/agdr/AgDR-0096-scorecard-fork-guard)
+- Revive the deprecated `/onboard` as the guided first-run orchestrator (rule-id: docs/agdr/AgDR-0097-onboard-first-run-orchestrator)
+- Extract fresh-fork detection into a single shared library `_lib-fresh-fork.sh` (rule-id: docs/agdr/AgDR-0098-fresh-fork-detection-shared-lib)
+- Cognitive memory layer — Phase 0 scaffold (rule-id: docs/agdr/AgDR-0099-cognitive-memory-layer-phase0)
+- Store the teach-in-context glossary as a structured markdown sibling asset `docs/onboarding/glossary.md` (rule-id: docs/agdr/AgDR-0100-onboarding-glossary-storage)
+- Fire just-in-time glossary asides via a per-session seen-set marker, gated on guided depth mode (rule-id: docs/agdr/AgDR-0101-jit-aside-first-encounter-detection)
+- Reconcile installed Codex adapters during framework updates (rule-id: docs/agdr/AgDR-0102-update-reconciles-installed-codex-adapter)
+- Configurable human merge-approver display title (rule-id: docs/agdr/AgDR-0103-configurable-approver-display-title)
+- Trust-chain governance: controls vs. backstops, honestly named (rule-id: docs/agdr/AgDR-0104-trust-chain-controls-vs-backstops)
+- Retire the two lifecycle agents superseded by skills + gates (rule-id: docs/agdr/AgDR-0105-retire-lifecycle-agents)
+- UI design-gate authority: UI Designer owns the routine gate, Head of Design is the escalation (rule-id: docs/agdr/AgDR-0106-ui-design-gate-authority)
+- Right-size ceremony: an advisory tiering guard against SDLC overengineering (rule-id: docs/agdr/AgDR-0107-right-size-ceremony)
+- AgDR Materiality Threshold — Record Material Decisions, Not Every Decision (rule-id: docs/agdr/AgDR-0108-agdr-materiality-threshold)
+- The marker-write gate is a backstop, not the control — block only on a resolved target, and activate the deferred meta-gate (rule-id: docs/agdr/AgDR-0109-marker-write-gate-is-a-backstop)
+- Put the mechanical human gate on approval, not on review (rule-id: docs/agdr/AgDR-0110-human-gate-on-approval-not-review)
+- Ship the option AgDR-0109 rejected: the marker-write gate becomes plainly advisory, and the CI meta-gate is not built (rule-id: docs/agdr/AgDR-0111-marker-gate-plain-advisory)
+- Verify the code review server-side: an opt-in merge gate on a posted review at HEAD (rule-id: docs/agdr/AgDR-0112-verify-posted-review-at-head)
+- Heredoc-body stripping is an additive-question tool, never a gate pre-filter (rule-id: docs/agdr/AgDR-0113-heredoc-stripper-additive-only)
+- block-main-push.sh: honest-naming as a blocking backstop, not demotion (rule-id: docs/agdr/AgDR-0114-block-main-push-honest-naming-blocking-backstop)
+- Managed-project clones: accept the terminal-push residual, lean on forge-native branch protection (rule-id: docs/agdr/AgDR-0115-managed-clone-terminal-push-accept-residual)
+- The Lean tier's ceremony is "reduced-scope Rex", not "no Rex" — the merge gate is a control and stays unconditional (rule-id: docs/agdr/AgDR-0116-lean-tier-reachable)
+- The CI meta-gate stays unbuilt; a lightweight advisory nudge ships instead (rule-id: docs/agdr/AgDR-0117-trust-chain-meta-gate-stays-advisory)
+- Centralize Trust-Chain Lib Self-Location Behind One Anchored Helper (rule-id: docs/agdr/AgDR-0118-centralize-lib-self-location-anchor)
+- Where Framework Self-Audit Artefacts Live (rule-id: docs/agdr/AgDR-0119-framework-self-audit-destination)
+- Memoise Session-Scoped Ops-Root, Config, and Portfolio-Path Resolution Across Hooks (rule-id: docs/agdr/AgDR-0120-memoise-session-scoped-resolution)
+- First-Class Multi-Repo Registry Project (rule-id: docs/agdr/AgDR-0121-multi-repo-registry-project)
+- v5.4.0 ships a real migration untracking `project-config.json` (rule-id: docs/agdr/AgDR-0122-v54-migration-untrack-project-config)
+- Detect gate-invisible review markers advisorily; never repair them (rule-id: docs/agdr/AgDR-0123-gate-invisible-review-marker-detection)
+- Universal evidence-grounding contract as prose plus regression cases (rule-id: docs/agdr/AgDR-0124-universal-evidence-grounding-contract)
+- Proportionate work as an extension of the right-size tiers (rule-id: docs/agdr/AgDR-0125-proportionate-work-extends-right-size-tiers)
+- Writing standard with two modes and required-core templates (rule-id: docs/agdr/AgDR-0126-writing-standard-two-modes)
+- Cross-harness quality regression as a replayed corpus with human adjudication (rule-id: docs/agdr/AgDR-0127-cross-harness-quality-regression)
+- Right-size review triggers and handbook applicability (rule-id: docs/agdr/AgDR-0128-right-size-review-ceremony)
+- Exempt /handover's two prescribed branches, and name the shadowed-skill recovery in the gates (rule-id: docs/agdr/AgDR-0129-handover-branch-exemption-and-shadowed-skill-recovery)
+- Fail-closed handling for unreadable hook payloads (rule-id: docs/agdr/AgDR-0130-fail-closed-json-payloads)
+- Migration gate resolves what it can and refuses what it cannot (rule-id: docs/agdr/AgDR-0131-migration-gate-refuses-unresolvable-target)
+- `/approve-merge` must pass `--subject`/`--body-file` on a release-class squash (rule-id: docs/agdr/AgDR-0132-approve-merge-release-pr-body-trailer)
+- Portfolio-view aggregation across a multi-repo project's repos (rule-id: docs/agdr/AgDR-0133-portfolio-multi-repo-aggregation)
+- Controlled Technical Writing Profile (rule-id: docs/agdr/AgDR-0134-controlled-technical-writing-profile)
+- AgDR-0135: Parse Commit Options Without Evaluation (rule-id: docs/agdr/AgDR-0135-safe-commit-command-tokenization)
+- Premium-hook safe-fallback harness — `_lib-premium-hook.sh` (rule-id: docs/agdr/AgDR-0138-premium-hook-safe-fallback-harness)
+- Merge-Gate Repo Resolution Precedence (rule-id: docs/agdr/AgDR-0139-merge-gate-repo-resolution-precedence)
+- Share handbook discovery across build agents (rule-id: docs/agdr/AgDR-0140-shared-build-handbook-discovery)
+- Normalize linked worktrees to the main ops root (rule-id: docs/agdr/AgDR-0141-normalize-linked-worktree-ops-root)
+- Staged private-reference commit gate (rule-id: docs/agdr/AgDR-0142-staged-private-reference-commit-gate)
+- Scope the protected-branch backstop to its target repository (rule-id: docs/agdr/AgDR-0143-scope-protected-branch-backstop)
+- Dismiss stale forge approvals on protected branches (rule-id: docs/agdr/AgDR-0144-dismiss-stale-forge-approvals)
+- Review-class agents are read-only during the active review window (rule-id: docs/agdr/AgDR-0145-review-class-agents-read-only)
+- Split issue and review tracker hosts (rule-id: docs/agdr/AgDR-0146-split-tracker-hosts)
+- Allow orchestration to provision review worktrees (rule-id: docs/agdr/AgDR-0147-review-worktree-provisioning)
+- Discover a single nested ops fork from an enclosing repository (rule-id: docs/agdr/AgDR-0148-nested-ops-root-discovery)
+- Require an explicit tracker repository across project boundaries (rule-id: docs/agdr/AgDR-0149-explicit-tracker-repository-guard)
+- Use the paginated pull-files API for large PR merge gates (rule-id: docs/agdr/AgDR-0150-large-pr-files-api)
+- Native-first Cursor overlay. Canonical gates stay in `.claude/` (rule-id: docs/agdr/AgDR-0151-native-first-cursor-overlay)
+- Require framework hooks for session ops-root pins (rule-id: docs/agdr/AgDR-0152-session-pin-ops-fork-validation)
+- Classify delegated gate paths as trust-chain controls (rule-id: docs/agdr/AgDR-0153-trust-chain-delegated-gate-paths)
+- Preserve ancestry when merging update sync PRs (rule-id: docs/agdr/AgDR-0154-preserve-update-sync-ancestry)
+- AgDR-0155: Portfolio-wide harness adapter management (rule-id: docs/agdr/AgDR-0155-portfolio-harness-adapters)
+- Split-portfolio adapter anchor and link validation (rule-id: docs/agdr/AgDR-0156-split-portfolio-adapter-anchor)
+- Bash PreToolUse dispatcher (rule-id: docs/agdr/AgDR-0157-bash-pretooluse-dispatcher)
+- AgDR-0158: Prefer explicit v2 anchors for nested ops-root resolution (rule-id: docs/agdr/AgDR-0158-nested-ops-root-anchor-precedence)
+- Collapse SessionStart hook fan-out (rule-id: docs/agdr/AgDR-0159-sessionstart-dispatcher)
+- Load rule bodies on demand (rule-id: docs/agdr/AgDR-0160-token-efficiency-wave-2)
+- Validate the Rex review body before writing the approval marker (rule-id: docs/agdr/AgDR-0161-validate-rex-review-body-before-marker)
+- Dispatch merge gates for wrapped merge commands (rule-id: docs/agdr/AgDR-0162-dispatch-merge-gates-inside-wrappers)
+- Rank an explicit git -C commit path above payload cwd (rule-id: docs/agdr/AgDR-0163-commit-refs-dash-c-outranks-payload-cwd)
+- ORBIT adapter boundary in ApexYard (rule-id: docs/agdr/AgDR-0164-orbit-adapter-boundary)
+- Key the active-reviewer marker on the Claude Code session id (rule-id: docs/agdr/AgDR-0166-session-scoped-active-reviewer-marker)
+- Broaden gate path coverage without weakening detection or merge semantics (rule-id: docs/agdr/AgDR-0167-gate-path-pattern-coverage)
+- Unextractable Bash write target honors only the session ticket (rule-id: docs/agdr/AgDR-0168-unextractable-target-honors-session-ticket-only)
+- Dispatcher-level fail-closed rule for merge gates (rule-id: docs/agdr/AgDR-0169-dispatcher-fail-closed-merge-gates)
+- Stop a merge that is behind its base, and stop a sync merge that guesses on conflicts (rule-id: docs/agdr/AgDR-0170-merge-flow-stale-base-and-sync-merge-strategy)
+- Quote masking is a diagnostic aid, never a gate pre-filter (rule-id: docs/agdr/AgDR-0171-quote-masking-is-diagnostic-only)
+- Give reviews a blocking-severity bar, a delta scope, and a round cap (rule-id: docs/agdr/AgDR-0172-reviewer-severity-bar-and-delta-re-reviews)
+- Run configured pre-push commands from the git-native hook, not from command text (rule-id: docs/agdr/AgDR-0173-git-native-pre-push-command-execution)
+- Declare override-only config keys, and prove the declaration by scanning the hooks (rule-id: docs/agdr/AgDR-0174-override-only-key-allowlist-derived-by-scan)
+- Exempt dependency-bot branch prefixes from the branch-name gate, on both sides (rule-id: docs/agdr/AgDR-0175-dependency-bot-branch-prefix-exemption)
+- AgDR-0176 - Dependency audit ecosystem dispatch (rule-id: docs/agdr/AgDR-0176-dependency-audit-ecosystem-dispatch)
+- Report tracker_list completeness through a status variable (rule-id: docs/agdr/AgDR-0177-tracker-list-completeness-status)
+- Carry a Rex AND CEO approval across a clean base merge, and skip a refresh when nothing overlaps (rule-id: docs/agdr/AgDR-0178-cheaper-merge-refresh)
+- ORBIT handoff creates one tracker issue per validated slice (rule-id: docs/agdr/AgDR-0179-orbit-handoff-one-issue-per-slice)
+- Add an optional `public: true` registry field as a scoped leak-control exemption (rule-id: docs/agdr/AgDR-0180-registry-public-flag-leak-exemption)
+- Narrow Bash command scrubbing to a data-only allowlist (rule-id: docs/agdr/AgDR-0181-fail-closed-bash-command-scrubbing)
+- Scan staged private references as bytes (rule-id: docs/agdr/AgDR-0182-bytewise-staged-leak-scan)
+- Close the #1403 remainder: static `< <(` check and dash gap (rule-id: docs/agdr/AgDR-0183-posix-sourced-lib-static-check-and-dash-gap)
+- Defer --require-hashes for dependency-audit tool pins (rule-id: docs/agdr/AgDR-0184-dependency-audit-tool-hash-pins-deferred)
+- Isolate tracker config reads (rule-id: docs/agdr/AgDR-0185-isolate-tracker-config-reads)
+- AgDR-0186: Keep optional search out of unconfigured adapters (rule-id: docs/agdr/AgDR-0186-optional-search-in-generated-agents)
+- Cursor skill root stays `.claude/skills/`. Override wins. Bak leaves that root. (rule-id: docs/agdr/AgDR-0187-cursor-skill-one-root-override-wins)
+- Allow Review Tests in Temporary Clones (rule-id: docs/agdr/AgDR-0188-reviewer-scratch-clone-ticket-gate)
+- Origin identity exemptions need offline public proof (rule-id: docs/agdr/AgDR-0190-origin-identity-offline-public-proof)
+- AgDR-0191: Detect git/sort/yq output writes and python3 -Bc (rule-id: docs/agdr/AgDR-0191-write-detector-output-inplace-bundled-c)
+- Allow allowlisted command scrubbing in the tracker gate (rule-id: docs/agdr/AgDR-0192-allowlisted-tracker-gate-scrubbing)
+- Migration match form prefixes relative paths with ./ (rule-id: docs/agdr/AgDR-0193-migration-gate-relative-path-match)
+- Install dependency audit tools from a hash-verified lock (rule-id: docs/agdr/AgDR-0194-dependency-audit-fail-closed-hash-transition)
+- AgDR-0196: Bound merge data scrubbing and verify library functions (rule-id: docs/agdr/AgDR-0196-merge-command-data-and-library-integrity)
+- Close changelog issues only from the PR body via gh, and list lines a release removes from main (rule-id: docs/agdr/AgDR-0197-release-closes-from-body-and-list-removed-lines)
+- Require a valid session pin for pre-push install advice (rule-id: docs/agdr/AgDR-0198-pin-install-advice-to-main-worktree)
+- AgDR-0199: Require reviewed snapshots in CI and scan all hook libraries (rule-id: docs/agdr/AgDR-0199-ci-snapshot-and-posix-test-coverage)
+- AgDR-0200 — A config-listed external repo is exempt from the PR-title and branch-ticket gates (rule-id: docs/agdr/AgDR-0200-external-contribution-title-gate-exemption)
+- SHA-bound pre-merge QA reuse (rule-id: docs/agdr/AgDR-0201-sha-bound-pre-merge-qa-reuse)
+- Share artifact completeness validation (rule-id: docs/agdr/AgDR-0202-share-artifact-completeness-validation)
+- AgDR-0203: Close write-detector gaps for versioned Python and here-doc failure (rule-id: docs/agdr/AgDR-0203-write-detector-versioned-python-and-heredoc-fail-closed)
+- AgDR-0204: Keep raw scans for additional execution shapes (rule-id: docs/agdr/AgDR-0204-merge-gate-raw-shapes)
+- AgDR-0205: Scope reviewer worktree add to literal paths outside governed trees (rule-id: docs/agdr/AgDR-0205-scoped-reviewer-worktree-add)
+- AgDR-0206: Compare the pre-push session pin by file identity (rule-id: docs/agdr/AgDR-0206-compare-pre-push-pin-by-identity)
+- AgDR-0207: Pin CI snapshot proofs to full commit SHAs (rule-id: docs/agdr/AgDR-0207-pin-ci-snapshot-full-shas)
+- Bound each release gh call and warn on a scoped commit with no trailing PR (rule-id: docs/agdr/AgDR-0208-release-changelog-timeout-and-missing-pr-warn)
+- AgDR-0210: Add build.isolation setting, keep worktree as the default (rule-id: docs/agdr/AgDR-0210-build-isolation-setting)
+- Remove the search MCP integration from the framework (rule-id: docs/agdr/AgDR-0211-remove-search-mcp-integration)
+- AgDR-0212 — A gated workflow run blocks the merge; a repo with no CI still does not (rule-id: docs/agdr/AgDR-0212-gated-ci-blocks-the-merge)
+- AgDR-0213 — Check head workflow runs on every GitHub merge (rule-id: docs/agdr/AgDR-0213-head-runs-on-every-merge)
+- AgDR-0214: Bound merge variable checks to the data view (rule-id: docs/agdr/AgDR-0214-bound-merge-variable-check-to-data-view)
+- Move the pi adapter to pi-coding-agent 1.x (rule-id: docs/agdr/AgDR-0215-pi-coding-agent-1x-brace-expansion)
+- AgDR-0216: Isolate hook tests from the live session pin and caches (rule-id: docs/agdr/AgDR-0216-hook-test-session-isolation)
+- AgDR-0217: Require a merged ORBIT slice before Feature and Task issues (rule-id: docs/agdr/AgDR-0217-orbit-slice-guard)
+- Load a managed project's context on first touch with a live-read PostToolUse hook (rule-id: docs/agdr/AgDR-0218-managed-project-context-injection)
+- AgDR-0219: Match ticket-gate path exemptions to the file's own worktree top (rule-id: docs/agdr/AgDR-0219-worktree-ticket-gate-exemptions)
+- Scan for private references at push time, not at every commit (rule-id: docs/agdr/AgDR-0220-push-time-leak-scan)
+- AgDR-0221: Warn when an unfinished ORBIT outcome has no slice (rule-id: docs/agdr/AgDR-0221-orbit-uncovered-outcome-warning)
+- Store the ticket marker in each working tree's git dir (rule-id: docs/agdr/AgDR-0222-ticket-marker-in-worktree-git-dir)
+- AgDR-0223: v5.7.0 to v5.8.0 migration is a report-only no-op (rule-id: docs/agdr/AgDR-0223-v58-migration-noop)
+- AgDR-0224: Share the awk fallback and continuation join (rule-id: docs/agdr/AgDR-0224-shared-awk-fallback-helper)
+- Light ceremony for ORBIT records (rule-id: docs/agdr/AgDR-0225-light-ceremony-for-orbit-records)
+- ORBIT Initiative replaces Plan (rule-id: docs/agdr/AgDR-0226-orbit-initiative-term)
+- Location of fork-only Claude Code plugins (rule-id: docs/agdr/AgDR-0227-fork-only-plugins-location)
+- Fail-closed dispatcher and ticket-first gates with measured timeouts (rule-id: docs/agdr/AgDR-0228-fail-closed-dispatcher-and-ticket-first)
+- AgDR-0229: Skip provably empty process launches in the merge parser and weight the test shards (rule-id: docs/agdr/AgDR-0229-exact-fast-paths-and-weighted-test-shards)
+- ORBIT records branches without a ticket (rule-id: docs/agdr/AgDR-0230-orbit-records-branches-without-ticket)
+- Allow Reviewer Writes in the Session Scratchpad (rule-id: docs/agdr/AgDR-0231-reviewer-scratchpad-ticket-gate)
+- Carry approvals across verified base-merge chains (rule-id: docs/agdr/AgDR-0232-carry-approvals-across-base-merge-chains)
+- Exclude framework rules per clone (rule-id: docs/agdr/AgDR-0233-rule-excludes-per-clone)
+- AgDR-0234: Record menu approval from the harness question tool (rule-id: docs/agdr/AgDR-0234-approve-from-menu)
+- AgDR-0235: Post agent reviews as a GitHub App (rule-id: docs/agdr/AgDR-0235-reviewer-github-app)
+- AgDR-0236: Tiered CI (rule-id: docs/agdr/AgDR-0236-tiered-ci)
+- AgDR-0238: Hosting-first scaffold interview (rule-id: docs/agdr/AgDR-0238-hosting-first-scaffold-interview)
+- Slice PR carries progress (rule-id: docs/agdr/AgDR-0239-slice-pr-carries-progress)
+- Scaffold starter local store (rule-id: docs/agdr/AgDR-0240-scaffold-starter-local-store)
+- AgDR-0241: v5.8.0 to v5.9.0 migration is a report-only no-op (rule-id: docs/agdr/AgDR-0241-v59-migration-noop)
+- Share the git global-option matcher (rule-id: docs/agdr/AgDR-0242-share-git-global-option-matcher)
+- Fork CI reads framework-owned inputs from upstream (rule-id: docs/agdr/AgDR-0243-fork-ci-upstream-sources)
+- AgDR-0244: Read commit checks when gh pr checks fails (rule-id: docs/agdr/AgDR-0244-ci-gate-check-runs-fallback)
+- AgDR-0246: Compare Windows paths in one POSIX form (rule-id: docs/agdr/AgDR-0246-windows-path-forms)
+- AgDR-0247: Keep the merge matcher portable and literal (rule-id: docs/agdr/AgDR-0247-portable-merge-matcher)
+- AgDR-0248: Lay out `/process` BPMN with a Python grid script (rule-id: docs/agdr/AgDR-0248-process-bpmn-grid-layout)
+- AgDR-0249: Share the preflight environment check (rule-id: docs/agdr/AgDR-0249-preflight-doctor)
+- Session keyed exemption markers (rule-id: docs/agdr/AgDR-0250-session-keyed-exemption-markers)
+- AgDR-0251: Restore the framework model when a routing override is removed (rule-id: docs/agdr/AgDR-0251-routing-restore-default)
+- AgDR-0252: Initial commit and push of a new split-portfolio repository (rule-id: docs/agdr/AgDR-0252-portfolio-first-push)
+- Block git aliases that run push or commit (rule-id: docs/agdr/AgDR-0253-git-alias-resolution-gates)
+- AgDR-0254: Reject a lower-effort Rex delta reviewer (rule-id: docs/agdr/AgDR-0254-reject-lean-effort-rex-delta)
+- AgDR-0255: Run harness adapter unit tests on pull requests (rule-id: docs/agdr/AgDR-0255-adapter-unit-tests-on-pr)
+- AgDR-0256: Share PR metadata across the merge gates in one dispatch (rule-id: docs/agdr/AgDR-0256-merge-gate-pr-metadata-share)
+- Ticket marker session and branch warning (rule-id: docs/agdr/AgDR-0257-ticket-marker-session-branch-warning)
+- AgDR-0258: Slice provenance after a branch update (rule-id: docs/agdr/AgDR-0258-slice-provenance-after-branch-update)
+- AgDR-0259: No macOS CI runners (rule-id: docs/agdr/AgDR-0259-no-macos-ci-runners)
+- AgDR-0260: Filter write-target segments before extraction (rule-id: docs/agdr/AgDR-0260-write-target-segment-prefilter)
+- Block code edits on the main thread and require a build-role subagent (rule-id: docs/agdr/AgDR-0261-require-subagent-for-code-edits)
+- AgDR-0262: Strip a quoted heredoc body before push and commit routing (rule-id: docs/agdr/AgDR-0262-git-routing-quoted-heredoc-strip)
+- AgDR-0263: Treat a quoted heredoc that writes a file as data in the commit-format check (rule-id: docs/agdr/AgDR-0263-commit-format-file-write-heredoc)
+- AgDR-0264: Route a git verb after a redirection (rule-id: docs/agdr/AgDR-0264-git-routing-past-redirections)
+- AgDR-0265: Read the push destination past a redirection (rule-id: docs/agdr/AgDR-0265-push-ref-past-redirections)
+- AgDR-0266: Give review agents a Write tool that works only in the review-body folder (rule-id: docs/agdr/AgDR-0266-reviewer-body-write-scope)
+- Shell-text gates are guardrails, not a security boundary (rule-id: docs/agdr/AgDR-0267-shell-text-gates-are-guardrails)
+- AgDR-0269: Route a continued word and a variable verb after a redirection (rule-id: docs/agdr/AgDR-0269-route-continued-and-variable-verbs)
+- AgDR-0270: Accept a heredoc substitution commit message as a data sink (rule-id: docs/agdr/AgDR-0270-heredoc-substitution-commit-message)
+- AgDR-0271: Read the commit message past a redirection (rule-id: docs/agdr/AgDR-0271-commit-message-past-redirections)
+- PR check concurrency group per event action (rule-id: docs/agdr/AgDR-0272-pr-check-concurrency-per-event)
+- Handbook front matter, generated indexes and rule tests (rule-id: docs/agdr/AgDR-0273-knowledge-base-front-matter-and-indexes)
+- Ownership manifest for drift-safe updates (rule-id: docs/agdr/AgDR-0274-ownership-manifest)
+- File-level three-way update by ownership class (rule-id: docs/agdr/AgDR-0275-file-level-three-way-update)
+- CLI distribution channels and tag-only release workflow (rule-id: docs/agdr/AgDR-0276-cli-distribution-channels)
+- Shared document lint (rule-id: docs/agdr/AgDR-0277-shared-docs-lint)
+- AgDR-0278: Conformance zero-cost schedule (rule-id: docs/agdr/AgDR-0278-conformance-zero-cost-schedule)
+- AgDR-0279: Diagram model and HTML view (rule-id: docs/agdr/AgDR-0279-diagram-model-and-html-view)
+- Cursor Shell Gate Classification (rule-id: docs/agdr/AgDR-0280-cursor-shell-gate-classification)
+- AgDR-0281: Cache the SessionStart adapter comparison (rule-id: docs/agdr/AgDR-0281-session-start-adapter-cache)
+- AgDR-0282: Declare tickets through a vetted helper (rule-id: docs/agdr/AgDR-0282-headless-start-ticket-helper)
+- Default portfolio directory permission (rule-id: docs/agdr/AgDR-0283-portfolio-directory-permission)
+- AgDR-0284: Record worktree owners in the worktree git dir (rule-id: docs/agdr/AgDR-0284-worktree-owner-records)
+- AgDR-0285: Report linked worktrees without changing state (rule-id: docs/agdr/AgDR-0285-read-only-worktree-report)
+- AgDR-0286: Check ownership and preservation before worktree cleanup (rule-id: docs/agdr/AgDR-0286-cleanup-owner-preservation-checks)
+- Run the framework's own dependency audit on pull requests to dev (rule-id: docs/agdr/AgDR-0287-framework-dependency-audit-on-dev)
+- AgDR-0288: Accept list separators around one readable commit (rule-id: docs/agdr/AgDR-0288-commit-format-list-separators)
+- Run the conformance and tests schedules only in the canonical repository (rule-id: docs/agdr/AgDR-0289-gate-fork-schedules-to-canonical-repo)
+- AgDR-0290: Opt-in approval quiz and read-only /explain-pr (rule-id: docs/agdr/AgDR-0290-approval-quiz-and-explain-pr)
+- A per-ticket progress note and a checkable done condition (rule-id: docs/agdr/AgDR-0291-per-ticket-progress-note)
+- AgDR-0292 - Human Review Queue (rule-id: docs/agdr/AgDR-0292-human-review-queue)
+- AgDR-0293: Record base health at ticket start (rule-id: docs/agdr/AgDR-0293-record-base-health)
+- Declare model and effort tiers in one map (rule-id: docs/agdr/AgDR-0294-model-and-effort-tier-map)
+- AgDR-0296: Split gate work between the hooks, the Claude Code mod, and the Cockpit (rule-id: docs/agdr/AgDR-0296-gate-band-and-approval-pane)
+- A mechanical requirements-traceability check for PRD, design and ORBIT (rule-id: docs/agdr/AgDR-0297-requirements-traceability-check)
+- AgDR-0298: Conformance matrix runs opencode only (rule-id: docs/agdr/AgDR-0298-conformance-opencode-only-matrix)
+- AgDR-0299: opencode adapter loads through a top-level shim (rule-id: docs/agdr/AgDR-0299-opencode-top-level-shim)
+- Publish create-apexyard with a bundled, pinned CLI archive (rule-id: docs/agdr/AgDR-0300-publish-create-apexyard-npm)
+- Reduce the agent roster from 23 to 15 without losing expertise (rule-id: docs/agdr/AgDR-0301-agent-roster-15)
+- Fold close and batch skills into modes, with alias stubs (rule-id: docs/agdr/AgDR-0302-skill-modes-and-alias-stubs)
+- Clean up a merged PR's worktree and review copies in one proposal (rule-id: docs/agdr/AgDR-0303-cleanup-at-merge)
+- Make review copies light and keep them in one folder (rule-id: docs/agdr/AgDR-0305-light-review-copies)
+- Disk budget at session start, with a sweep that the user approves (rule-id: docs/agdr/AgDR-0306-disk-budget-at-session-start)
+- Exclusive lock directory creation (rule-id: docs/agdr/AgDR-0307-exclusive-lock-directory-creation)
+- AgDR-0308: opencode adapter keeps its code outside the discovery directory (rule-id: docs/agdr/AgDR-0308-opencode-single-plugin-entry)
+- Reliability checklist item format and loader (rule-id: docs/agdr/AgDR-0309-reliability-checklist-format)
+- AgDR-0310: Read gate narrowing settings from the PR base when the PR changes the config (rule-id: docs/agdr/AgDR-0310-gate-config-from-base)
+- Load Rex policy from the base branch (rule-id: docs/agdr/AgDR-0311-rex-policy-from-base-branch)
+- New gate modes and verification trailers (rule-id: docs/agdr/AgDR-0312-new-gate-modes-verified-trailers)
+- Pre-existing security findings follow a remediation SLA (rule-id: docs/agdr/AgDR-0313-pre-existing-findings-remediation-sla)
+- Track security remediation deadlines in tracker issues (rule-id: docs/agdr/AgDR-0314-security-sla-tracker-records)
+- AgDR-0315: Limit the tightening guard to the sibling overlay (rule-id: docs/agdr/AgDR-0315-overlay-tighten-only)
+- AgDR-0316: Compare drift with the recorded release and rescue overlay edits (rule-id: docs/agdr/AgDR-0316-pinned-drift-rescue)
+- AgDR-0317: Mark back-filled decisions in the existing template (rule-id: docs/agdr/AgDR-0317-backfilled-decision-records)
+- GitHub install counts (rule-id: docs/agdr/AgDR-0318-github-install-counts)
+- AgDR-0319: Check decision record coverage with small shell scripts (rule-id: docs/agdr/AgDR-0319-decision-record-coverage-checks)
+- AgDR-0320: Check new dependencies with a script and a Rex item (rule-id: docs/agdr/AgDR-0320-dependency-record-link)
+- AgDR-0321: Size the technical approach to the change (rule-id: docs/agdr/AgDR-0321-approach-skill)
+- AgDR-0322: Draft factual vision sections from evidence, never judgement sections (rule-id: docs/agdr/AgDR-0322-vision-evidence-drafts)
+- AgDR-0324: Accept tracker-native branch names from config (rule-id: docs/agdr/AgDR-0324-extra-branch-patterns)
+- AgDR-0325: Antigravity CLI (agy) harness adapter (rule-id: docs/agdr/AgDR-0325-agy-harness-adapter)
+- Harness Map owns the repo maps that agents read (rule-id: docs/agdr/AgDR-0326-harness-map)
+- Scenarios in tickets, PRs, code review and QA (rule-id: docs/agdr/AgDR-0327-scenarios-in-tickets-and-reviews)
+- A configurable template builds the suggested branch name (rule-id: docs/agdr/AgDR-0328-branch-suggested-template)
+- Merge-parent trust in the secrets gate (rule-id: docs/agdr/AgDR-0329-merge-parent-trust-in-secrets-gate)
+- Approvals carry over a clean rebase, with a change fingerprint (rule-id: docs/agdr/AgDR-0330-rebase-carry-over-and-change-fingerprint)
+- Run the carry-over check in the managed project's workspace clone (rule-id: docs/agdr/AgDR-0331-carry-over-check-in-workspace-clone)
+- Pin the ShellCheck binary version in CI (rule-id: docs/agdr/AgDR-0332-pin-shellcheck-version)
+- Run the release smoke on release PRs and on labelled PRs only (rule-id: docs/agdr/AgDR-0333-release-smoke-on-release-prs)
+- AgDR-0334: Bulk Reader Agent (rule-id: docs/agdr/AgDR-0334-bulk-reader-agent)
+- A works verdict at the PR head, with an opt-in merge gate (rule-id: docs/agdr/AgDR-0335-works-verdict)
+- Convoy merges: test each merge state of up to 4 approved PRs in one CI round, then merge in order (rule-id: docs/agdr/AgDR-0336-convoy-merges)
+- Shard the Linux hook test suite into 3 parallel jobs (rule-id: docs/agdr/AgDR-0337-shard-linux-hook-tests)
+- Anonymous install ping (rule-id: docs/agdr/AgDR-0338-anonymous-install-ping)
+- Azure DevOps adapter: the az CLI behind the tracker library, with fail-closed gates (rule-id: docs/agdr/AgDR-0339-azure-devops-adapter)
+- Release candidates before every framework release (rule-id: docs/agdr/AgDR-0340-release-candidates)
+- AgDR-0341: Approval windows for unattended merges (rule-id: docs/agdr/AgDR-0341-approval-window)
+
+## Last verified
+
+Last verified: 2026-12-10 at 0a6844a7.
