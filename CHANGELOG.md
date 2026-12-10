@@ -1,4 +1,4 @@
-## [v6.0.0] — Unreleased
+## [v6.0.0] — 2026-12-09
 
 Major release. Review the [upgrade guide](docs/upgrading.md#upgrading-to-v600) before you update.
 The migration `v5.10.1-to-v6.0.0.sh` reports action items without changing user data (#2233).
@@ -18,6 +18,11 @@ The migration `v5.10.1-to-v6.0.0.sh` reports action items without changing user 
 - **Harness adapters:** agy and omp support extend the adapter set. opencode supports generated slash commands.
 - **Portfolio and worktrees:** ownership leases, disk reports, and cleanup proposals expose local resource use.
 - **Knowledge and documentation:** handbook schemas, generated indexes, and rule identifiers connect standards to review findings.
+- **Works check and convoy merges:** an opt-in works verdict runs the app on the host or in a container before merge. `/convoy` merges a queue of PRs in order. Finished worktrees are removed after merge.
+- **Release candidates and install:** ops repos move to a named release candidate through one update script. The install ping records the install channel.
+- **Azure DevOps:** a technical design and the Azure DevOps configuration, with Azure Boards as the issue axis.
+- **Opt-in extras:** a bulk-reader agent and skill (off by default), and a gate band with an approval pane plugin.
+- **Approval windows:** `/approve-window` lets the owner approve unattended merges on opted-in repos for a set time, up to 12 hours. Each merge in a window still needs Rex's posted approval at the head, green CI, an up-to-date branch, Hakim's approval for security changes and a QA pass when the repo requires one. PRs that touch protected paths always wait for the owner.
 - **Deprecated aliases:** `/tickets-batch`, `/spike-close`, `/prototype-close`, and `/approach` remain available in v6.0.0.
   v6.1.0 removes them. Use the [replacement commands](docs/upgrading.md#deprecated-aliases-and-removal-schedule).
 
@@ -27,14 +32,25 @@ The migration `v5.10.1-to-v6.0.0.sh` reports action items without changing user 
 - Harness adapter PRs: #1908, #1959, #2065, #2140, #2171, #2198.
 - Portfolio and worktree PRs: #1943, #1969, #1976, #1983, #1984, #2076, #2078, #2079, #2082.
 - Knowledge and documentation PRs: #1878, #1879, #1884, #1905, #1906, #1910, #1920, #1921, #1933, #1936, #2007, #2019, #2036, #2041, #2044, #2049, #2051, #2067, #2131, #2137, #2142, #2145, #2146, #2147, #2202, #2215.
+- Works check, convoy, release candidate, Azure DevOps and extras PRs: #1922, #2228, #2229, #2230, #2231, #2232, #2234, #2242, #2243, #2244, #2245, #2246, #2247, #2252, #2253, #2254, #2255, #2257, #2259.
+- Approval window PR: #2275.
 
 ### Fixes
 
 - Command parsing, path resolution, adapter, and workflow fixes: #1897, #1901, #1915, #1924, #1926, #1929, #1930, #1941, #1953, #1954, #1955, #1970, #1972, #1973, #1975, #1978, #1979, #1980, #1985, #2009, #2034, #2040, #2069, #2073, #2074, #2088, #2099, #2107, #2108, #2110, #2116, #2170, #2190, #2196, #2205, #2209, #2214, #2216, #2217, #2222, #2223, #2224, #2226.
 - Dependency, CI, conformance, and release smoke maintenance: #1904, #1917, #1931, #1949, #1950, #1951, #1960, #1964, #1971, #1977, #1982, #2020, #2021, #2022, #2058, #2080, #2081, #2136, #2155, #2172, #2173, #2199, #2207, #2210, #2213, #2221, #2225.
+- Release preparation, CI shards and dependency bumps: #2059, #2235, #2249, #2250, #2260, #2262, #2265.
+- Quality regression auth detection and merge-gate test timing: #2271, #2274.
 
 The release smoke covers installation, upgrade, and one governed change (#2221).
 The release cut also requires a manual macOS smoke run.
+
+### Thanks
+
+Thank you to the outside contributors to this release.
+
+- Code: @sudanese (#1941, #1942, #1943, #1976, #1983, #1984, #2140, #2170, #2171), @samahali (#2065, #2073, #2074, #2110), @bermawy-damlag (#2125, #2126, #2190), @ahmed-bermawy (#1959), @Amal-ZM (#2026), @MohammedEl-sayedAhmed (#1982), and @NagyWesley (#1834).
+- Issues: @abdoo303, @andrewa28, @baratsamara, @bermawy-damlag, @EmanMamdouhWaed, @HOSS11H, @MahmoudELSharawy, @MohammedEl-sayedAhmed, @rafik-wahid-cubeish, @samahali, @sts1078, @sudanese, @yahyakerba, @Youssef-AhmedX, and @zeyadsleem.
 
 ## [v5.10.1] — 2026-10-24
 
