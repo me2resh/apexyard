@@ -134,10 +134,20 @@ workflow="$root/.github/workflows/release-cli.yml"
 check release-keeps-tested-archive bash -c '! grep -Eq "git archive|> \"?dist/apexyard-" "$1"' _ "$workflow"
 check archive-has-no-fork-anchor bash -c '! tar -tzf "$1" | grep -q "\.apexyard-fork$"' _ "$archive"
 sed -n '/^on:/,/^permissions:/p' "$workflow" > "$sb/trigger"
-check reusable grep -q '^  workflow_call:' "$sb/trigger"
+# auto-tag starts release-cli.yml as its own run, never through `uses:`.
+# npm trusted publishing needs the OIDC token to name release-cli.yml (#2280).
+check dispatch-trigger grep -q '^  workflow_dispatch:' "$sb/trigger"
+check not-reusable bash -c '! grep -q "workflow_call" "$1"' _ "$sb/trigger"
+check no-npm-token bash -c '! grep -Eq "NPM_TOKEN|NODE_AUTH_TOKEN" "$1"' _ "$workflow"
+check npm-oidc bash -c 'sed -n "/^  npm-publish:/,\$p" "$1" | grep -q "id-token: write"' _ "$workflow"
+check npm-environment bash -c 'sed -n "/^  npm-publish:/,\$p" "$1" | grep -q "environment: npm-publish"' _ "$workflow"
 check no-tag-push bash -c '! grep -Eq "^  push:|pull_request" "$1"' _ "$sb/trigger"
 check top-read bash -c 'sed -n "/^permissions:/,/^jobs:/p" "$1" | grep -q "contents: read"' _ "$workflow"
-check called-by-autotag grep -Fq 'uses: ./.github/workflows/release-cli.yml' "$root/.github/workflows/auto-tag-on-release-pr-merge.yml"
+autotag="$root/.github/workflows/auto-tag-on-release-pr-merge.yml"
+check autotag-no-uses bash -c '! grep -Fq "uses: ./.github/workflows/release-cli.yml" "$1"' _ "$autotag"
+check autotag-dispatches grep -Fq 'gh workflow run release-cli.yml --repo "$REPO" --ref "$VERSION" -f tag="$VERSION"' "$autotag"
+check autotag-actions-write bash -c 'sed -n "/^  cli-assets:/,\$p" "$1" | grep -q "actions: write"' _ "$autotag"
+check autotag-top-read bash -c 'top=$(sed -n "/^permissions:/,/^concurrency:/p" "$1"); grep -q "contents: read" <<< "$top" && ! grep -q write <<< "$top"' _ "$autotag"
 if command -v ruby >/dev/null 2>&1; then
   check formula ruby -c "$root/packaging/homebrew/apexyard.rb"
 else echo 'NOTE: ruby is not available.'; fi
