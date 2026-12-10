@@ -71,7 +71,7 @@ if [ -f "$ops_root/.claude/project-config.json" ] && command -v jq >/dev/null 2>
 fi
 if [ "$layout" = "local-copy" ]; then
   source_url=$(git -C "$ops_root" config --local --get apexyard.source 2>/dev/null || true)
-  UPSTREAM=$(printf '%s' "$source_url" | sed -nE 's|.*github\.com[:/]([^/]+/[^/]+)(\.git)?/?$|\1|p' | head -1)
+  UPSTREAM=$(printf '%s' "$source_url" | sed -nE 's|.*github\.com[:/]([^/]+/[^/]+)(\.git)?/?$|\1|p' | head -1 | sed 's/\.git$//')
 else
   UPSTREAM=$(git remote get-url upstream 2>/dev/null \
     | sed -E 's#(git@github.com:|https://github.com/)##; s#\.git$##')
