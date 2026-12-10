@@ -134,9 +134,9 @@ GitHub Issues for tracking, 1-week sprints."
 Read the repo state before you ask. Ask the privacy question once, and only when the state does not already answer it. GitHub does not allow a private fork of a public repo.
 
 1. When `install.layout` in `.claude/project-config.json` is `local-copy`, skip this question and skip Step 2b. The portfolio repo is already private. Continue with the rest of setup.
-2. Otherwise run `gh repo view --json visibility,isFork`. Record both `visibility` and `isFork`.
-3. When `visibility` is `PRIVATE`, skip the question and stay in single-fork mode. A private repo already keeps registered names off the public internet. This is true for a private one-repo install. A public fork cannot be made private.
-4. When `visibility` is `PUBLIC`, or when `gh repo view` fails, ask once. A public fork and a public one-repo both show registered names.
+2. Otherwise run `gh repo view "$(git remote get-url origin)" --json visibility`. Pass the `origin` URL. With no argument, gh reads the `upstream` remote first, and `apexyard init` adds an `upstream` remote.
+3. When `visibility` is `PRIVATE`, skip the question and stay in single-fork mode. A private repo already keeps registered names off the public internet. This is true for a private one-repo install.
+4. When `visibility` is `PUBLIC`, or when the read fails, ask once. A public fork and a public one-repo both show registered names. A public fork cannot be made private.
 
 ```
 Are any of the projects you will manage private?
