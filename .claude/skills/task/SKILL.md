@@ -48,7 +48,6 @@ The mode file is in `.claude/skills/_lib-modes/`, not in this skill's directory.
 
 Batch mode keeps every behaviour of the old `/tickets-batch` skill: mixed ticket types, the 2 to 20 limit, one batch confirmation, and partial-failure handling.
 The optional `--project`, `--priority`, `--parent`, and `--labels` flags prefill the shared questions. They can come before or after `--batch`.
-`/tickets-batch` still works as a deprecated alias that reads the same mode file.
 
 If no word in `$ARGUMENTS` is a flag in the table, run the process below.
 

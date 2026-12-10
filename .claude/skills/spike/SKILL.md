@@ -50,7 +50,6 @@ In a mode, do not run the steps below. Do not write the active-issue-skill marke
 The mode file is in `.claude/skills/_lib-modes/`, not in this skill's directory. It stays in place when an adopter overrides `/spike` with `custom-skills/spike/`. An override keeps the mode only when its SKILL.md has this section. Copy this section into the override to keep the mode.
 
 The close mode keeps every behaviour of the old `/spike-close` skill: the PROMOTE and DISCARD paths, the follow-up `[Feature]`, the memo path, and the close comment.
-`/spike-close` still works as a deprecated alias that reads the same mode file.
 
 If no word in `$ARGUMENTS` is a flag in the table, run the process below.
 

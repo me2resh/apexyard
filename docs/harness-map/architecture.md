@@ -662,7 +662,6 @@ sources:
   - ".claude/skills/agdr/scripts/list-subjects.sh"
   - ".claude/skills/agdr/scripts/stats-gaps.sh"
   - ".claude/skills/analytics-audit/SKILL.md"
-  - ".claude/skills/approach/SKILL.md"
   - ".claude/skills/approve-architecture/SKILL.md"
   - ".claude/skills/approve-design/SKILL.md"
   - ".claude/skills/approve-merge/SKILL.md"
@@ -859,7 +858,6 @@ sources:
   - ".claude/skills/process/tests/test_cross_repo.sh"
   - ".claude/skills/process/tests/test_process_bpmn.sh"
   - ".claude/skills/projects/SKILL.md"
-  - ".claude/skills/prototype-close/SKILL.md"
   - ".claude/skills/prototype/SKILL.md"
   - ".claude/skills/release-sync/SKILL.md"
   - ".claude/skills/release/SKILL.md"
@@ -882,7 +880,6 @@ sources:
   - ".claude/skills/setup/tests/test_setup_reset.sh"
   - ".claude/skills/setup/tests/test_setup_single_fork.sh"
   - ".claude/skills/setup/tests/test_setup_split_portfolio_v2.sh"
-  - ".claude/skills/spike-close/SKILL.md"
   - ".claude/skills/spike/SKILL.md"
   - ".claude/skills/split-portfolio/SKILL.md"
   - ".claude/skills/stakeholder-update/SKILL.md"
@@ -904,7 +901,6 @@ sources:
   - ".claude/skills/threat-model/tests/test_serialize_dragon.sh"
   - ".claude/skills/threat-model/tests/test_snapshot_empty_section_warning.sh"
   - ".claude/skills/threat-model/tests/test_snapshot_mermaid_fence.sh"
-  - ".claude/skills/tickets-batch/SKILL.md"
   - ".claude/skills/tutorial/SKILL.md"
   - ".claude/skills/update/SKILL.md"
   - ".claude/skills/update/scripts/update.sh"
@@ -1481,7 +1477,6 @@ No test result is claimed. These notes do not run checks.
 - `/accessibility-audit`: `.claude/hooks/tests/test_skill_modes_2028.sh`, `.claude/hooks/tests/test_subpack_extraction.sh`, `.claude/hooks/tests/test_detect_skill_intent.sh`.
 - `/agdr`: `.claude/hooks/tests/test_agdr_skill.sh`, `.claude/hooks/tests/test_agdr_coverage.sh`, `.claude/hooks/tests/test_decide_backfill.sh`.
 - `/analytics-audit`: `.claude/hooks/tests/test_skill_modes_2028.sh`, `.claude/hooks/tests/test_subpack_extraction.sh`.
-- `/approach`: unknown. No direct test reference was found.
 - `/approve-architecture`: `.claude/hooks/tests/test_skill_invocability_gates.sh`.
 - `/approve-design`: `.claude/hooks/tests/test_skill_invocability_gates.sh`, `.claude/hooks/tests/test_require_design_review_for_ui.sh`.
 - `/approve-merge`: `.claude/skills/approve-merge/tests/test_approval_quiz.sh`, `.claude/skills/approve-merge/tests/test_merge_invocation_not_substituted.sh`, `.claude/hooks/tests/test_release_sync.sh`.
@@ -1529,7 +1524,6 @@ No test result is claimed. These notes do not run checks.
 - `/process`: `.claude/skills/process/tests/smoke.sh`, `.claude/skills/process/tests/test_bpmn_emit.sh`, `.claude/skills/process/tests/test_cross_repo.sh`.
 - `/projects`: `.claude/hooks/tests/test_portfolio_paths.sh`, `.claude/hooks/tests/test_portfolio_subfolder.sh`, `.claude/skills/update/tests/test_review_regressions.sh`.
 - `/prototype`: `.claude/hooks/tests/test_tracker_create.sh`, `.claude/hooks/tests/test_skill_modes_2028.sh`, `.claude/hooks/tests/test_require_skill_for_issue_create.sh`.
-- `/prototype-close`: `.claude/hooks/tests/test_skill_modes_2028.sh`.
 - `/release`: `.claude/hooks/tests/test_security_sla.sh`, `.claude/hooks/tests/test_release_changelog.sh`, `.claude/hooks/tests/test_release_list_removed_lines.sh`.
 - `/release-sync`: `.claude/hooks/tests/test_release_sync.sh`, `.claude/hooks/tests/test_release_changelog.sh`, `.claude/hooks/tests/test_sync_type_whitelisted.sh`.
 - `/report-apexyard-bug`: `.claude/hooks/tests/test_scenarios_text_2177.sh`, `.claude/hooks/tests/test_validate_issue_structure.sh`.
@@ -1540,7 +1534,6 @@ No test result is claimed. These notes do not run checks.
 - `/seo-audit`: `.claude/skills/geo-audit/tests/smoke.sh`, `.claude/hooks/tests/test_skill_modes_2028.sh`, `.claude/hooks/tests/test_subpack_extraction.sh`.
 - `/setup`: `.claude/skills/setup/tests/test_setup_reset.sh`, `.claude/skills/setup/tests/test_setup_single_fork.sh`, `.claude/skills/setup/tests/test_setup_first_push_text.sh`.
 - `/spike`: `.claude/hooks/tests/test_tracker_create.sh`, `.claude/skills/investigation/tests/smoke.sh`, `.claude/hooks/tests/test_skill_modes_2028.sh`.
-- `/spike-close`: `.claude/hooks/tests/test_skill_modes_2028.sh`.
 - `/split-portfolio`: `.claude/hooks/tests/test_settings_wrappers_silent_noop.sh`.
 - `/stakeholder-update`: unknown. No direct test reference was found.
 - `/start-ticket`: `.claude/skills/start-ticket/tests/test_branch_suggest.sh`, `.claude/hooks/tests/test_baseline.sh`, `.claude/hooks/tests/test_verify_skill.sh`.
@@ -1550,7 +1543,6 @@ No test result is claimed. These notes do not run checks.
 - `/tech-design`: `.claude/hooks/tests/test_tech_design_skill.sh`.
 - `/tech-vision`: `.claude/skills/tech-vision/tests/smoke.sh`, `.claude/hooks/tests/test_tech_vision_v2.sh`.
 - `/threat-model`: `.claude/skills/threat-model/tests/test_serialize_dragon.sh`, `.claude/skills/threat-model/tests/test_snapshot_mermaid_fence.sh`, `.claude/skills/threat-model/tests/test_snapshot_empty_section_warning.sh`.
-- `/tickets-batch`: `.claude/hooks/tests/test_skill_modes_2028.sh`.
 - `/tutorial`: `.claude/hooks/tests/test_check_upstream_drift.sh`.
 - `/update`: `.claude/skills/update/tests/test_rc_update.sh`, `.claude/skills/update/tests/test_rc_versions.sh`, `.claude/skills/update/tests/test_default_path.sh`.
 - `/validate-idea`: unknown. No direct test reference was found.
