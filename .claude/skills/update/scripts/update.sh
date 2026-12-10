@@ -266,8 +266,24 @@ if [ "$CHECK" = 0 ] && [ "$CURRENT_BRANCH" != "$DEFAULT_BRANCH" ]; then
 fi
 
 if [ "$OFFLINE" = 0 ]; then
-  git fetch upstream --quiet --tags || exit 1
-  if [ "$CHECK" = 0 ]; then git fetch origin --quiet || exit 1; fi
+  # Quiet on success. On failure, show git's own error (--quiet hides it).
+  fetch_or_explain() {
+    local step=$1 err rc=0 clash
+    shift
+    err=$(git fetch "$@" 2>&1 >/dev/null) || rc=$?
+    [ "$rc" = 0 ] && return 0
+    printf '%s\n' "$err" >&2
+    clash=$(printf '%s\n' "$err" | awk '/would clobber existing tag/ {print $3}' | tr '\n' ' ')
+    if [ -n "$clash" ]; then
+      echo "update: $step failed: local tags clash with upstream tags: ${clash}" >&2
+      echo "Next: compare each with 'git show-ref --tags <tag>' and 'git ls-remote --tags upstream <tag>', then delete the local tag you do not want with 'git tag -d <tag>' and run again." >&2
+    else
+      echo "update: $step failed. Next: fix the error above (check network and remote access), then run again, or use --offline." >&2
+    fi
+    return 1
+  }
+  fetch_or_explain 'git fetch upstream --tags' upstream --tags || exit 1
+  if [ "$CHECK" = 0 ]; then fetch_or_explain 'git fetch origin' origin || exit 1; fi
 fi
 latest_stable() {
   local tag
