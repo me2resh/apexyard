@@ -113,10 +113,21 @@ for tool in git bash jq gh; do
       continue
     fi
   fi
-  version=$("$tool" --version 2>/dev/null | head -n 1)
+  version_rc=0
+  version_full=$("$tool" --version 2>/dev/null) || version_rc=$?
+  version=$(printf '%s\n' "$version_full" | head -n 1)
   case "$tool" in
     git|gh) report INFO "$tool" "$version (no minimum version set)" ;;
     bash|jq)
+      if [ "$version_rc" -ne 0 ] || [ -z "$version" ]; then
+        # The tool is on PATH but its version command fails or prints nothing.
+        version_err=$("$tool" --version 2>&1 >/dev/null | head -n 1)
+        [ -n "$version_err" ] || version_err='No error output.'
+        fix="$tool is on PATH but does not run. Run $tool --version to see the error, or put a working $tool first on PATH."
+        [ "$tool" != jq ] || fix="$fix On Homebrew for Linux, brew install glibc may help."
+        report FAIL "$tool" "Cannot run: $version_err" "$fix"
+        continue
+      fi
       numbers=$(printf '%s\n' "$version" | sed -n 's/^[^0-9]*\([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\1 \2/p')
       major=${numbers%% *}; minor=${numbers#* }
       floor_major=3; floor_minor=2

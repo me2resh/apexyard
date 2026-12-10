@@ -315,6 +315,17 @@ run; check jq-1.6 0 'OK jq: jq-1.6'
 sed 's/jq-1.6/jq-1.5/' "$TMP/tools/jq" > "$TMP/old-jq"
 cp "$TMP/old-jq" "$TMP/tools/jq"
 run; check old-jq 2 'FAIL jq: Unsupported version'
+# A jq that is on PATH but cannot start shows its own error and a next action.
+cat > "$TMP/tools/jq" <<'STUB'
+#!/bin/bash
+echo 'jq: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.38'"'"' not found' >&2
+exit 1
+STUB
+chmod +x "$TMP/tools/jq"
+run; check broken-jq 2 'FAIL jq: Cannot run: jq: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.38'"'"' not found'
+check broken-jq-fix 2 'jq is on PATH but does not run. Run jq --version to see the error'
+check broken-jq-brew 2 'brew install glibc'
+if printf '%s\n' "$OUT" | grep -Fq 'Unsupported version'; then FAIL=$((FAIL + 1)); echo 'FAIL broken-jq-not-unsupported'; else PASS=$((PASS + 1)); echo 'PASS broken-jq-not-unsupported'; fi
 rm "$TMP/tools/jq"
 mv "$TMP/jq" "$TMP/tools/jq"
 # Skill and CLI share the same helper and document its statuses.
