@@ -10,9 +10,9 @@ Writing: read docs/skills/shared/writing-rule.md before you write a durable arti
 
 # /start-ticket - Declare the Active Ticket
 
-Rationale: read docs/skills/start-ticket-rationale.md for layout and resolution details.
+Read docs/skills/start-ticket-rationale.md for layout and resolution details.
 
-Writes the active-ticket marker for one working tree, so the `require-active-ticket.sh` PreToolUse hook permits Edit/Write on code paths in that tree. Without it, the hook blocks edits to anything outside `.claude/`, `docs/`, `projects/*/docs/`, and `*.md`.
+Writes the active-ticket marker for one working tree. The `require-active-ticket.sh` PreToolUse hook then permits Edit/Write there. Otherwise, it blocks edits outside `.claude/`, `docs/`, `projects/*/docs/`, and `*.md`.
 
 Each working tree keeps its own marker in its own git dir (AgDR-0222):
 
@@ -21,7 +21,7 @@ Each working tree keeps its own marker in its own git dir (AgDR-0222):
 | Main clone (the ops fork, or `workspace/<project>/`) | `<repo>/.git/apexyard-ticket` |
 | Linked worktree (`git worktree add`) | `<repo>/.git/worktrees/<id>/apexyard-ticket` |
 
-This is the mechanical enforcement of the Pre-Build Gate in `.claude/rules/workflow-gates.md`: "do not start coding until the ticket exists".
+This enforces the Pre-Build Gate in `.claude/rules/workflow-gates.md`: "do not start coding until the ticket exists".
 
 ## Path resolution
 
@@ -43,13 +43,13 @@ Defaults match single-fork layout (`./apexyard.projects.yaml`, `./projects`, `./
 
 ### 1. Parse Arguments
 
-Expected forms:
+Forms:
 
-- `42`: plain number. When `install.layout` is `local-copy`, offer the slug from `ops_repo` (`.claude/hooks/_lib-ops-repo.sh`) as the default repo and ask the operator to confirm. If `ops_repo` returns 1, stop and ask for `owner/repo#N`. Do not use ambient gh. In other layouts, read `git remote get-url origin` and extract `<owner>/<repo>`. If there is no origin, stop and ask for a fully-qualified reference.
-- `other-org/other-repo#128`: fully-qualified reference.
+- `42`: plain number. When `install.layout` is `local-copy`, offer the slug from `ops_repo` (`.claude/hooks/_lib-ops-repo.sh`) as the default repo. Ask for confirmation. If `ops_repo` returns 1, stop and ask for `owner/repo#N`. Do not use ambient gh. Otherwise, read `git remote get-url origin` and extract `<owner>/<repo>`. With no origin, stop and ask for a full reference.
+- `other-org/other-repo#128`: full reference.
 - `apexyard#42`: owner defaults to the current org (parsed from the origin URL).
 
-If `$ARGUMENTS` is empty, stop and ask the user which issue they are starting.
+If `$ARGUMENTS` is empty, stop and ask which issue to start.
 
 ### 2. Verify the Issue Exists
 
@@ -66,7 +66,7 @@ url=$(echo "$issue_json" | jq -r '.url // empty')
 body=$(echo "$issue_json" | jq -r '.body // empty')
 ```
 
-The lib emits normalised JSON: `{state, title, url, labels}`. Each tracker adapter parses the underlying CLI's JSON into this common shape, so the skill does not need to branch per-CLI.
+The lib emits normalised JSON: `{state, title, url, labels}`. Each tracker adapter parses the underlying CLI's JSON into this common shape, so the skill needs no per-CLI branch.
 
 If the lib exits non-zero with empty stdout, the issue does not exist (or the CLI is not installed / authenticated). Stop and report the error. Do not write the marker.
 
@@ -192,7 +192,7 @@ Replace the reference with the resolved literal repo and number.
 From another directory, use the absolute helper path under the ops root.
 Use a plain command without wrappers, variables, pipes, redirections, or extra arguments.
 The helper fetches the title and URL through the tracker library.
-It prints the current working tree marker path.
+It prints the working tree marker path.
 It refuses closed issues and foreign-session takeovers without prompting.
 Report failures and stop in headless sessions. Do not retry a denied permission through another route.
 
@@ -241,7 +241,7 @@ Do NOT write the marker with the Edit or Write tool. `.git` is a protected path 
 
 ### Read the active ticket
 
-From the current tree, read the active ticket:
+From this tree, read the active ticket:
 
 ```bash
 bash -c '. "$1/.claude/hooks/_lib-active-ticket.sh" && active_ticket_init "$PWD" && active_ticket_lookup "$PWD" && cat "$REPLY"' _ "$ops_root"

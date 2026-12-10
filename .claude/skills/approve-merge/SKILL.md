@@ -44,15 +44,15 @@ If config or jq is unavailable, use `CEO`. This display setting must not block t
 
 ### 1. Parse the PR number, the repo, and flags
 
-Extract the PR number from `$ARGUMENTS`. If no number is given, try to infer from:
+Extract the PR number from `$ARGUMENTS`. With no number, infer from:
 
 - The current branch's open PR via `gh pr view --json number --jq '.number'`
 - The user's most recent message, if it named a PR explicitly
 
-If the PR number is ambiguous, STOP and ask which PR.
+If the PR is ambiguous, STOP and ask which PR.
 
 Resolve `REPO` from `owner/repo#N` or an explicit `owner/repo` argument.
-Otherwise, parse the current checkout's `git remote get-url origin`. If there is no origin, stop and ask for `owner/repo#N`. Never use ambient gh. Do not use `headRepository` (#887).
+Otherwise, parse `git remote get-url origin`. With no origin, stop and ask for `owner/repo#N`. Never use ambient gh. Do not use `headRepository` (#887).
 Scope each host query to `REPO`, then `PR_HOST_REPO` after step 4.
 Recognise `--no-merge`. It writes approval without merging.
 Recognise `--quiz`. It turns on the opt-in comprehension check for this run (see step 4b). Without `--quiz`, the check runs only when `merge.approval_quiz` is `true`. The quiz does not run and never blocks a merge in any other mode.
