@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Exercise the actual file engine on a shallow local copy.
 # shellcheck disable=SC1091,SC2154,SC2016
-source "$(dirname "${BASH_SOURCE[0]}")/test_local_copy_init.sh"
+. "$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)/_test-session-isolation.sh"
+source "$(dirname "${BASH_SOURCE[0]:-$0}")/test_local_copy_init.sh"
 init_copy
 copy="$sb/new/apexyard"; portfolio="$sb/new/apexyard-portfolio"
 printf 'first\nsecond\nupstream\n' > "$sb/framework/.claude/skills/update/local-copy-test.txt"

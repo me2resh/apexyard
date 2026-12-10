@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Offline fixtures shared by the local-copy suites.
 # shellcheck disable=SC1091
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_test-session-isolation.sh"
+. "$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)/_test-session-isolation.sh"
 set -euo pipefail
-root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
+root=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/../../.." && pwd)
 sb=$(mktemp -d)
 sb=$(cd "$sb" && pwd -P)
 trap 'rm -rf "$sb"' EXIT

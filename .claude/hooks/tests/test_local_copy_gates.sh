@@ -4,8 +4,8 @@
 # shellcheck disable=SC2016
 set -u
 # shellcheck source=/dev/null
-. "$(cd "$(dirname "$0")" && pwd)/_test-session-isolation.sh"
-ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
+. "$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)/_test-session-isolation.sh"
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/../../.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 PASS=0 FAIL=0
