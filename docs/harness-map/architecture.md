@@ -1,0 +1,2058 @@
+---
+owner: "me2resh"
+verified_by: "me2resh"
+verified_on: 2026-12-10
+stale_after: 2027-01-09
+sources:
+  - ".claude/agents/tests/test_agent_tier_map.sh"
+  - ".claude/agents/tests/test_agent_wrap_shape.sh"
+  - ".claude/harness-models.json"
+  - ".claude/hooks/README.md"
+  - ".claude/hooks/_lib-active-ticket.sh"
+  - ".claude/hooks/_lib-adapter-check-cache.sh"
+  - ".claude/hooks/_lib-approval-window.sh"
+  - ".claude/hooks/_lib-audit-history.sh"
+  - ".claude/hooks/_lib-awk-fallback.sh"
+  - ".claude/hooks/_lib-baseline.sh"
+  - ".claude/hooks/_lib-branch-suggest.sh"
+  - ".claude/hooks/_lib-command-scrub.sh"
+  - ".claude/hooks/_lib-config-guard.sh"
+  - ".claude/hooks/_lib-convoy.sh"
+  - ".claude/hooks/_lib-cursor-skills.sh"
+  - ".claude/hooks/_lib-detect-bash-write.sh"
+  - ".claude/hooks/_lib-detect-deprecated-config.sh"
+  - ".claude/hooks/_lib-disk-budget.sh"
+  - ".claude/hooks/_lib-exclusive-directory.sh"
+  - ".claude/hooks/_lib-extract-pr.sh"
+  - ".claude/hooks/_lib-extract-push-ref.sh"
+  - ".claude/hooks/_lib-fail-closed-json.sh"
+  - ".claude/hooks/_lib-flag-value.sh"
+  - ".claude/hooks/_lib-fresh-fork.sh"
+  - ".claude/hooks/_lib-gate-mode.sh"
+  - ".claude/hooks/_lib-gh-timeout.sh"
+  - ".claude/hooks/_lib-git-global.sh"
+  - ".claude/hooks/_lib-git-hooks-path.sh"
+  - ".claude/hooks/_lib-hook-drift.sh"
+  - ".claude/hooks/_lib-leak-remote-visibility.sh"
+  - ".claude/hooks/_lib-mask-quoted.sh"
+  - ".claude/hooks/_lib-menu-approval.sh"
+  - ".claude/hooks/_lib-merge-behind.sh"
+  - ".claude/hooks/_lib-migration-chain.sh"
+  - ".claude/hooks/_lib-multi-repo-trace.sh"
+  - ".claude/hooks/_lib-onboarding-depth-mode.sh"
+  - ".claude/hooks/_lib-onboarding-glossary-seen.sh"
+  - ".claude/hooks/_lib-ops-root.sh"
+  - ".claude/hooks/_lib-orbit-records.sh"
+  - ".claude/hooks/_lib-path-resolve.sh"
+  - ".claude/hooks/_lib-portfolio-paths.sh"
+  - ".claude/hooks/_lib-pr-repo.sh"
+  - ".claude/hooks/_lib-premium-hook.sh"
+  - ".claude/hooks/_lib-private-refs-match.sh"
+  - ".claude/hooks/_lib-progress-note.sh"
+  - ".claude/hooks/_lib-project-board.sh"
+  - ".claude/hooks/_lib-project-context.sh"
+  - ".claude/hooks/_lib-protected-branches.sh"
+  - ".claude/hooks/_lib-protected-shell-tokens.sh"
+  - ".claude/hooks/_lib-protected-state.sh"
+  - ".claude/hooks/_lib-read-config.sh"
+  - ".claude/hooks/_lib-registry-parser.sh"
+  - ".claude/hooks/_lib-resolution-cache.sh"
+  - ".claude/hooks/_lib-review-markers.sh"
+  - ".claude/hooks/_lib-review-queue.sh"
+  - ".claude/hooks/_lib-security-paths.sh"
+  - ".claude/hooks/_lib-session-markers.sh"
+  - ".claude/hooks/_lib-sla.sh"
+  - ".claude/hooks/_lib-start-ticket-command.sh"
+  - ".claude/hooks/_lib-strip-heredoc.sh"
+  - ".claude/hooks/_lib-ticket-path-exemptions.sh"
+  - ".claude/hooks/_lib-tracker-az.sh"
+  - ".claude/hooks/_lib-tracker.sh"
+  - ".claude/hooks/_lib-ui-paths.sh"
+  - ".claude/hooks/_lib-verified.sh"
+  - ".claude/hooks/_lib-works-verdict.sh"
+  - ".claude/hooks/_lib-worktree-owner.sh"
+  - ".claude/hooks/apply-agent-routing.sh"
+  - ".claude/hooks/auto-code-review.sh"
+  - ".claude/hooks/block-agent-routing-drift.sh"
+  - ".claude/hooks/block-ambient-tracker-repo.sh"
+  - ".claude/hooks/block-forged-menu-approval.sh"
+  - ".claude/hooks/block-git-add-all.sh"
+  - ".claude/hooks/block-hook-disabling-config-change.sh"
+  - ".claude/hooks/block-main-push.sh"
+  - ".claude/hooks/block-merge-on-red-ci.sh"
+  - ".claude/hooks/block-onboarding-in-git.sh"
+  - ".claude/hooks/block-private-refs-in-public-repos.sh"
+  - ".claude/hooks/block-privileged-escalation.sh"
+  - ".claude/hooks/block-protected-target-writes.sh"
+  - ".claude/hooks/block-reviewer-ci-wait.sh"
+  - ".claude/hooks/block-reviewer-repo-mutation.sh"
+  - ".claude/hooks/block-unreviewed-merge.sh"
+  - ".claude/hooks/check-disk-budget.sh"
+  - ".claude/hooks/check-framework-drift.sh"
+  - ".claude/hooks/check-git-hooks-installed.sh"
+  - ".claude/hooks/check-jq-installed.sh"
+  - ".claude/hooks/check-portfolio-config.sh"
+  - ".claude/hooks/check-private-refs-push.sh"
+  - ".claude/hooks/check-private-refs-runtime.sh"
+  - ".claude/hooks/check-private-refs-staged.sh"
+  - ".claude/hooks/check-secrets.sh"
+  - ".claude/hooks/check-upstream-drift.sh"
+  - ".claude/hooks/clear-active-reviewer-marker.sh"
+  - ".claude/hooks/clear-bootstrap-marker.sh"
+  - ".claude/hooks/clear-issue-skill-marker.sh"
+  - ".claude/hooks/clear-onboarding-depth-mode-marker.sh"
+  - ".claude/hooks/clear-onboarding-glossary-seen-marker.sh"
+  - ".claude/hooks/cursor-session-pin.sh"
+  - ".claude/hooks/detect-role-trigger.sh"
+  - ".claude/hooks/detect-skill-intent.sh"
+  - ".claude/hooks/dispatch-apply-patch.sh"
+  - ".claude/hooks/dispatch-bash.sh"
+  - ".claude/hooks/dispatch-session-start.sh"
+  - ".claude/hooks/inject-project-context.sh"
+  - ".claude/hooks/lib/rule-excludes.py"
+  - ".claude/hooks/limit-reviewer-writes.sh"
+  - ".claude/hooks/link-custom-skills.sh"
+  - ".claude/hooks/maintain-docs-index.sh"
+  - ".claude/hooks/nudge-control-adversarial-test.sh"
+  - ".claude/hooks/onboarding-check.sh"
+  - ".claude/hooks/pin-ops-root.sh"
+  - ".claude/hooks/pre-push-gate.sh"
+  - ".claude/hooks/print-portfolio-primer.sh"
+  - ".claude/hooks/print-progress-note.sh"
+  - ".claude/hooks/record-menu-approval.sh"
+  - ".claude/hooks/require-active-ticket.sh"
+  - ".claude/hooks/require-agdr-for-arch-changes.sh"
+  - ".claude/hooks/require-agdr-for-arch-pr.sh"
+  - ".claude/hooks/require-architecture-review.sh"
+  - ".claude/hooks/require-design-review-for-ui.sh"
+  - ".claude/hooks/require-migration-ticket.sh"
+  - ".claude/hooks/require-orbit-slice-for-ticket.sh"
+  - ".claude/hooks/require-skill-for-issue-create.sh"
+  - ".claude/hooks/require-works-verdict.sh"
+  - ".claude/hooks/suggest-ticket-template.sh"
+  - ".claude/hooks/tests/_lib-apexyard-cli.sh"
+  - ".claude/hooks/tests/_lib-mock-gh.sh"
+  - ".claude/hooks/tests/_lib_ticket_marker_session_branch_warn.sh"
+  - ".claude/hooks/tests/_test-protected-state.sh"
+  - ".claude/hooks/tests/_test-session-isolation.sh"
+  - ".claude/hooks/tests/_works-verdict-fixture.sh"
+  - ".claude/hooks/tests/fixtures/_lib-detect-bash-write.pre-1555.sh"
+  - ".claude/hooks/tests/fixtures/agy-payloads/README.md"
+  - ".claude/hooks/tests/fixtures/agy-payloads/define_subagent.json"
+  - ".claude/hooks/tests/fixtures/agy-payloads/edit_file-settings.json"
+  - ".claude/hooks/tests/fixtures/agy-payloads/edit_file.json"
+  - ".claude/hooks/tests/fixtures/agy-payloads/invoke_subagent.json"
+  - ".claude/hooks/tests/fixtures/agy-payloads/manage_subagents.json"
+  - ".claude/hooks/tests/fixtures/agy-payloads/manage_task-kill.json"
+  - ".claude/hooks/tests/fixtures/agy-payloads/manage_task-list.json"
+  - ".claude/hooks/tests/fixtures/agy-payloads/manage_task-send_input.json"
+  - ".claude/hooks/tests/fixtures/agy-payloads/manage_task-status.json"
+  - ".claude/hooks/tests/fixtures/agy-payloads/read_file-env.json"
+  - ".claude/hooks/tests/fixtures/agy-payloads/read_file.json"
+  - ".claude/hooks/tests/fixtures/agy-payloads/run_command-daemon.json"
+  - ".claude/hooks/tests/fixtures/agy-payloads/run_command-git-add-all.json"
+  - ".claude/hooks/tests/fixtures/agy-payloads/run_command-printenv.json"
+  - ".claude/hooks/tests/fixtures/agy-payloads/run_command.json"
+  - ".claude/hooks/tests/fixtures/agy-payloads/send_message.json"
+  - ".claude/hooks/tests/fixtures/agy-payloads/session_start.json"
+  - ".claude/hooks/tests/fixtures/agy-payloads/unknown-tool.json"
+  - ".claude/hooks/tests/fixtures/agy-payloads/write_file-append.json"
+  - ".claude/hooks/tests/fixtures/agy-payloads/write_file-settings.json"
+  - ".claude/hooks/tests/fixtures/agy-payloads/write_file.json"
+  - ".claude/hooks/tests/fixtures/install-counts/clones.json"
+  - ".claude/hooks/tests/fixtures/install-counts/releases.json"
+  - ".claude/hooks/tests/fixtures/pr-status/owner-approved.json"
+  - ".claude/hooks/tests/fixtures/pr-status/owner-missing.json"
+  - ".claude/hooks/tests/fixtures/pr-status/rex-missing.json"
+  - ".claude/hooks/tests/fixtures/pretooluse-payloads/README.md"
+  - ".claude/hooks/tests/fixtures/pretooluse-payloads/bash-code-reviewer.json"
+  - ".claude/hooks/tests/fixtures/pretooluse-payloads/bash-general-purpose.json"
+  - ".claude/hooks/tests/fixtures/pretooluse-payloads/bash-main-thread.json"
+  - ".claude/hooks/tests/fixtures/pretooluse-payloads/posttooluse-bash-general-purpose.json"
+  - ".claude/hooks/tests/fixtures/protected-target-writes/README.md"
+  - ".claude/hooks/tests/fixtures/protected-target-writes/p12.json"
+  - ".claude/hooks/tests/fixtures/protected-target-writes/p12b.json"
+  - ".claude/hooks/tests/fixtures/protected-target-writes/p12c.json"
+  - ".claude/hooks/tests/fixtures/scaffold/floor-node/audit-clean.json"
+  - ".claude/hooks/tests/fixtures/scaffold/floor-node/audit-dev-high.json"
+  - ".claude/hooks/tests/fixtures/scaffold/floor-node/audit-dev.json"
+  - ".claude/hooks/tests/fixtures/scaffold/floor-node/audit-high.json"
+  - ".claude/hooks/tests/fixtures/scaffold/floor-node/audit-moderate.json"
+  - ".claude/hooks/tests/fixtures/scaffold/floor-node/coverage-clean.json"
+  - ".claude/hooks/tests/fixtures/scaffold/floor-node/coverage-low.json"
+  - ".claude/hooks/tests/fixtures/scaffold/floor-node/package.json"
+  - ".claude/hooks/tests/fixtures/scaffold/good.json"
+  - ".claude/hooks/tests/fixtures/scaffold/node-18.sh"
+  - ".claude/hooks/tests/fixtures/scaffold/prd.json"
+  - ".claude/hooks/tests/fixtures/scaffold/starter-faults/expect-fault.sh"
+  - ".claude/hooks/tests/test_active_ticket_process_budget.sh"
+  - ".claude/hooks/tests/test_active_ticket_resolver.sh"
+  - ".claude/hooks/tests/test_agdr_coverage.sh"
+  - ".claude/hooks/tests/test_agdr_marker_supersession.sh"
+  - ".claude/hooks/tests/test_agdr_skill.sh"
+  - ".claude/hooks/tests/test_agent_role_selection.sh"
+  - ".claude/hooks/tests/test_agent_routing_sync_and_drift.sh"
+  - ".claude/hooks/tests/test_agent_tools_key.sh"
+  - ".claude/hooks/tests/test_agy_adapter.sh"
+  - ".claude/hooks/tests/test_agy_subagents.sh"
+  - ".claude/hooks/tests/test_apexyard_check.sh"
+  - ".claude/hooks/tests/test_apexyard_dist.sh"
+  - ".claude/hooks/tests/test_apexyard_gh_as.sh"
+  - ".claude/hooks/tests/test_apexyard_init.sh"
+  - ".claude/hooks/tests/test_apexyard_migrate.sh"
+  - ".claude/hooks/tests/test_apexyard_pr_status.sh"
+  - ".claude/hooks/tests/test_apexyard_skill_cli.sh"
+  - ".claude/hooks/tests/test_apexyard_start.sh"
+  - ".claude/hooks/tests/test_apexyard_telemetry.sh"
+  - ".claude/hooks/tests/test_apexyard_update.sh"
+  - ".claude/hooks/tests/test_apexyard_wd_2178.sh"
+  - ".claude/hooks/tests/test_apexyard_why_queue.sh"
+  - ".claude/hooks/tests/test_approval_window.sh"
+  - ".claude/hooks/tests/test_approve_merge_script.sh"
+  - ".claude/hooks/tests/test_approve_merge_worktree.sh"
+  - ".claude/hooks/tests/test_artifact_completeness.sh"
+  - ".claude/hooks/tests/test_audit_history.sh"
+  - ".claude/hooks/tests/test_auto_code_review_banner.sh"
+  - ".claude/hooks/tests/test_awk_ere_interval_lock.sh"
+  - ".claude/hooks/tests/test_awk_fallback.sh"
+  - ".claude/hooks/tests/test_awk_fallback_missing.sh"
+  - ".claude/hooks/tests/test_baseline.sh"
+  - ".claude/hooks/tests/test_block_ambient_tracker_repo.sh"
+  - ".claude/hooks/tests/test_block_forged_menu_approval.sh"
+  - ".claude/hooks/tests/test_block_git_add_all.sh"
+  - ".claude/hooks/tests/test_block_hook_disabling_config_change.sh"
+  - ".claude/hooks/tests/test_block_main_push.sh"
+  - ".claude/hooks/tests/test_block_main_push_heredoc.sh"
+  - ".claude/hooks/tests/test_block_merge_on_red_ci.sh"
+  - ".claude/hooks/tests/test_block_onboarding_in_git.sh"
+  - ".claude/hooks/tests/test_block_private_refs.sh"
+  - ".claude/hooks/tests/test_block_private_refs_public_entry.sh"
+  - ".claude/hooks/tests/test_block_privileged_escalation.sh"
+  - ".claude/hooks/tests/test_block_protected_target_writes.sh"
+  - ".claude/hooks/tests/test_block_reviewer_ci_wait.sh"
+  - ".claude/hooks/tests/test_block_reviewer_repo_mutation.sh"
+  - ".claude/hooks/tests/test_block_reviewer_worktree_add_scope.sh"
+  - ".claude/hooks/tests/test_block_unreviewed_merge.sh"
+  - ".claude/hooks/tests/test_bulk_reader.sh"
+  - ".claude/hooks/tests/test_check_git_hooks_installed.sh"
+  - ".claude/hooks/tests/test_check_jq_installed.sh"
+  - ".claude/hooks/tests/test_check_private_refs_empty_lists.sh"
+  - ".claude/hooks/tests/test_check_private_refs_non_utf8.sh"
+  - ".claude/hooks/tests/test_check_private_refs_push.sh"
+  - ".claude/hooks/tests/test_check_private_refs_staged.sh"
+  - ".claude/hooks/tests/test_check_secrets_merge_2169.sh"
+  - ".claude/hooks/tests/test_check_traceability.sh"
+  - ".claude/hooks/tests/test_check_upstream_drift.sh"
+  - ".claude/hooks/tests/test_check_writing_profile.sh"
+  - ".claude/hooks/tests/test_ci_snapshot_proofs.sh"
+  - ".claude/hooks/tests/test_ci_tiers.sh"
+  - ".claude/hooks/tests/test_cleanup_at_merge.sh"
+  - ".claude/hooks/tests/test_clear_active_reviewer_marker.sh"
+  - ".claude/hooks/tests/test_clear_onboarding_depth_mode_marker.sh"
+  - ".claude/hooks/tests/test_clear_onboarding_glossary_seen_marker.sh"
+  - ".claude/hooks/tests/test_codex_apply_patch.sh"
+  - ".claude/hooks/tests/test_command_scrub_must_block.sh"
+  - ".claude/hooks/tests/test_command_scrub_regressions.sh"
+  - ".claude/hooks/tests/test_commit_format_file_heredoc_1810.sh"
+  - ".claude/hooks/tests/test_commit_format_redirect_1842.sh"
+  - ".claude/hooks/tests/test_config_build_isolation.sh"
+  - ".claude/hooks/tests/test_config_get_backslash_escape.sh"
+  - ".claude/hooks/tests/test_config_get_strips_cr.sh"
+  - ".claude/hooks/tests/test_config_merge_require_up_to_date.sh"
+  - ".claude/hooks/tests/test_config_merge_semantics.sh"
+  - ".claude/hooks/tests/test_config_tighten_only.sh"
+  - ".claude/hooks/tests/test_config_warn_dropped_defaults.sh"
+  - ".claude/hooks/tests/test_conformance_assert_block_message.sh"
+  - ".claude/hooks/tests/test_conformance_publish_badge.sh"
+  - ".claude/hooks/tests/test_convoy.sh"
+  - ".claude/hooks/tests/test_cursor_session_pin.sh"
+  - ".claude/hooks/tests/test_cursor_skill_dedupe.sh"
+  - ".claude/hooks/tests/test_decide_backfill.sh"
+  - ".claude/hooks/tests/test_dependency_audit_ecosystems.sh"
+  - ".claude/hooks/tests/test_dependency_record_link.sh"
+  - ".claude/hooks/tests/test_depth_mode.sh"
+  - ".claude/hooks/tests/test_detect_bash_write.sh"
+  - ".claude/hooks/tests/test_detect_bash_write_1502.sh"
+  - ".claude/hooks/tests/test_detect_bash_write_prefilter.sh"
+  - ".claude/hooks/tests/test_detect_bash_write_prefilter_timing.sh"
+  - ".claude/hooks/tests/test_detect_deprecated_config.sh"
+  - ".claude/hooks/tests/test_detect_role_trigger.sh"
+  - ".claude/hooks/tests/test_detect_skill_intent.sh"
+  - ".claude/hooks/tests/test_dev_compat_rows.sh"
+  - ".claude/hooks/tests/test_dirname_fixed_point.sh"
+  - ".claude/hooks/tests/test_disk_budget.sh"
+  - ".claude/hooks/tests/test_dispatch_bash.sh"
+  - ".claude/hooks/tests/test_dispatch_session_start.sh"
+  - ".claude/hooks/tests/test_docs_lint.sh"
+  - ".claude/hooks/tests/test_drift_rescue.sh"
+  - ".claude/hooks/tests/test_eval_recall_report.sh"
+  - ".claude/hooks/tests/test_evidence_grounding.sh"
+  - ".claude/hooks/tests/test_extract_pr.sh"
+  - ".claude/hooks/tests/test_extract_pr_fast_paths.sh"
+  - ".claude/hooks/tests/test_extract_push_ref_arrow.sh"
+  - ".claude/hooks/tests/test_extract_push_ref_heredoc.sh"
+  - ".claude/hooks/tests/test_extract_repo_fork_scoping.sh"
+  - ".claude/hooks/tests/test_fail_closed_json.sh"
+  - ".claude/hooks/tests/test_fan_out_marker.sh"
+  - ".claude/hooks/tests/test_fan_out_release.sh"
+  - ".claude/hooks/tests/test_flag_extractor_body_file.sh"
+  - ".claude/hooks/tests/test_forge_aware_extract_pr.sh"
+  - ".claude/hooks/tests/test_fresh_fork.sh"
+  - ".claude/hooks/tests/test_fresh_spawn_default.sh"
+  - ".claude/hooks/tests/test_gate_mode_failsafe.sh"
+  - ".claude/hooks/tests/test_gate_modes_verified.sh"
+  - ".claude/hooks/tests/test_gate_plugin_off.sh"
+  - ".claude/hooks/tests/test_git_alias_1748.sh"
+  - ".claude/hooks/tests/test_git_continuation_1837.sh"
+  - ".claude/hooks/tests/test_git_dashed_1825.sh"
+  - ".claude/hooks/tests/test_git_global_1748.sh"
+  - ".claude/hooks/tests/test_git_global_options.sh"
+  - ".claude/hooks/tests/test_git_heredoc_routing_1780.sh"
+  - ".claude/hooks/tests/test_git_heredoc_subst_1833.sh"
+  - ".claude/hooks/tests/test_git_quoted_data_matrix_1958.sh"
+  - ".claude/hooks/tests/test_git_redirect_1772.sh"
+  - ".claude/hooks/tests/test_githooks_pre_commit_protected_branch.sh"
+  - ".claude/hooks/tests/test_githooks_pre_push_protected_branch.sh"
+  - ".claude/hooks/tests/test_glossary_asides.sh"
+  - ".claude/hooks/tests/test_glossary_lookup.sh"
+  - ".claude/hooks/tests/test_handover_clone_prompt.sh"
+  - ".claude/hooks/tests/test_harness_map_compact.sh"
+  - ".claude/hooks/tests/test_heredoc_bypass_shapes.sh"
+  - ".claude/hooks/tests/test_hook_drift.sh"
+  - ".claude/hooks/tests/test_hook_exec_bits.sh"
+  - ".claude/hooks/tests/test_hook_substitutions_bash32.sh"
+  - ".claude/hooks/tests/test_inject_project_context.sh"
+  - ".claude/hooks/tests/test_install_channel.sh"
+  - ".claude/hooks/tests/test_install_counts.sh"
+  - ".claude/hooks/tests/test_install_cursor_adapter.sh"
+  - ".claude/hooks/tests/test_install_git_hooks.sh"
+  - ".claude/hooks/tests/test_isolated_builds.sh"
+  - ".claude/hooks/tests/test_kb_index.sh"
+  - ".claude/hooks/tests/test_kb_migrate.sh"
+  - ".claude/hooks/tests/test_kb_rule_tests.sh"
+  - ".claude/hooks/tests/test_launch_check_pr_lookup_2028.sh"
+  - ".claude/hooks/tests/test_launch_check_trend.sh"
+  - ".claude/hooks/tests/test_leak_hooks_parser_missing.sh"
+  - ".claude/hooks/tests/test_lean_tier_reachable.sh"
+  - ".claude/hooks/tests/test_legacy_ticket_markers.sh"
+  - ".claude/hooks/tests/test_lib_convoy.sh"
+  - ".claude/hooks/tests/test_lib_merge_behind.sh"
+  - ".claude/hooks/tests/test_lib_path_resolve.sh"
+  - ".claude/hooks/tests/test_lib_pr_repo_tilde_username_hardening.sh"
+  - ".claude/hooks/tests/test_lib_premium_hook.sh"
+  - ".claude/hooks/tests/test_lib_project_board.sh"
+  - ".claude/hooks/tests/test_lib_protected_branches.sh"
+  - ".claude/hooks/tests/test_lib_self_location_anchor.sh"
+  - ".claude/hooks/tests/test_lib_self_location_cwd_anchor.sh"
+  - ".claude/hooks/tests/test_lib_worktree_owner.sh"
+  - ".claude/hooks/tests/test_limit_reviewer_writes.sh"
+  - ".claude/hooks/tests/test_link_custom_skills.sh"
+  - ".claude/hooks/tests/test_main_thread_persona.sh"
+  - ".claude/hooks/tests/test_maintain_docs_index.sh"
+  - ".claude/hooks/tests/test_manage_portfolio_adapters.sh"
+  - ".claude/hooks/tests/test_mask_quoted.sh"
+  - ".claude/hooks/tests/test_merge_candidate_rule.sh"
+  - ".claude/hooks/tests/test_merge_command_data.sh"
+  - ".claude/hooks/tests/test_merge_gate_library_functions.sh"
+  - ".claude/hooks/tests/test_merge_known_limits.sh"
+  - ".claude/hooks/tests/test_merge_matcher_1761.sh"
+  - ".claude/hooks/tests/test_merge_repo_flags.sh"
+  - ".claude/hooks/tests/test_merge_scan_1824.sh"
+  - ".claude/hooks/tests/test_merge_scan_timing_1824.sh"
+  - ".claude/hooks/tests/test_merge_split_phrase.sh"
+  - ".claude/hooks/tests/test_merge_split_rework.sh"
+  - ".claude/hooks/tests/test_multi_repo_registry.sh"
+  - ".claude/hooks/tests/test_non_atomic_mkdir_lock.sh"
+  - ".claude/hooks/tests/test_normalize_json_escapes.sh"
+  - ".claude/hooks/tests/test_nudge_control_adversarial_test.sh"
+  - ".claude/hooks/tests/test_ops_root.sh"
+  - ".claude/hooks/tests/test_orbit_interview_guard.sh"
+  - ".claude/hooks/tests/test_orbit_records_initiative_history.sh"
+  - ".claude/hooks/tests/test_orbit_shipped_records_lint.sh"
+  - ".claude/hooks/tests/test_ownership_manifest.sh"
+  - ".claude/hooks/tests/test_patch_macos_capture.sh"
+  - ".claude/hooks/tests/test_per_project_tracker.sh"
+  - ".claude/hooks/tests/test_pin_write_once.sh"
+  - ".claude/hooks/tests/test_portfolio_agent_routing.sh"
+  - ".claude/hooks/tests/test_portfolio_paths.sh"
+  - ".claude/hooks/tests/test_portfolio_paths_case_insensitive_fs.sh"
+  - ".claude/hooks/tests/test_portfolio_paths_nested_mixed_anchors.sh"
+  - ".claude/hooks/tests/test_portfolio_paths_windows_drive_letter.sh"
+  - ".claude/hooks/tests/test_portfolio_resolve_into_vars.sh"
+  - ".claude/hooks/tests/test_portfolio_subfolder.sh"
+  - ".claude/hooks/tests/test_posix_sourced_libs.sh"
+  - ".claude/hooks/tests/test_pr_base_repo.sh"
+  - ".claude/hooks/tests/test_pr_create_gate_anchor.sh"
+  - ".claude/hooks/tests/test_pr_create_tilde_cd_target.sh"
+  - ".claude/hooks/tests/test_pr_hooks_cross_repo.sh"
+  - ".claude/hooks/tests/test_pr_quality_narrative_rule.sh"
+  - ".claude/hooks/tests/test_pr_test_tier.sh"
+  - ".claude/hooks/tests/test_pr_title_check_orbit_records.sh"
+  - ".claude/hooks/tests/test_pre_merge_qa_offer.sh"
+  - ".claude/hooks/tests/test_pre_push_gate.sh"
+  - ".claude/hooks/tests/test_pre_push_gate_case_insensitive_fs.sh"
+  - ".claude/hooks/tests/test_pre_push_markdownlint_batch.sh"
+  - ".claude/hooks/tests/test_print_portfolio_primer.sh"
+  - ".claude/hooks/tests/test_private_refs_origin_and_url_slug.sh"
+  - ".claude/hooks/tests/test_private_refs_slug_and_runtime.sh"
+  - ".claude/hooks/tests/test_private_repo_carry_over.sh"
+  - ".claude/hooks/tests/test_prmeta_1759.sh"
+  - ".claude/hooks/tests/test_progress_note.sh"
+  - ".claude/hooks/tests/test_project_config_doc_examples.sh"
+  - ".claude/hooks/tests/test_project_config_untracked.sh"
+  - ".claude/hooks/tests/test_proportionate_work.sh"
+  - ".claude/hooks/tests/test_protected_agy_wiring.sh"
+  - ".claude/hooks/tests/test_protected_cursor_workspace.sh"
+  - ".claude/hooks/tests/test_protected_fail_closed.sh"
+  - ".claude/hooks/tests/test_protected_interpreter_heredoc.sh"
+  - ".claude/hooks/tests/test_protected_review_1839.sh"
+  - ".claude/hooks/tests/test_protected_scrub_contract.sh"
+  - ".claude/hooks/tests/test_protected_shell_syntax.sh"
+  - ".claude/hooks/tests/test_protected_shipped_corpus.sh"
+  - ".claude/hooks/tests/test_push_cd_target.sh"
+  - ".claude/hooks/tests/test_push_ref_redirect_1831.sh"
+  - ".claude/hooks/tests/test_quality_regression.sh"
+  - ".claude/hooks/tests/test_read_only_false_blocks_1914.sh"
+  - ".claude/hooks/tests/test_rebase_carry_over.sh"
+  - ".claude/hooks/tests/test_record_menu_approval.sh"
+  - ".claude/hooks/tests/test_record_origin_verified_public.sh"
+  - ".claude/hooks/tests/test_refresh_ready_prs.sh"
+  - ".claude/hooks/tests/test_registry_parser_differential.sh"
+  - ".claude/hooks/tests/test_release_changelog.sh"
+  - ".claude/hooks/tests/test_release_list_removed_lines.sh"
+  - ".claude/hooks/tests/test_release_smoke_cli.sh"
+  - ".claude/hooks/tests/test_release_sync.sh"
+  - ".claude/hooks/tests/test_reporting_style.sh"
+  - ".claude/hooks/tests/test_require_active_ticket_bash.sh"
+  - ".claude/hooks/tests/test_require_active_ticket_git_dir.sh"
+  - ".claude/hooks/tests/test_require_active_ticket_review_scratch.sh"
+  - ".claude/hooks/tests/test_require_active_ticket_review_scratchpad.sh"
+  - ".claude/hooks/tests/test_require_active_ticket_worktree_exemptions.sh"
+  - ".claude/hooks/tests/test_require_agdr_for_arch_changes.sh"
+  - ".claude/hooks/tests/test_require_agdr_for_arch_pr.sh"
+  - ".claude/hooks/tests/test_require_architecture_review.sh"
+  - ".claude/hooks/tests/test_require_design_review_for_ui.sh"
+  - ".claude/hooks/tests/test_require_migration_ticket.sh"
+  - ".claude/hooks/tests/test_require_orbit_slice_for_ticket.sh"
+  - ".claude/hooks/tests/test_require_posted_review.sh"
+  - ".claude/hooks/tests/test_require_skill_for_issue_create.sh"
+  - ".claude/hooks/tests/test_require_skill_for_issue_create_gh_api.sh"
+  - ".claude/hooks/tests/test_resolution_cache.sh"
+  - ".claude/hooks/tests/test_resolve_ops_root_pin.sh"
+  - ".claude/hooks/tests/test_review_agent_detection.sh"
+  - ".claude/hooks/tests/test_review_agent_extra_types.sh"
+  - ".claude/hooks/tests/test_review_copy.sh"
+  - ".claude/hooks/tests/test_review_queue.sh"
+  - ".claude/hooks/tests/test_review_tier.sh"
+  - ".claude/hooks/tests/test_reviewer_github_app.sh"
+  - ".claude/hooks/tests/test_reviewer_scratch_clone_section.sh"
+  - ".claude/hooks/tests/test_rex_base_branch_policy.sh"
+  - ".claude/hooks/tests/test_rex_ready_label.sh"
+  - ".claude/hooks/tests/test_run_configured_pre_push_checks.sh"
+  - ".claude/hooks/tests/test_run_hook_tests_cdpath.sh"
+  - ".claude/hooks/tests/test_run_hook_tests_shard.sh"
+  - ".claude/hooks/tests/test_run_hook_tests_shard_env.sh"
+  - ".claude/hooks/tests/test_scaffold_generate.sh"
+  - ".claude/hooks/tests/test_scaffold_interview.sh"
+  - ".claude/hooks/tests/test_scenarios_advisory_2177.sh"
+  - ".claude/hooks/tests/test_scenarios_text_2177.sh"
+  - ".claude/hooks/tests/test_security_sla.sh"
+  - ".claude/hooks/tests/test_session_exemption_markers.sh"
+  - ".claude/hooks/tests/test_session_isolation_helper_required.sh"
+  - ".claude/hooks/tests/test_session_isolation_regression.sh"
+  - ".claude/hooks/tests/test_session_snapshot.sh"
+  - ".claude/hooks/tests/test_session_start_speed.sh"
+  - ".claude/hooks/tests/test_settings_fail_closed.sh"
+  - ".claude/hooks/tests/test_settings_git_allowlist.sh"
+  - ".claude/hooks/tests/test_settings_permissions_deny.sh"
+  - ".claude/hooks/tests/test_settings_wrappers_silent_noop.sh"
+  - ".claude/hooks/tests/test_severity_reviews.sh"
+  - ".claude/hooks/tests/test_shell_call_classification.sh"
+  - ".claude/hooks/tests/test_ship_safe_on_merge.sh"
+  - ".claude/hooks/tests/test_short_delta_review.sh"
+  - ".claude/hooks/tests/test_single_closes_per_pr.sh"
+  - ".claude/hooks/tests/test_skill_invocability_gates.sh"
+  - ".claude/hooks/tests/test_skill_modes_2028.sh"
+  - ".claude/hooks/tests/test_skill_shared_blocks.sh"
+  - ".claude/hooks/tests/test_split_portfolio_v2_migration.sh"
+  - ".claude/hooks/tests/test_split_tracker_hosts.sh"
+  - ".claude/hooks/tests/test_start_ticket_headless.sh"
+  - ".claude/hooks/tests/test_start_ticket_step5.sh"
+  - ".claude/hooks/tests/test_status_briefing.sh"
+  - ".claude/hooks/tests/test_status_disk_usage.sh"
+  - ".claude/hooks/tests/test_status_worktree_report.sh"
+  - ".claude/hooks/tests/test_subpack_extraction.sh"
+  - ".claude/hooks/tests/test_sync_codex_adapter.sh"
+  - ".claude/hooks/tests/test_sync_cursor_adapter.sh"
+  - ".claude/hooks/tests/test_sync_cursor_adapter_hygiene.sh"
+  - ".claude/hooks/tests/test_sync_opencode_commands.sh"
+  - ".claude/hooks/tests/test_sync_type_whitelisted.sh"
+  - ".claude/hooks/tests/test_tech_design_skill.sh"
+  - ".claude/hooks/tests/test_tech_vision_v2.sh"
+  - ".claude/hooks/tests/test_ticket_marker_readers.sh"
+  - ".claude/hooks/tests/test_ticket_marker_session_branch_warn_ac1.sh"
+  - ".claude/hooks/tests/test_ticket_marker_session_branch_warn_ac2.sh"
+  - ".claude/hooks/tests/test_ticket_marker_session_branch_warn_ac3.sh"
+  - ".claude/hooks/tests/test_ticket_marker_session_branch_warn_ac4.sh"
+  - ".claude/hooks/tests/test_ticket_marker_session_branch_warn_ac5.sh"
+  - ".claude/hooks/tests/test_ticket_marker_session_branch_warn_ac6.sh"
+  - ".claude/hooks/tests/test_ticket_marker_session_branch_warn_ac7.sh"
+  - ".claude/hooks/tests/test_ticket_marker_session_branch_warn_claim_name.sh"
+  - ".claude/hooks/tests/test_ticket_marker_session_branch_warn_hakim_a2_a4.sh"
+  - ".claude/hooks/tests/test_ticket_marker_session_branch_warn_rex_findings.sh"
+  - ".claude/hooks/tests/test_ticket_template_resolution.sh"
+  - ".claude/hooks/tests/test_token_cost.sh"
+  - ".claude/hooks/tests/test_token_efficiency_wave1.sh"
+  - ".claude/hooks/tests/test_token_efficiency_wave2.sh"
+  - ".claude/hooks/tests/test_tracker_aware_hooks.sh"
+  - ".claude/hooks/tests/test_tracker_az.sh"
+  - ".claude/hooks/tests/test_tracker_config_scope.sh"
+  - ".claude/hooks/tests/test_tracker_create.sh"
+  - ".claude/hooks/tests/test_tracker_error_diagnostics.sh"
+  - ".claude/hooks/tests/test_tracker_fetch_status.sh"
+  - ".claude/hooks/tests/test_tracker_issues_detection.sh"
+  - ".claude/hooks/tests/test_tracker_list.sh"
+  - ".claude/hooks/tests/test_tracker_pr_merge.sh"
+  - ".claude/hooks/tests/test_tracker_review_submit.sh"
+  - ".claude/hooks/tests/test_tracker_zsh_self_location.sh"
+  - ".claude/hooks/tests/test_ui_paths_exclude.sh"
+  - ".claude/hooks/tests/test_update_chain.sh"
+  - ".claude/hooks/tests/test_update_codex_adapter_reconcile.sh"
+  - ".claude/hooks/tests/test_update_files.sh"
+  - ".claude/hooks/tests/test_update_from_dev.sh"
+  - ".claude/hooks/tests/test_v54_migration.sh"
+  - ".claude/hooks/tests/test_v6_migration.sh"
+  - ".claude/hooks/tests/test_validate_branch_name_extra_patterns.sh"
+  - ".claude/hooks/tests/test_validate_branch_name_handover.sh"
+  - ".claude/hooks/tests/test_validate_branch_name_heredoc.sh"
+  - ".claude/hooks/tests/test_validate_branch_name_orbit_records.sh"
+  - ".claude/hooks/tests/test_validate_branch_name_pushref.sh"
+  - ".claude/hooks/tests/test_validate_commit_format_heredoc.sh"
+  - ".claude/hooks/tests/test_validate_issue_structure.sh"
+  - ".claude/hooks/tests/test_validate_pr_create_external.sh"
+  - ".claude/hooks/tests/test_validate_pr_create_head.sh"
+  - ".claude/hooks/tests/test_validate_pr_create_structural_parse.sh"
+  - ".claude/hooks/tests/test_validate_pr_create_upstream.sh"
+  - ".claude/hooks/tests/test_validate_pr_required_sections.sh"
+  - ".claude/hooks/tests/test_validate_rex_review_body.sh"
+  - ".claude/hooks/tests/test_verify_commit_refs_cwd.sh"
+  - ".claude/hooks/tests/test_verify_commit_refs_upstream.sh"
+  - ".claude/hooks/tests/test_verify_skill.sh"
+  - ".claude/hooks/tests/test_verify_stack_skeletons.sh"
+  - ".claude/hooks/tests/test_warn_bootstrap_scope.sh"
+  - ".claude/hooks/tests/test_warn_isolated_build_risk.sh"
+  - ".claude/hooks/tests/test_warn_review_marker_write.sh"
+  - ".claude/hooks/tests/test_warn_stale_review_markers.sh"
+  - ".claude/hooks/tests/test_warn_unqualified_review_marker.sh"
+  - ".claude/hooks/tests/test_windows_path_form.sh"
+  - ".claude/hooks/tests/test_works_check_text_2237.sh"
+  - ".claude/hooks/tests/test_works_container_2238.sh"
+  - ".claude/hooks/tests/test_works_run_config_2178.sh"
+  - ".claude/hooks/tests/test_works_run_launcher_2237.sh"
+  - ".claude/hooks/tests/test_works_verdict_2236.sh"
+  - ".claude/hooks/tests/test_works_verdict_budget_2236.sh"
+  - ".claude/hooks/tests/test_works_verdict_config_2236.sh"
+  - ".claude/hooks/tests/test_works_verdict_repos_2236.sh"
+  - ".claude/hooks/tests/test_workspace_tracker_resolution.sh"
+  - ".claude/hooks/tests/test_worktree_sweep_2251.sh"
+  - ".claude/hooks/tests/test_write_portfolio_permissions.py"
+  - ".claude/hooks/tests/test_write_portfolio_permissions.sh"
+  - ".claude/hooks/tests/test_write_rule_excludes.py"
+  - ".claude/hooks/tests/test_write_rule_excludes.sh"
+  - ".claude/hooks/tests/test_writing_standard.sh"
+  - ".claude/hooks/tests/token_cost/fixtures/forge-other.json"
+  - ".claude/hooks/tests/token_cost/fixtures/forge.json"
+  - ".claude/hooks/tests/token_cost/fixtures/subagents/agent-a000000000000001.meta.json"
+  - ".claude/hooks/tests/token_cost/fixtures/subagents/agent-a000000000000002.meta.json"
+  - ".claude/hooks/tests/token_cost/fixtures/subagents/agent-a000000000000003.meta.json"
+  - ".claude/hooks/tests/token_cost/fixtures/subagents/agent-a000000000000004.meta.json"
+  - ".claude/hooks/tests/token_cost/fixtures/subagents/agent-a000000000000005.meta.json"
+  - ".claude/hooks/tests/token_cost/test_token_cost.py"
+  - ".claude/hooks/validate-branch-name.sh"
+  - ".claude/hooks/validate-commit-format.sh"
+  - ".claude/hooks/validate-issue-structure.sh"
+  - ".claude/hooks/validate-pr-create.sh"
+  - ".claude/hooks/verify-commit-refs.sh"
+  - ".claude/hooks/warn-bootstrap-scope.sh"
+  - ".claude/hooks/warn-isolated-build-risk.sh"
+  - ".claude/hooks/warn-legacy-ticket-markers.sh"
+  - ".claude/hooks/warn-review-marker-write.sh"
+  - ".claude/hooks/warn-stale-harness-map.sh"
+  - ".claude/hooks/warn-stale-review-markers.sh"
+  - ".claude/hooks/warn-unqualified-review-marker.sh"
+  - ".claude/hooks/write-rule-excludes.sh"
+  - ".claude/hooks/write-session-snapshot.sh"
+  - ".claude/memory/README.md"
+  - ".claude/migrations/README.md"
+  - ".claude/ownership-manifest.yaml"
+  - ".claude/project-config.defaults.json"
+  - ".claude/rules/agdr-decisions.md"
+  - ".claude/rules/agent-role-selection.md"
+  - ".claude/rules/build-handbook-discovery.md"
+  - ".claude/rules/code-standards.md"
+  - ".claude/rules/evidence-grounding.md"
+  - ".claude/rules/external-write-retry.md"
+  - ".claude/rules/git-conventions.md"
+  - ".claude/rules/glossary-lookup.md"
+  - ".claude/rules/isolated-builds.md"
+  - ".claude/rules/leak-protection.md"
+  - ".claude/rules/loop-mode.md"
+  - ".claude/rules/parallel-work.md"
+  - ".claude/rules/plan-mode.md"
+  - ".claude/rules/pr-quality.md"
+  - ".claude/rules/pr-workflow.md"
+  - ".claude/rules/reconcile-before-build.md"
+  - ".claude/rules/reporting-style.md"
+  - ".claude/rules/right-size-ceremony.md"
+  - ".claude/rules/role-triggers.md"
+  - ".claude/rules/skill-first.md"
+  - ".claude/rules/ticket-vocabulary.md"
+  - ".claude/rules/workflow-gates.md"
+  - ".claude/rules/writing-standard.md"
+  - ".claude/settings.json"
+  - ".claude/skills/_lib-diagram/adapters.py"
+  - ".claude/skills/_lib-diagram/diagram.py"
+  - ".claude/skills/_lib-diagram/layout.py"
+  - ".claude/skills/_lib-diagram/mermaid.py"
+  - ".claude/skills/_lib-diagram/model.py"
+  - ".claude/skills/_lib-diagram/render.py"
+  - ".claude/skills/_lib-diagram/tests/common.py"
+  - ".claude/skills/_lib-diagram/tests/fixtures/c4-container.diagram.json"
+  - ".claude/skills/_lib-diagram/tests/fixtures/c4-context.diagram.json"
+  - ".claude/skills/_lib-diagram/tests/fixtures/dfd.diagram.json"
+  - ".claude/skills/_lib-diagram/tests/fixtures/feature.diagram.json"
+  - ".claude/skills/_lib-diagram/tests/fixtures/invalid-E_COMMIT.diagram.json"
+  - ".claude/skills/_lib-diagram/tests/fixtures/invalid-E_EDGE_UNKNOWN_NODE.diagram.json"
+  - ".claude/skills/_lib-diagram/tests/fixtures/invalid-E_GROUP.diagram.json"
+  - ".claude/skills/_lib-diagram/tests/fixtures/invalid-E_ID.diagram.json"
+  - ".claude/skills/_lib-diagram/tests/fixtures/invalid-E_KIND.diagram.json"
+  - ".claude/skills/_lib-diagram/tests/fixtures/invalid-E_LIMIT.diagram.json"
+  - ".claude/skills/_lib-diagram/tests/fixtures/invalid-E_SCHEMA.diagram.json"
+  - ".claude/skills/_lib-diagram/tests/fixtures/invalid-E_SOURCE_LINE.diagram.json"
+  - ".claude/skills/_lib-diagram/tests/fixtures/invalid-E_SOURCE_OUTSIDE.diagram.json"
+  - ".claude/skills/_lib-diagram/tests/fixtures/invalid-E_SOURCE_PATH.diagram.json"
+  - ".claude/skills/_lib-diagram/tests/fixtures/invalid-E_URL-1.diagram.json"
+  - ".claude/skills/_lib-diagram/tests/fixtures/invalid-E_URL-2.diagram.json"
+  - ".claude/skills/_lib-diagram/tests/fixtures/invalid-E_URL-3.diagram.json"
+  - ".claude/skills/_lib-diagram/tests/fixtures/invalid-E_URL-4.diagram.json"
+  - ".claude/skills/_lib-diagram/tests/fixtures/invalid-E_URL-5.diagram.json"
+  - ".claude/skills/_lib-diagram/tests/fixtures/nested-cycle.diagram.json"
+  - ".claude/skills/_lib-diagram/tests/fixtures/placeholders.diagram.json"
+  - ".claude/skills/_lib-diagram/tests/fixtures/stress-300.diagram.json"
+  - ".claude/skills/_lib-diagram/tests/fixtures/xss.diagram.json"
+  - ".claude/skills/_lib-diagram/tests/test_adapters.py"
+  - ".claude/skills/_lib-diagram/tests/test_diagram_html.sh"
+  - ".claude/skills/_lib-diagram/tests/test_diagram_layout.sh"
+  - ".claude/skills/_lib-diagram/tests/test_diagram_mermaid.sh"
+  - ".claude/skills/_lib-diagram/tests/test_diagram_model.sh"
+  - ".claude/skills/_lib-diagram/tests/test_diagram_view_logic.sh"
+  - ".claude/skills/_lib-diagram/tests/test_layout.py"
+  - ".claude/skills/_lib-diagram/tests/test_mermaid.py"
+  - ".claude/skills/_lib-diagram/tests/test_model.py"
+  - ".claude/skills/_lib-diagram/tests/test_render.py"
+  - ".claude/skills/_lib-mermaid-lint.sh"
+  - ".claude/skills/_lib-mermaid-lint.test.sh"
+  - ".claude/skills/_lib-structurizr-lint.sh"
+  - ".claude/skills/_lib-structurizr-lint.test.sh"
+  - ".claude/skills/accessibility-audit/SKILL.md"
+  - ".claude/skills/agdr/SKILL.md"
+  - ".claude/skills/agdr/scripts/check-dependency-record.sh"
+  - ".claude/skills/agdr/scripts/count-backfilled.sh"
+  - ".claude/skills/agdr/scripts/coverage-check.sh"
+  - ".claude/skills/agdr/scripts/list-subjects.sh"
+  - ".claude/skills/agdr/scripts/stats-gaps.sh"
+  - ".claude/skills/analytics-audit/SKILL.md"
+  - ".claude/skills/approach/SKILL.md"
+  - ".claude/skills/approve-architecture/SKILL.md"
+  - ".claude/skills/approve-design/SKILL.md"
+  - ".claude/skills/approve-merge/SKILL.md"
+  - ".claude/skills/approve-merge/remove-worktree.sh"
+  - ".claude/skills/approve-merge/scripts/approval-quiz.sh"
+  - ".claude/skills/approve-merge/scripts/approve-merge.sh"
+  - ".claude/skills/approve-merge/tests/test_approval_quiz.sh"
+  - ".claude/skills/approve-merge/tests/test_merge_invocation_not_substituted.sh"
+  - ".claude/skills/approve-window/SKILL.md"
+  - ".claude/skills/approve-window/scripts/report.sh"
+  - ".claude/skills/audit-deps/SKILL.md"
+  - ".claude/skills/bug/SKILL.md"
+  - ".claude/skills/bulk-reader/SKILL.md"
+  - ".claude/skills/c4/SKILL.md"
+  - ".claude/skills/c4/lint-dsl.sh"
+  - ".claude/skills/c4/lint.sh"
+  - ".claude/skills/challenge/SKILL.md"
+  - ".claude/skills/code-review/SKILL.md"
+  - ".claude/skills/code-review/check-review-body.sh"
+  - ".claude/skills/code-review/reliability-triggers.sh"
+  - ".claude/skills/code-review/reliability_triggers.py"
+  - ".claude/skills/code-review/review-copy.sh"
+  - ".claude/skills/code-review/tests/test_reliability_triggers.py"
+  - ".claude/skills/code-review/tests/test_reliability_triggers.sh"
+  - ".claude/skills/codify-rule/SKILL.md"
+  - ".claude/skills/codify-rule/tests/smoke.sh"
+  - ".claude/skills/compliance-check/SKILL.md"
+  - ".claude/skills/convoy/SKILL.md"
+  - ".claude/skills/debug/SKILL.md"
+  - ".claude/skills/decide/SKILL.md"
+  - ".claude/skills/decide/tests/test_agdr_allocation_guard.sh"
+  - ".claude/skills/decide/tests/test_agdr_unique_ids.sh"
+  - ".claude/skills/design-review/SKILL.md"
+  - ".claude/skills/design-sync/SKILL.md"
+  - ".claude/skills/dfd/SKILL.md"
+  - ".claude/skills/dfd/classify.sh"
+  - ".claude/skills/dfd/discover.sh"
+  - ".claude/skills/dfd/generate-dragon.sh"
+  - ".claude/skills/dfd/generate-mermaid.sh"
+  - ".claude/skills/dfd/lint.sh"
+  - ".claude/skills/dfd/tests/README.md"
+  - ".claude/skills/dfd/tests/smoke.sh"
+  - ".claude/skills/dfd/tests/test_dfd_heading_contract.sh"
+  - ".claude/skills/dfd/tests/test_generate_mermaid_heredoc.sh"
+  - ".claude/skills/docs-audit/SKILL.md"
+  - ".claude/skills/drive-to-green/SKILL.md"
+  - ".claude/skills/drive-to-green/dry-run.sh"
+  - ".claude/skills/eval-agents/SKILL.md"
+  - ".claude/skills/eval-agents/lib/blocking_rounds.py"
+  - ".claude/skills/eval-agents/lib/mine_disagreements.py"
+  - ".claude/skills/eval-agents/lib/review_rounds.py"
+  - ".claude/skills/eval-agents/lib/snapshot-diff.sh"
+  - ".claude/skills/eval-agents/lib/source-snapshot.sh"
+  - ".claude/skills/eval-agents/lib/subset_recall.py"
+  - ".claude/skills/eval-agents/lib/validate-corpus.sh"
+  - ".claude/skills/eval-agents/tests/fixtures/mine-disagreements/edge-cases.json"
+  - ".claude/skills/eval-agents/tests/fixtures/mine-disagreements/merged-prs.json"
+  - ".claude/skills/eval-agents/tests/fixtures/recall-report/discarded.json"
+  - ".claude/skills/eval-agents/tests/fixtures/recall-report/rex-results.json"
+  - ".claude/skills/eval-agents/tests/fixtures/recall-report/rex.json"
+  - ".claude/skills/eval-agents/tests/fixtures/recall-report/rounds.json"
+  - ".claude/skills/eval-agents/tests/fixtures/recall-report/tariq-results.json"
+  - ".claude/skills/eval-agents/tests/fixtures/recall-report/tariq.json"
+  - ".claude/skills/eval-agents/tests/smoke.sh"
+  - ".claude/skills/eval-agents/tests/test-snapshot-diff.sh"
+  - ".claude/skills/eval-agents/tests/test_mine_disagreements.py"
+  - ".claude/skills/eval-agents/tests/test_mine_disagreements.sh"
+  - ".claude/skills/eval-agents/tests/test_review_rounds.py"
+  - ".claude/skills/eval-agents/tests/test_source_snapshot.sh"
+  - ".claude/skills/explain-pr/SKILL.md"
+  - ".claude/skills/explain-pr/tests/test_explain_pr_contract.sh"
+  - ".claude/skills/extract-features/SKILL.md"
+  - ".claude/skills/extract-features/tests/README.md"
+  - ".claude/skills/extract-features/tests/smoke-mockups.sh"
+  - ".claude/skills/extract-features/tests/smoke.sh"
+  - ".claude/skills/fan-out/SKILL.md"
+  - ".claude/skills/fan-out/prepare-worktree.sh"
+  - ".claude/skills/fan-out/release-worktree-owner.sh"
+  - ".claude/skills/feature-diagram/SKILL.md"
+  - ".claude/skills/feature-diagram/generate.sh"
+  - ".claude/skills/feature-diagram/lint.sh"
+  - ".claude/skills/feature-diagram/tests/README.md"
+  - ".claude/skills/feature-diagram/tests/smoke.sh"
+  - ".claude/skills/feature/SKILL.md"
+  - ".claude/skills/geo-audit/SKILL.md"
+  - ".claude/skills/geo-audit/tests/smoke.sh"
+  - ".claude/skills/handover/SKILL.md"
+  - ".claude/skills/handover/lint.sh"
+  - ".claude/skills/handover/scripts/coverage.sh"
+  - ".claude/skills/handover/tests/test_badge_offer.sh"
+  - ".claude/skills/handover/tests/test_harnessability_scoring.sh"
+  - ".claude/skills/handover/tests/test_topology_pick.sh"
+  - ".claude/skills/harness-map/SKILL.md"
+  - ".claude/skills/harness-map/scripts/_lib.sh"
+  - ".claude/skills/harness-map/scripts/ci-commands.sh"
+  - ".claude/skills/harness-map/scripts/decision-rules.sh"
+  - ".claude/skills/harness-map/scripts/merge-section.sh"
+  - ".claude/skills/harness-map/scripts/repo-facts.sh"
+  - ".claude/skills/harness-map/scripts/rule-files.sh"
+  - ".claude/skills/harness-map/scripts/scan.sh"
+  - ".claude/skills/harness-map/scripts/write-map.sh"
+  - ".claude/skills/harness-map/tests/_helpers.sh"
+  - ".claude/skills/harness-map/tests/test_harness_map_adapters.sh"
+  - ".claude/skills/harness-map/tests/test_harness_map_check.sh"
+  - ".claude/skills/harness-map/tests/test_harness_map_gate_warning.sh"
+  - ".claude/skills/harness-map/tests/test_harness_map_handover.sh"
+  - ".claude/skills/harness-map/tests/test_harness_map_map.sh"
+  - ".claude/skills/harness-map/tests/test_harness_map_merge.sh"
+  - ".claude/skills/harness-map/tests/test_harness_map_refresh.sh"
+  - ".claude/skills/harness-map/tests/test_harness_map_rule_files.sh"
+  - ".claude/skills/harness-map/tests/test_harness_map_scan.sh"
+  - ".claude/skills/harness-map/tests/test_harness_map_symlinks.sh"
+  - ".claude/skills/harness-map/tests/test_harness_map_workflow.sh"
+  - ".claude/skills/idea/SKILL.md"
+  - ".claude/skills/inbox/SKILL.md"
+  - ".claude/skills/inbox/tests/smoke.sh"
+  - ".claude/skills/investigation/SKILL.md"
+  - ".claude/skills/investigation/tests/README.md"
+  - ".claude/skills/investigation/tests/smoke.sh"
+  - ".claude/skills/journey/SKILL.md"
+  - ".claude/skills/journey/tests/README.md"
+  - ".claude/skills/journey/tests/render_smoke.py"
+  - ".claude/skills/launch-check/SKILL.md"
+  - ".claude/skills/launch-check/render-trend.sh"
+  - ".claude/skills/migration/SKILL.md"
+  - ".claude/skills/monitoring-audit/SKILL.md"
+  - ".claude/skills/mutation-test/SKILL.md"
+  - ".claude/skills/mutation-test/detect.sh"
+  - ".claude/skills/mutation-test/tests/smoke.sh"
+  - ".claude/skills/onboard/SKILL.md"
+  - ".claude/skills/orbit/SKILL.md"
+  - ".claude/skills/orbit/lib/handoff-preflight.sh"
+  - ".claude/skills/orbit/lib/record-check.sh"
+  - ".claude/skills/orbit/lib/records-lint.sh"
+  - ".claude/skills/orbit/lib/refresh-slice-record.sh"
+  - ".claude/skills/orbit/lib/resolve-project-repo.sh"
+  - ".claude/skills/orbit/lib/slice-pr-lint.sh"
+  - ".claude/skills/orbit/lib/status-live.sh"
+  - ".claude/skills/orbit/lib/warn-criterion-shape.sh"
+  - ".claude/skills/orbit/lib/warn-uncovered-outcomes.sh"
+  - ".claude/skills/orbit/tests/_lib-fixtures.sh"
+  - ".claude/skills/orbit/tests/_lib-slice-fixtures.sh"
+  - ".claude/skills/orbit/tests/smoke.sh"
+  - ".claude/skills/orbit/tests/test_criterion_shape.sh"
+  - ".claude/skills/orbit/tests/test_handoff_allows_duplicate_prefix_match.sh"
+  - ".claude/skills/orbit/tests/test_handoff_preflight_happy_path.sh"
+  - ".claude/skills/orbit/tests/test_handoff_refusal_cli_absent.sh"
+  - ".claude/skills/orbit/tests/test_handoff_refusal_duplicate_search_fails.sh"
+  - ".claude/skills/orbit/tests/test_handoff_refusal_duplicate_search_truncated.sh"
+  - ".claude/skills/orbit/tests/test_handoff_refusal_duplicate_slice.sh"
+  - ".claude/skills/orbit/tests/test_handoff_refusal_leak_scrub.sh"
+  - ".claude/skills/orbit/tests/test_handoff_refusal_missing_option_value.sh"
+  - ".claude/skills/orbit/tests/test_handoff_refusal_slice_id_double_quote.sh"
+  - ".claude/skills/orbit/tests/test_handoff_refusal_slice_id_newline.sh"
+  - ".claude/skills/orbit/tests/test_handoff_refusal_validate_fails.sh"
+  - ".claude/skills/orbit/tests/test_orbit_outcome_ids_coverage.sh"
+  - ".claude/skills/orbit/tests/test_orbit_outcome_ids_slice.sh"
+  - ".claude/skills/orbit/tests/test_record_check_blank_line.sh"
+  - ".claude/skills/orbit/tests/test_record_check_change_only.sh"
+  - ".claude/skills/orbit/tests/test_records_lint_changed_fields.sh"
+  - ".claude/skills/orbit/tests/test_records_lint_faults.sh"
+  - ".claude/skills/orbit/tests/test_records_lint_slice_evidence.sh"
+  - ".claude/skills/orbit/tests/test_records_lint_slice_merge_base_drift.sh"
+  - ".claude/skills/orbit/tests/test_records_lint_slice_provenance.sh"
+  - ".claude/skills/orbit/tests/test_records_lint_slice_scope.sh"
+  - ".claude/skills/orbit/tests/test_records_lint_slice_warn.sh"
+  - ".claude/skills/orbit/tests/test_records_lint_upstream_skip.sh"
+  - ".claude/skills/orbit/tests/test_refresh_slice_record.sh"
+  - ".claude/skills/orbit/tests/test_resolve_project_repo_registry.sh"
+  - ".claude/skills/orbit/tests/test_slice_pr_proposal.sh"
+  - ".claude/skills/orbit/tests/test_slice_ticket_workflow.sh"
+  - ".claude/skills/orbit/tests/test_status_live_squash_commit.sh"
+  - ".claude/skills/orbit/tests/test_status_live_writes_nothing.sh"
+  - ".claude/skills/orbit/tests/test_uncovered_outcomes.sh"
+  - ".claude/skills/pdf/SKILL.md"
+  - ".claude/skills/pdf/convert.sh"
+  - ".claude/skills/pdf/tests/smoke.sh"
+  - ".claude/skills/pdf/tests/test_md_to_pdf_fallback.sh"
+  - ".claude/skills/performance-audit/SKILL.md"
+  - ".claude/skills/plan-initiative/SKILL.md"
+  - ".claude/skills/plan-initiative/lint.sh"
+  - ".claude/skills/pr-status/SKILL.md"
+  - ".claude/skills/preflight/SKILL.md"
+  - ".claude/skills/preflight/preflight.sh"
+  - ".claude/skills/preflight/tests/test_preflight.sh"
+  - ".claude/skills/process/SKILL.md"
+  - ".claude/skills/process/cross-repo.sh"
+  - ".claude/skills/process/discover.sh"
+  - ".claude/skills/process/generate-bpmn.sh"
+  - ".claude/skills/process/layout-bpmn.py"
+  - ".claude/skills/process/lint.sh"
+  - ".claude/skills/process/tests/smoke.sh"
+  - ".claude/skills/process/tests/test_bpmn_emit.sh"
+  - ".claude/skills/process/tests/test_cross_repo.sh"
+  - ".claude/skills/process/tests/test_process_bpmn.sh"
+  - ".claude/skills/projects/SKILL.md"
+  - ".claude/skills/prototype-close/SKILL.md"
+  - ".claude/skills/prototype/SKILL.md"
+  - ".claude/skills/release-sync/SKILL.md"
+  - ".claude/skills/release/SKILL.md"
+  - ".claude/skills/report-apexyard-bug/SKILL.md"
+  - ".claude/skills/request-apexyard-feature/SKILL.md"
+  - ".claude/skills/roadmap/SKILL.md"
+  - ".claude/skills/scaffold/SKILL.md"
+  - ".claude/skills/scaffold/lib/copy-handbooks.sh"
+  - ".claude/skills/scaffold/lib/generate.sh"
+  - ".claude/skills/scaffold/lib/next-questions.sh"
+  - ".claude/skills/scaffold/lib/validate-spec.sh"
+  - ".claude/skills/scaffold/questions.json"
+  - ".claude/skills/scaffold/rules.json"
+  - ".claude/skills/scaffold/spec.schema.json"
+  - ".claude/skills/security-review/SKILL.md"
+  - ".claude/skills/seo-audit/SKILL.md"
+  - ".claude/skills/setup/SKILL.md"
+  - ".claude/skills/setup/tests/README.md"
+  - ".claude/skills/setup/tests/test_setup_first_push_text.sh"
+  - ".claude/skills/setup/tests/test_setup_reset.sh"
+  - ".claude/skills/setup/tests/test_setup_single_fork.sh"
+  - ".claude/skills/setup/tests/test_setup_split_portfolio_v2.sh"
+  - ".claude/skills/spike-close/SKILL.md"
+  - ".claude/skills/spike/SKILL.md"
+  - ".claude/skills/split-portfolio/SKILL.md"
+  - ".claude/skills/stakeholder-update/SKILL.md"
+  - ".claude/skills/start-ticket/SKILL.md"
+  - ".claude/skills/start-ticket/tests/test_branch_suggest.sh"
+  - ".claude/skills/status/SKILL.md"
+  - ".claude/skills/status/briefing.sh"
+  - ".claude/skills/status/disk-usage.sh"
+  - ".claude/skills/status/worktree-report.sh"
+  - ".claude/skills/task/SKILL.md"
+  - ".claude/skills/tasks/SKILL.md"
+  - ".claude/skills/tech-design/SKILL.md"
+  - ".claude/skills/tech-vision/SKILL.md"
+  - ".claude/skills/tech-vision/lint.sh"
+  - ".claude/skills/tech-vision/tests/README.md"
+  - ".claude/skills/tech-vision/tests/smoke.sh"
+  - ".claude/skills/threat-model/SKILL.md"
+  - ".claude/skills/threat-model/serialize_dragon.py"
+  - ".claude/skills/threat-model/tests/test_serialize_dragon.sh"
+  - ".claude/skills/threat-model/tests/test_snapshot_empty_section_warning.sh"
+  - ".claude/skills/threat-model/tests/test_snapshot_mermaid_fence.sh"
+  - ".claude/skills/tickets-batch/SKILL.md"
+  - ".claude/skills/tutorial/SKILL.md"
+  - ".claude/skills/update/SKILL.md"
+  - ".claude/skills/update/scripts/update.sh"
+  - ".claude/skills/update/tests/test_default_path.sh"
+  - ".claude/skills/update/tests/test_fetch_failure.sh"
+  - ".claude/skills/update/tests/test_file_level_wiring.sh"
+  - ".claude/skills/update/tests/test_one_update_path.sh"
+  - ".claude/skills/update/tests/test_rc_update.sh"
+  - ".claude/skills/update/tests/test_rc_versions.sh"
+  - ".claude/skills/update/tests/test_review_regressions.sh"
+  - ".claude/skills/update/tests/test_step_8a_wiring.sh"
+  - ".claude/skills/validate-idea/SKILL.md"
+  - ".claude/skills/verify/SKILL.md"
+  - ".claude/skills/walking-skeleton/SKILL.md"
+  - ".claude/skills/works-check/SKILL.md"
+  - ".claude/skills/write-spec/SKILL.md"
+  - ".cursor/rules/apexyard.mdc"
+  - ".githooks/pre-commit"
+  - ".github/workflows/adapter-tests.yml"
+  - ".github/workflows/agent-tier-map.yml"
+  - ".github/workflows/auto-tag-on-release-pr-merge.yml"
+  - ".github/workflows/claude-plugin-validate.yml"
+  - ".github/workflows/codeql.yml"
+  - ".github/workflows/conformance.yml"
+  - ".github/workflows/create-apexyard.yml"
+  - ".github/workflows/dependency-audit.yml"
+  - ".github/workflows/docs-lint.yml"
+  - ".github/workflows/extract-subpacks-on-release.yml"
+  - ".github/workflows/harness-map-check.yml"
+  - ".github/workflows/install-counts.yml"
+  - ".github/workflows/markdown-lint.yml"
+  - ".github/workflows/orbit-records-lint.yml"
+  - ".github/workflows/ownership-manifest.yml"
+  - ".github/workflows/pr-title-check.yml"
+  - ".github/workflows/refresh-ready-prs.yml"
+  - ".github/workflows/release-cli.yml"
+  - ".github/workflows/release-smoke.yml"
+  - ".github/workflows/scaffold-starter-gates.yml"
+  - ".github/workflows/scorecard.yml"
+  - ".github/workflows/security-scan.yml"
+  - ".github/workflows/shellcheck.yml"
+  - ".github/workflows/tests.yml"
+  - "AGENTS.md"
+  - "CLAUDE.md"
+  - "CONTRIBUTING.md"
+  - "README.md"
+  - "SECURITY.md"
+  - "agent-routing.yaml.example"
+  - "apexyard.projects.yaml.example"
+  - "bin/_lib-drift-rescue.sh"
+  - "bin/_lib-kb.sh"
+  - "bin/_lib-migrate.sh"
+  - "bin/_lib-ownership.sh"
+  - "bin/_lib-repo-resolve.sh"
+  - "bin/_lib-telemetry.sh"
+  - "bin/_lib-update-chain.sh"
+  - "bin/_lib-version.sh"
+  - "bin/_lib-why-queue.sh"
+  - "bin/apexyard"
+  - "bin/apexyard-check.sh"
+  - "bin/apexyard-disk-sweep.sh"
+  - "bin/apexyard-gh-as"
+  - "bin/apexyard-init.sh"
+  - "bin/apexyard-start-ticket"
+  - "bin/apexyard-update.sh"
+  - "bin/build-release-assets.sh"
+  - "bin/check-escape-hatch.sh"
+  - "bin/check-ownership-manifest.sh"
+  - "bin/check-security-sla.sh"
+  - "bin/check-traceability.sh"
+  - "bin/check-writing-profile.sh"
+  - "bin/conformance-assert-block-message.sh"
+  - "bin/conformance-publish-badge.sh"
+  - "bin/docs-lint.mjs"
+  - "bin/extract-subpacks.sh"
+  - "bin/harness-map-check"
+  - "bin/hook-test-weights.txt"
+  - "bin/hook-timing-profile.py"
+  - "bin/install-counts-collect.sh"
+  - "bin/install-counts-report.sh"
+  - "bin/install-cursor-adapter.sh"
+  - "bin/install-git-hooks.sh"
+  - "bin/install-opencode-adapter.sh"
+  - "bin/install-pi-adapter.sh"
+  - "bin/kb-index"
+  - "bin/kb-migrate"
+  - "bin/list-cursor-skills.sh"
+  - "bin/manage-portfolio-adapters.sh"
+  - "bin/quality-regression.sh"
+  - "bin/record-origin-verified-public.sh"
+  - "bin/release-changelog.sh"
+  - "bin/release-list-removed-lines.sh"
+  - "bin/release-smoke.sh"
+  - "bin/review-tier.sh"
+  - "bin/run-configured-pre-push-checks.sh"
+  - "bin/run-hook-tests.sh"
+  - "bin/run-pre-push-checks.sh"
+  - "bin/secrets-selftest.sh"
+  - "bin/select-affected-tests.sh"
+  - "bin/select-pr-test-tier.sh"
+  - "bin/stamp-packaging.sh"
+  - "bin/sweep-worktrees.sh"
+  - "bin/sync-agent-tiers.sh"
+  - "bin/sync-agy-adapter.sh"
+  - "bin/sync-codex-adapter.sh"
+  - "bin/sync-cursor-adapter.sh"
+  - "bin/sync-opencode-commands.sh"
+  - "bin/token-cost.py"
+  - "bin/update-files.sh"
+  - "bin/verified-commits.sh"
+  - "docs/agdr/AgDR-0001-rule-mechanization-hooks.md"
+  - "docs/agdr/AgDR-0002-warning-to-blocker-upgrade.md"
+  - "docs/agdr/AgDR-0003-mermaid-c4-for-diagrams.md"
+  - "docs/agdr/AgDR-0004-analytics-and-consent.md"
+  - "docs/agdr/AgDR-0005-tag-based-upstream-drift.md"
+  - "docs/agdr/AgDR-0006-project-configurable-ticket-schema.md"
+  - "docs/agdr/AgDR-0007-release-cut-branch-model.md"
+  - "docs/agdr/AgDR-0008-changelog-fallback-for-squash-merged-forks.md"
+  - "docs/agdr/AgDR-0009-voice-prompts-on-pause.md"
+  - "docs/agdr/AgDR-0010-portfolio-config-and-self-healing.md"
+  - "docs/agdr/AgDR-0011-bootstrap-skill-exemption.md"
+  - "docs/agdr/AgDR-0012-approve-merge-streamline-and-harden.md"
+  - "docs/agdr/AgDR-0013-sunset-voice-prompts.md"
+  - "docs/agdr/AgDR-0014-launch-check-trend-tracking.md"
+  - "docs/agdr/AgDR-0015-command-context-over-pwd-in-hooks.md"
+  - "docs/agdr/AgDR-0016-journey-html-rendering.md"
+  - "docs/agdr/AgDR-0017-spike-skill-schema-and-exemptions.md"
+  - "docs/agdr/AgDR-0018-persona-naming-convention.md"
+  - "docs/agdr/AgDR-0019-audit-artefact-persistence.md"
+  - "docs/agdr/AgDR-0020-adopter-handbooks-for-rex.md"
+  - "docs/agdr/AgDR-0021-split-portfolio-v2-path-resolution.md"
+  - "docs/agdr/AgDR-0022-private-customs-name-collision-semantics.md"
+  - "docs/agdr/AgDR-0023-custom-templates-override-semantics.md"
+  - "docs/agdr/AgDR-0024-threat-dragon-export.md"
+  - "docs/agdr/AgDR-0025-process-skill-bpmn-and-discovery.md"
+  - "docs/agdr/AgDR-0026-dfd-skill-as-source-of-truth.md"
+  - "docs/agdr/AgDR-0027-investigation-skill-and-template.md"
+  - "docs/agdr/AgDR-0028-tech-vision-skill-design.md"
+  - "docs/agdr/AgDR-0029-pr-summary-narrative-quality.md"
+  - "docs/agdr/AgDR-0030-skill-gated-ticket-create.md"
+  - "docs/agdr/AgDR-0031-ticket-template-uniformity.md"
+  - "docs/agdr/AgDR-0032-update-chain-migrations.md"
+  - "docs/agdr/AgDR-0033-tracker-abstraction.md"
+  - "docs/agdr/AgDR-0034-pdf-export-and-converter-dispatch.md"
+  - "docs/agdr/AgDR-0035-per-feature-diagrams.md"
+  - "docs/agdr/AgDR-0036-inferred-mockups-honesty.md"
+  - "docs/agdr/AgDR-0037-rex-domain-handbooks.md"
+  - "docs/agdr/AgDR-0038-jq-as-hard-dependency.md"
+  - "docs/agdr/AgDR-0039-hook-self-correction-shape.md"
+  - "docs/agdr/AgDR-0040-codify-rule-skill.md"
+  - "docs/agdr/AgDR-0041-sessionstart-v2-anchor-sweep.md"
+  - "docs/agdr/AgDR-0042-harnessability-scoring-dimensions.md"
+  - "docs/agdr/AgDR-0043-geo-audit-skill.md"
+  - "docs/agdr/AgDR-0044-token-efficiency-wave-1.md"
+  - "docs/agdr/AgDR-0045-mutation-test-skill.md"
+  - "docs/agdr/AgDR-0046-site-counts-drift-prevention.md"
+  - "docs/agdr/AgDR-0047-framework-packaging-and-distribution.md"
+  - "docs/agdr/AgDR-0048-topology-templates.md"
+  - "docs/agdr/AgDR-0049-marketplace-subpacks-as-funnel.md"
+  - "docs/agdr/AgDR-0050-agent-runtime-overhaul.md"
+  - "docs/agdr/AgDR-0051-plan-initiative-skill.md"
+  - "docs/agdr/AgDR-0052-release-sync-skill.md"
+  - "docs/agdr/AgDR-0053-sync-pr-merge-strategy.md"
+  - "docs/agdr/AgDR-0054-solution-architect-role.md"
+  - "docs/agdr/AgDR-0055-launch-check-workflow-mode.md"
+  - "docs/agdr/AgDR-0056-subagent-mcp-first.md"
+  - "docs/agdr/AgDR-0057-handover-checklist-selection.md"
+  - "docs/agdr/AgDR-0058-reindex-after-pull.md"
+  - "docs/agdr/AgDR-0059-upstream-feedback-skills.md"
+  - "docs/agdr/AgDR-0060-review-marker-repo-qualifier.md"
+  - "docs/agdr/AgDR-0061-security-scan-tooling.md"
+  - "docs/agdr/AgDR-0062-rex-marker-authenticity.md"
+  - "docs/agdr/AgDR-0063-semgrep-severity-policy.md"
+  - "docs/agdr/AgDR-0064-onboarding-example-file-and-guard.md"
+  - "docs/agdr/AgDR-0065-framework-security-hardening.md"
+  - "docs/agdr/AgDR-0066-per-worktree-ticket-marker-tier.md"
+  - "docs/agdr/AgDR-0067-gate-hook-test-suite-in-ci.md"
+  - "docs/agdr/AgDR-0068-governed-looping.md"
+  - "docs/agdr/AgDR-0069-fallow-in-code-review.md"
+  - "docs/agdr/AgDR-0070-mcp-search-gate-mode.md"
+  - "docs/agdr/AgDR-0071-detect-github-issues-enabled.md"
+  - "docs/agdr/AgDR-0072-per-project-tracker-config-and-creation-abstraction.md"
+  - "docs/agdr/AgDR-0073-handover-agents-md-generation.md"
+  - "docs/agdr/AgDR-0074-orchestrator-cost-model.md"
+  - "docs/agdr/AgDR-0075-code-reviewer-local-marker-is-gate-signal.md"
+  - "docs/agdr/AgDR-0076-release-automation.md"
+  - "docs/agdr/AgDR-0077-walking-skeleton-and-prototype-skills.md"
+  - "docs/agdr/AgDR-0078-the-contrarian-advisory-agent.md"
+  - "docs/agdr/AgDR-0079-framework-filing-schema-exemption.md"
+  - "docs/agdr/AgDR-0080-board-automation-attach-points.md"
+  - "docs/agdr/AgDR-0081-pr-create-structural-parse.md"
+  - "docs/agdr/AgDR-0082-pi-gate-dispatcher-adapter.md"
+  - "docs/agdr/AgDR-0083-pi-agents-md-advisory-bridge.md"
+  - "docs/agdr/AgDR-0084-workflow-least-privilege-and-pip-pin.md"
+  - "docs/agdr/AgDR-0085-structurizr-dsl-escape-hatch.md"
+  - "docs/agdr/AgDR-0086-hooks-stay-bash-not-ported.md"
+  - "docs/agdr/AgDR-0087-reasoning-agents-require-frontier-model.md"
+  - "docs/agdr/AgDR-0088-codex-adapter-generation.md"
+  - "docs/agdr/AgDR-0089-eval-agents-methodology.md"
+  - "docs/agdr/AgDR-0090-handover-badge-offer.md"
+  - "docs/agdr/AgDR-0091-cursor-adapter-generation.md"
+  - "docs/agdr/AgDR-0092-opencode-gate-adapter.md"
+  - "docs/agdr/AgDR-0093-tracker-list-query-translation.md"
+  - "docs/agdr/AgDR-0094-release-provenance-trailer.md"
+  - "docs/agdr/AgDR-0095-conformance-ci-badge.md"
+  - "docs/agdr/AgDR-0096-scorecard-fork-guard.md"
+  - "docs/agdr/AgDR-0097-onboard-first-run-orchestrator.md"
+  - "docs/agdr/AgDR-0098-fresh-fork-detection-shared-lib.md"
+  - "docs/agdr/AgDR-0099-cognitive-memory-layer-phase0.md"
+  - "docs/agdr/AgDR-0100-onboarding-glossary-storage.md"
+  - "docs/agdr/AgDR-0101-jit-aside-first-encounter-detection.md"
+  - "docs/agdr/AgDR-0102-update-reconciles-installed-codex-adapter.md"
+  - "docs/agdr/AgDR-0103-configurable-approver-display-title.md"
+  - "docs/agdr/AgDR-0104-trust-chain-controls-vs-backstops.md"
+  - "docs/agdr/AgDR-0105-retire-lifecycle-agents.md"
+  - "docs/agdr/AgDR-0106-ui-design-gate-authority.md"
+  - "docs/agdr/AgDR-0107-right-size-ceremony.md"
+  - "docs/agdr/AgDR-0108-agdr-materiality-threshold.md"
+  - "docs/agdr/AgDR-0109-marker-write-gate-is-a-backstop.md"
+  - "docs/agdr/AgDR-0110-human-gate-on-approval-not-review.md"
+  - "docs/agdr/AgDR-0111-marker-gate-plain-advisory.md"
+  - "docs/agdr/AgDR-0112-verify-posted-review-at-head.md"
+  - "docs/agdr/AgDR-0113-heredoc-stripper-additive-only.md"
+  - "docs/agdr/AgDR-0114-block-main-push-honest-naming-blocking-backstop.md"
+  - "docs/agdr/AgDR-0115-managed-clone-terminal-push-accept-residual.md"
+  - "docs/agdr/AgDR-0116-lean-tier-reachable.md"
+  - "docs/agdr/AgDR-0117-trust-chain-meta-gate-stays-advisory.md"
+  - "docs/agdr/AgDR-0118-centralize-lib-self-location-anchor.md"
+  - "docs/agdr/AgDR-0119-framework-self-audit-destination.md"
+  - "docs/agdr/AgDR-0120-memoise-session-scoped-resolution.md"
+  - "docs/agdr/AgDR-0121-multi-repo-registry-project.md"
+  - "docs/agdr/AgDR-0122-v54-migration-untrack-project-config.md"
+  - "docs/agdr/AgDR-0123-gate-invisible-review-marker-detection.md"
+  - "docs/agdr/AgDR-0124-universal-evidence-grounding-contract.md"
+  - "docs/agdr/AgDR-0125-proportionate-work-extends-right-size-tiers.md"
+  - "docs/agdr/AgDR-0126-writing-standard-two-modes.md"
+  - "docs/agdr/AgDR-0127-cross-harness-quality-regression.md"
+  - "docs/agdr/AgDR-0128-right-size-review-ceremony.md"
+  - "docs/agdr/AgDR-0129-handover-branch-exemption-and-shadowed-skill-recovery.md"
+  - "docs/agdr/AgDR-0130-fail-closed-json-payloads.md"
+  - "docs/agdr/AgDR-0131-migration-gate-refuses-unresolvable-target.md"
+  - "docs/agdr/AgDR-0132-approve-merge-release-pr-body-trailer.md"
+  - "docs/agdr/AgDR-0133-portfolio-multi-repo-aggregation.md"
+  - "docs/agdr/AgDR-0134-controlled-technical-writing-profile.md"
+  - "docs/agdr/AgDR-0135-safe-commit-command-tokenization.md"
+  - "docs/agdr/AgDR-0138-premium-hook-safe-fallback-harness.md"
+  - "docs/agdr/AgDR-0139-merge-gate-repo-resolution-precedence.md"
+  - "docs/agdr/AgDR-0140-shared-build-handbook-discovery.md"
+  - "docs/agdr/AgDR-0141-normalize-linked-worktree-ops-root.md"
+  - "docs/agdr/AgDR-0142-staged-private-reference-commit-gate.md"
+  - "docs/agdr/AgDR-0143-scope-protected-branch-backstop.md"
+  - "docs/agdr/AgDR-0144-dismiss-stale-forge-approvals.md"
+  - "docs/agdr/AgDR-0145-review-class-agents-read-only.md"
+  - "docs/agdr/AgDR-0146-split-tracker-hosts.md"
+  - "docs/agdr/AgDR-0147-review-worktree-provisioning.md"
+  - "docs/agdr/AgDR-0148-nested-ops-root-discovery.md"
+  - "docs/agdr/AgDR-0149-explicit-tracker-repository-guard.md"
+  - "docs/agdr/AgDR-0150-large-pr-files-api.md"
+  - "docs/agdr/AgDR-0151-native-first-cursor-overlay.md"
+  - "docs/agdr/AgDR-0152-session-pin-ops-fork-validation.md"
+  - "docs/agdr/AgDR-0153-trust-chain-delegated-gate-paths.md"
+  - "docs/agdr/AgDR-0154-preserve-update-sync-ancestry.md"
+  - "docs/agdr/AgDR-0155-portfolio-harness-adapters.md"
+  - "docs/agdr/AgDR-0156-split-portfolio-adapter-anchor.md"
+  - "docs/agdr/AgDR-0157-bash-pretooluse-dispatcher.md"
+  - "docs/agdr/AgDR-0158-nested-ops-root-anchor-precedence.md"
+  - "docs/agdr/AgDR-0159-sessionstart-dispatcher.md"
+  - "docs/agdr/AgDR-0160-token-efficiency-wave-2.md"
+  - "docs/agdr/AgDR-0161-validate-rex-review-body-before-marker.md"
+  - "docs/agdr/AgDR-0162-dispatch-merge-gates-inside-wrappers.md"
+  - "docs/agdr/AgDR-0163-commit-refs-dash-c-outranks-payload-cwd.md"
+  - "docs/agdr/AgDR-0164-orbit-adapter-boundary.md"
+  - "docs/agdr/AgDR-0166-session-scoped-active-reviewer-marker.md"
+  - "docs/agdr/AgDR-0167-gate-path-pattern-coverage.md"
+  - "docs/agdr/AgDR-0168-unextractable-target-honors-session-ticket-only.md"
+  - "docs/agdr/AgDR-0169-dispatcher-fail-closed-merge-gates.md"
+  - "docs/agdr/AgDR-0170-merge-flow-stale-base-and-sync-merge-strategy.md"
+  - "docs/agdr/AgDR-0171-quote-masking-is-diagnostic-only.md"
+  - "docs/agdr/AgDR-0172-reviewer-severity-bar-and-delta-re-reviews.md"
+  - "docs/agdr/AgDR-0173-git-native-pre-push-command-execution.md"
+  - "docs/agdr/AgDR-0174-override-only-key-allowlist-derived-by-scan.md"
+  - "docs/agdr/AgDR-0175-dependency-bot-branch-prefix-exemption.md"
+  - "docs/agdr/AgDR-0176-dependency-audit-ecosystem-dispatch.md"
+  - "docs/agdr/AgDR-0177-tracker-list-completeness-status.md"
+  - "docs/agdr/AgDR-0178-cheaper-merge-refresh.md"
+  - "docs/agdr/AgDR-0179-orbit-handoff-one-issue-per-slice.md"
+  - "docs/agdr/AgDR-0180-registry-public-flag-leak-exemption.md"
+  - "docs/agdr/AgDR-0181-fail-closed-bash-command-scrubbing.md"
+  - "docs/agdr/AgDR-0182-bytewise-staged-leak-scan.md"
+  - "docs/agdr/AgDR-0183-posix-sourced-lib-static-check-and-dash-gap.md"
+  - "docs/agdr/AgDR-0184-dependency-audit-tool-hash-pins-deferred.md"
+  - "docs/agdr/AgDR-0185-isolate-tracker-config-reads.md"
+  - "docs/agdr/AgDR-0186-optional-search-in-generated-agents.md"
+  - "docs/agdr/AgDR-0187-cursor-skill-one-root-override-wins.md"
+  - "docs/agdr/AgDR-0188-reviewer-scratch-clone-ticket-gate.md"
+  - "docs/agdr/AgDR-0190-origin-identity-offline-public-proof.md"
+  - "docs/agdr/AgDR-0191-write-detector-output-inplace-bundled-c.md"
+  - "docs/agdr/AgDR-0192-allowlisted-tracker-gate-scrubbing.md"
+  - "docs/agdr/AgDR-0193-migration-gate-relative-path-match.md"
+  - "docs/agdr/AgDR-0194-dependency-audit-fail-closed-hash-transition.md"
+  - "docs/agdr/AgDR-0196-merge-command-data-and-library-integrity.md"
+  - "docs/agdr/AgDR-0197-release-closes-from-body-and-list-removed-lines.md"
+  - "docs/agdr/AgDR-0198-pin-install-advice-to-main-worktree.md"
+  - "docs/agdr/AgDR-0199-ci-snapshot-and-posix-test-coverage.md"
+  - "docs/agdr/AgDR-0200-external-contribution-title-gate-exemption.md"
+  - "docs/agdr/AgDR-0201-sha-bound-pre-merge-qa-reuse.md"
+  - "docs/agdr/AgDR-0202-share-artifact-completeness-validation.md"
+  - "docs/agdr/AgDR-0203-write-detector-versioned-python-and-heredoc-fail-closed.md"
+  - "docs/agdr/AgDR-0204-merge-gate-raw-shapes.md"
+  - "docs/agdr/AgDR-0205-scoped-reviewer-worktree-add.md"
+  - "docs/agdr/AgDR-0206-compare-pre-push-pin-by-identity.md"
+  - "docs/agdr/AgDR-0207-pin-ci-snapshot-full-shas.md"
+  - "docs/agdr/AgDR-0208-release-changelog-timeout-and-missing-pr-warn.md"
+  - "docs/agdr/AgDR-0210-build-isolation-setting.md"
+  - "docs/agdr/AgDR-0211-remove-search-mcp-integration.md"
+  - "docs/agdr/AgDR-0212-gated-ci-blocks-the-merge.md"
+  - "docs/agdr/AgDR-0213-head-runs-on-every-merge.md"
+  - "docs/agdr/AgDR-0214-bound-merge-variable-check-to-data-view.md"
+  - "docs/agdr/AgDR-0215-pi-coding-agent-1x-brace-expansion.md"
+  - "docs/agdr/AgDR-0216-hook-test-session-isolation.md"
+  - "docs/agdr/AgDR-0217-orbit-slice-guard.md"
+  - "docs/agdr/AgDR-0218-managed-project-context-injection.md"
+  - "docs/agdr/AgDR-0219-worktree-ticket-gate-exemptions.md"
+  - "docs/agdr/AgDR-0220-push-time-leak-scan.md"
+  - "docs/agdr/AgDR-0221-orbit-uncovered-outcome-warning.md"
+  - "docs/agdr/AgDR-0222-ticket-marker-in-worktree-git-dir.md"
+  - "docs/agdr/AgDR-0223-v58-migration-noop.md"
+  - "docs/agdr/AgDR-0224-shared-awk-fallback-helper.md"
+  - "docs/agdr/AgDR-0225-light-ceremony-for-orbit-records.md"
+  - "docs/agdr/AgDR-0226-orbit-initiative-term.md"
+  - "docs/agdr/AgDR-0227-fork-only-plugins-location.md"
+  - "docs/agdr/AgDR-0228-fail-closed-dispatcher-and-ticket-first.md"
+  - "docs/agdr/AgDR-0229-exact-fast-paths-and-weighted-test-shards.md"
+  - "docs/agdr/AgDR-0230-orbit-records-branches-without-ticket.md"
+  - "docs/agdr/AgDR-0231-reviewer-scratchpad-ticket-gate.md"
+  - "docs/agdr/AgDR-0232-carry-approvals-across-base-merge-chains.md"
+  - "docs/agdr/AgDR-0233-rule-excludes-per-clone.md"
+  - "docs/agdr/AgDR-0234-approve-from-menu.md"
+  - "docs/agdr/AgDR-0235-reviewer-github-app.md"
+  - "docs/agdr/AgDR-0236-tiered-ci.md"
+  - "docs/agdr/AgDR-0238-hosting-first-scaffold-interview.md"
+  - "docs/agdr/AgDR-0239-slice-pr-carries-progress.md"
+  - "docs/agdr/AgDR-0240-scaffold-starter-local-store.md"
+  - "docs/agdr/AgDR-0241-v59-migration-noop.md"
+  - "docs/agdr/AgDR-0242-share-git-global-option-matcher.md"
+  - "docs/agdr/AgDR-0243-fork-ci-upstream-sources.md"
+  - "docs/agdr/AgDR-0244-ci-gate-check-runs-fallback.md"
+  - "docs/agdr/AgDR-0246-windows-path-forms.md"
+  - "docs/agdr/AgDR-0247-portable-merge-matcher.md"
+  - "docs/agdr/AgDR-0248-process-bpmn-grid-layout.md"
+  - "docs/agdr/AgDR-0249-preflight-doctor.md"
+  - "docs/agdr/AgDR-0250-session-keyed-exemption-markers.md"
+  - "docs/agdr/AgDR-0251-routing-restore-default.md"
+  - "docs/agdr/AgDR-0252-portfolio-first-push.md"
+  - "docs/agdr/AgDR-0253-git-alias-resolution-gates.md"
+  - "docs/agdr/AgDR-0254-reject-lean-effort-rex-delta.md"
+  - "docs/agdr/AgDR-0255-adapter-unit-tests-on-pr.md"
+  - "docs/agdr/AgDR-0256-merge-gate-pr-metadata-share.md"
+  - "docs/agdr/AgDR-0257-ticket-marker-session-branch-warning.md"
+  - "docs/agdr/AgDR-0258-slice-provenance-after-branch-update.md"
+  - "docs/agdr/AgDR-0259-no-macos-ci-runners.md"
+  - "docs/agdr/AgDR-0260-write-target-segment-prefilter.md"
+  - "docs/agdr/AgDR-0261-require-subagent-for-code-edits.md"
+  - "docs/agdr/AgDR-0262-git-routing-quoted-heredoc-strip.md"
+  - "docs/agdr/AgDR-0263-commit-format-file-write-heredoc.md"
+  - "docs/agdr/AgDR-0264-git-routing-past-redirections.md"
+  - "docs/agdr/AgDR-0265-push-ref-past-redirections.md"
+  - "docs/agdr/AgDR-0266-reviewer-body-write-scope.md"
+  - "docs/agdr/AgDR-0267-shell-text-gates-are-guardrails.md"
+  - "docs/agdr/AgDR-0269-route-continued-and-variable-verbs.md"
+  - "docs/agdr/AgDR-0270-heredoc-substitution-commit-message.md"
+  - "docs/agdr/AgDR-0271-commit-message-past-redirections.md"
+  - "docs/agdr/AgDR-0272-pr-check-concurrency-per-event.md"
+  - "docs/agdr/AgDR-0273-knowledge-base-front-matter-and-indexes.md"
+  - "docs/agdr/AgDR-0274-ownership-manifest.md"
+  - "docs/agdr/AgDR-0275-file-level-three-way-update.md"
+  - "docs/agdr/AgDR-0276-cli-distribution-channels.md"
+  - "docs/agdr/AgDR-0277-shared-docs-lint.md"
+  - "docs/agdr/AgDR-0278-conformance-zero-cost-schedule.md"
+  - "docs/agdr/AgDR-0279-diagram-model-and-html-view.md"
+  - "docs/agdr/AgDR-0280-cursor-shell-gate-classification.md"
+  - "docs/agdr/AgDR-0281-session-start-adapter-cache.md"
+  - "docs/agdr/AgDR-0282-headless-start-ticket-helper.md"
+  - "docs/agdr/AgDR-0283-portfolio-directory-permission.md"
+  - "docs/agdr/AgDR-0284-worktree-owner-records.md"
+  - "docs/agdr/AgDR-0285-read-only-worktree-report.md"
+  - "docs/agdr/AgDR-0286-cleanup-owner-preservation-checks.md"
+  - "docs/agdr/AgDR-0287-framework-dependency-audit-on-dev.md"
+  - "docs/agdr/AgDR-0288-commit-format-list-separators.md"
+  - "docs/agdr/AgDR-0289-gate-fork-schedules-to-canonical-repo.md"
+  - "docs/agdr/AgDR-0290-approval-quiz-and-explain-pr.md"
+  - "docs/agdr/AgDR-0291-per-ticket-progress-note.md"
+  - "docs/agdr/AgDR-0292-human-review-queue.md"
+  - "docs/agdr/AgDR-0293-record-base-health.md"
+  - "docs/agdr/AgDR-0294-model-and-effort-tier-map.md"
+  - "docs/agdr/AgDR-0296-gate-band-and-approval-pane.md"
+  - "docs/agdr/AgDR-0297-requirements-traceability-check.md"
+  - "docs/agdr/AgDR-0298-conformance-opencode-only-matrix.md"
+  - "docs/agdr/AgDR-0299-opencode-top-level-shim.md"
+  - "docs/agdr/AgDR-0300-publish-create-apexyard-npm.md"
+  - "docs/agdr/AgDR-0301-agent-roster-15.md"
+  - "docs/agdr/AgDR-0302-skill-modes-and-alias-stubs.md"
+  - "docs/agdr/AgDR-0303-cleanup-at-merge.md"
+  - "docs/agdr/AgDR-0305-light-review-copies.md"
+  - "docs/agdr/AgDR-0306-disk-budget-at-session-start.md"
+  - "docs/agdr/AgDR-0307-exclusive-lock-directory-creation.md"
+  - "docs/agdr/AgDR-0308-opencode-single-plugin-entry.md"
+  - "docs/agdr/AgDR-0309-reliability-checklist-format.md"
+  - "docs/agdr/AgDR-0310-gate-config-from-base.md"
+  - "docs/agdr/AgDR-0311-rex-policy-from-base-branch.md"
+  - "docs/agdr/AgDR-0312-new-gate-modes-verified-trailers.md"
+  - "docs/agdr/AgDR-0313-pre-existing-findings-remediation-sla.md"
+  - "docs/agdr/AgDR-0314-security-sla-tracker-records.md"
+  - "docs/agdr/AgDR-0315-overlay-tighten-only.md"
+  - "docs/agdr/AgDR-0316-pinned-drift-rescue.md"
+  - "docs/agdr/AgDR-0317-backfilled-decision-records.md"
+  - "docs/agdr/AgDR-0318-github-install-counts.md"
+  - "docs/agdr/AgDR-0319-decision-record-coverage-checks.md"
+  - "docs/agdr/AgDR-0320-dependency-record-link.md"
+  - "docs/agdr/AgDR-0321-approach-skill.md"
+  - "docs/agdr/AgDR-0322-vision-evidence-drafts.md"
+  - "docs/agdr/AgDR-0324-extra-branch-patterns.md"
+  - "docs/agdr/AgDR-0325-agy-harness-adapter.md"
+  - "docs/agdr/AgDR-0326-harness-map.md"
+  - "docs/agdr/AgDR-0327-scenarios-in-tickets-and-reviews.md"
+  - "docs/agdr/AgDR-0328-branch-suggested-template.md"
+  - "docs/agdr/AgDR-0329-merge-parent-trust-in-secrets-gate.md"
+  - "docs/agdr/AgDR-0330-rebase-carry-over-and-change-fingerprint.md"
+  - "docs/agdr/AgDR-0331-carry-over-check-in-workspace-clone.md"
+  - "docs/agdr/AgDR-0332-pin-shellcheck-version.md"
+  - "docs/agdr/AgDR-0333-release-smoke-on-release-prs.md"
+  - "docs/agdr/AgDR-0334-bulk-reader-agent.md"
+  - "docs/agdr/AgDR-0335-works-verdict.md"
+  - "docs/agdr/AgDR-0336-convoy-merges.md"
+  - "docs/agdr/AgDR-0337-shard-linux-hook-tests.md"
+  - "docs/agdr/AgDR-0338-anonymous-install-ping.md"
+  - "docs/agdr/AgDR-0339-azure-devops-adapter.md"
+  - "docs/agdr/AgDR-0340-release-candidates.md"
+  - "docs/agdr/AgDR-0341-approval-window.md"
+  - "docs/docs-lint-rules.json"
+  - "docs/eval-agents/README.md"
+  - "docs/harnesses/README.md"
+  - "docs/quality-regression/README.md"
+  - "docs/spike-reports/GH-804-pi-gate-extension/README.md"
+  - "golden-paths/pipelines/README.md"
+  - "golden-paths/pipelines/scripts/dependency-audit-tools.in"
+  - "golden-paths/pipelines/scripts/dependency-audit-tools.lock.json"
+  - "golden-paths/pipelines/scripts/dependency-audit-tools.requirements.txt"
+  - "golden-paths/pipelines/scripts/dependency-audit.py"
+  - "handbooks/README.md"
+  - "handbooks/domain/README.md"
+  - "harness-adapters/_shared/derive-gates-core.ts"
+  - "harness-adapters/_shared/test/derive-gates-core.test.ts"
+  - "harness-adapters/agy/README.md"
+  - "harness-adapters/agy/agy-hook.sh"
+  - "harness-adapters/opencode/README.md"
+  - "harness-adapters/opencode/package-lock.json"
+  - "harness-adapters/opencode/package.json"
+  - "harness-adapters/opencode/src/derive-gates.ts"
+  - "harness-adapters/opencode/src/gate-dispatcher.ts"
+  - "harness-adapters/opencode/src/index.ts"
+  - "harness-adapters/opencode/src/resolve-ops-root.ts"
+  - "harness-adapters/opencode/test/derive-gates.test.ts"
+  - "harness-adapters/opencode/test/gate-dispatcher.test.ts"
+  - "harness-adapters/opencode/test/installer-version.test.ts"
+  - "harness-adapters/opencode/test/resolve-ops-root.test.ts"
+  - "harness-adapters/opencode/test/session-id.test.ts"
+  - "harness-adapters/opencode/test/smoke-block-unreviewed-merge.sh"
+  - "harness-adapters/opencode/test/smoke-install-layout.sh"
+  - "harness-adapters/opencode/tsconfig.json"
+  - "harness-adapters/pi/README.md"
+  - "harness-adapters/pi/package-lock.json"
+  - "harness-adapters/pi/package.json"
+  - "harness-adapters/pi/src/derive-gates.ts"
+  - "harness-adapters/pi/src/gate-dispatcher.ts"
+  - "harness-adapters/pi/src/index.ts"
+  - "harness-adapters/pi/src/resolve-ops-root.ts"
+  - "harness-adapters/pi/test/derive-gates.test.ts"
+  - "harness-adapters/pi/test/gate-dispatcher.test.ts"
+  - "harness-adapters/pi/test/session-id.test.ts"
+  - "harness-adapters/pi/test/smoke-install-layout.sh"
+  - "harness-adapters/pi/tsconfig.json"
+  - "marketplace/audit-pack/README.md"
+  - "marketplace/safety-hooks/README.md"
+  - "onboarding.example.yaml"
+  - "packaging/homebrew/README.md"
+  - "packaging/npm/create-apexyard/README.md"
+  - "packaging/npm/create-apexyard/package.json"
+  - "plugins/apexyard-approve/.claude-plugin/plugin.json"
+  - "plugins/apexyard-approve/README.md"
+  - "plugins/apexyard-approve/hooks/approve.test.ts"
+  - "plugins/apexyard-approve/hooks/approve.ts"
+  - "plugins/apexyard-approve/hooks/hooks.json"
+  - "plugins/apexyard-approve/hooks/register.test.tsx"
+  - "plugins/apexyard-approve/hooks/register.tsx"
+  - "plugins/apexyard-approve/types/index.d.ts"
+  - "plugins/apexyard-bootcamp/.claude-plugin/plugin.json"
+  - "plugins/apexyard-bootcamp/README.md"
+  - "plugins/apexyard-bootcamp/hooks/bootcamp.test.ts"
+  - "plugins/apexyard-bootcamp/hooks/bootcamp.ts"
+  - "plugins/apexyard-bootcamp/hooks/content.generated.ts"
+  - "plugins/apexyard-bootcamp/hooks/hooks.json"
+  - "plugins/apexyard-bootcamp/hooks/register.test.tsx"
+  - "plugins/apexyard-bootcamp/hooks/register.tsx"
+  - "plugins/apexyard-bootcamp/scripts/build-content.mjs"
+  - "plugins/apexyard-bootcamp/scripts/content.test.mjs"
+  - "plugins/apexyard-bootcamp/types/index.d.ts"
+  - "plugins/apexyard-explainer/.claude-plugin/plugin.json"
+  - "plugins/apexyard-explainer/README.md"
+  - "plugins/apexyard-explainer/hooks/explain.test.ts"
+  - "plugins/apexyard-explainer/hooks/explain.ts"
+  - "plugins/apexyard-explainer/hooks/hooks.json"
+  - "plugins/apexyard-explainer/hooks/register.test.tsx"
+  - "plugins/apexyard-explainer/hooks/register.tsx"
+  - "plugins/apexyard-explainer/types/index.d.ts"
+  - "plugins/apexyard-status/.claude-plugin/plugin.json"
+  - "plugins/apexyard-status/README.md"
+  - "plugins/apexyard-status/hooks/band.test.ts"
+  - "plugins/apexyard-status/hooks/band.ts"
+  - "plugins/apexyard-status/hooks/ci.test.ts"
+  - "plugins/apexyard-status/hooks/hooks.json"
+  - "plugins/apexyard-status/hooks/lookup.test.ts"
+  - "plugins/apexyard-status/hooks/orbit.test.ts"
+  - "plugins/apexyard-status/hooks/orbit.ts"
+  - "plugins/apexyard-status/hooks/register.test.tsx"
+  - "plugins/apexyard-status/hooks/register.tsx"
+  - "plugins/apexyard-status/types/index.d.ts"
+  - "projects/README.md"
+  - "rule-tests/README.md"
+  - "templates/README.md"
+  - "templates/agdr.md"
+  - "templates/architecture/README.md"
+  - "templates/works/README.md"
+  - "topologies/README.md"
+  - "topologies/go-data-pipeline/README.md"
+  - "topologies/python-fastapi/README.md"
+  - "topologies/typescript-nextjs/README.md"
+  - "topologies/typescript-nextjs/starter/README.md"
+  - "topologies/typescript-nextjs/starter/eslint.config.mjs"
+  - "topologies/typescript-nextjs/starter/package.json"
+  - "topologies/typescript-nextjs/starter/src/app/api/health/route.ts"
+  - "topologies/typescript-nextjs/starter/src/app/api/items/route.ts"
+  - "topologies/typescript-nextjs/starter/src/app/layout.tsx"
+  - "topologies/typescript-nextjs/starter/src/app/page.tsx"
+  - "topologies/typescript-nextjs/starter/src/application/items.ts"
+  - "topologies/typescript-nextjs/starter/src/domain/item.test.ts"
+  - "topologies/typescript-nextjs/starter/src/domain/item.ts"
+  - "topologies/typescript-nextjs/starter/src/infrastructure/db.d.mts"
+  - "topologies/typescript-nextjs/starter/src/infrastructure/db.mjs"
+  - "topologies/typescript-nextjs/starter/src/infrastructure/db.test.ts"
+  - "topologies/typescript-nextjs/starter/src/infrastructure/problem.ts"
+  - "topologies/typescript-nextjs/starter/src/infrastructure/session.test.ts"
+  - "topologies/typescript-nextjs/starter/src/infrastructure/session.ts"
+  - "topologies/typescript-nextjs/starter/src/routes.test.ts"
+  - "topologies/typescript-nextjs/starter/tsconfig.json"
+  - "topologies/typescript-nextjs/starter/vitest.config.mts"
+  - "workflows/sdlc.md"
+  - "workspace/README.md"
+version: 1
+status: active
+---
+
+<!-- Written by /harness-map. Run /harness-map refresh to update this file. -->
+
+# Architecture map
+
+## Features and tests
+
+Feature coverage below names test files. A test reference can check a prompt contract rather than execute the complete skill.
+No test result is claimed. These notes do not run checks.
+
+## Skills
+
+- `/accessibility-audit`: `.claude/hooks/tests/test_skill_modes_2028.sh`, `.claude/hooks/tests/test_subpack_extraction.sh`, `.claude/hooks/tests/test_detect_skill_intent.sh`.
+- `/agdr`: `.claude/hooks/tests/test_agdr_skill.sh`, `.claude/hooks/tests/test_agdr_coverage.sh`, `.claude/hooks/tests/test_decide_backfill.sh`.
+- `/analytics-audit`: `.claude/hooks/tests/test_skill_modes_2028.sh`, `.claude/hooks/tests/test_subpack_extraction.sh`.
+- `/approach`: unknown. No direct test reference was found.
+- `/approve-architecture`: `.claude/hooks/tests/test_skill_invocability_gates.sh`.
+- `/approve-design`: `.claude/hooks/tests/test_skill_invocability_gates.sh`, `.claude/hooks/tests/test_require_design_review_for_ui.sh`.
+- `/approve-merge`: `.claude/skills/approve-merge/tests/test_approval_quiz.sh`, `.claude/skills/approve-merge/tests/test_merge_invocation_not_substituted.sh`, `.claude/hooks/tests/test_release_sync.sh`.
+- `/approve-window`: `.claude/hooks/tests/test_skill_invocability_gates.sh`.
+- `/audit-deps`: `.claude/hooks/tests/test_skill_modes_2028.sh`, `.claude/hooks/tests/test_skill_invocability_gates.sh`, `.claude/hooks/tests/test_dependency_audit_ecosystems.sh`.
+- `/bug`: `.claude/skills/investigation/tests/smoke.sh`, `.claude/hooks/tests/test_agent_tools_key.sh`, `.claude/hooks/tests/test_scenarios_text_2177.sh`.
+- `/bulk-reader`: `.claude/hooks/tests/test_bulk_reader.sh`.
+- `/c4`: unknown. No direct test reference was found.
+- `/challenge`: `.claude/hooks/tests/test_skill_shared_blocks.sh`.
+- `/code-review`: `.claude/skills/code-review/tests/test_reliability_triggers.sh`, `.claude/skills/code-review/tests/test_reliability_triggers.py`, `.claude/hooks/tests/test_agy_subagents.sh`.
+- `/codify-rule`: `.claude/skills/codify-rule/tests/smoke.sh`, `.claude/hooks/tests/test_kb_rule_tests.sh`.
+- `/compliance-check`: `.claude/skills/dfd/tests/smoke.sh`, `.claude/hooks/tests/test_skill_modes_2028.sh`, `.claude/hooks/tests/test_subpack_extraction.sh`.
+- `/convoy`: `.claude/hooks/tests/test_convoy.sh`, `.claude/hooks/tests/test_skill_invocability_gates.sh`, `.claude/skills/approve-merge/tests/test_merge_invocation_not_substituted.sh`.
+- `/debug`: `.claude/agents/tests/test_agent_tier_map.sh`.
+- `/decide`: `.claude/skills/decide/tests/test_agdr_unique_ids.sh`, `.claude/skills/decide/tests/test_agdr_allocation_guard.sh`, `.claude/hooks/tests/test_agdr_coverage.sh`.
+- `/design-review`: `.claude/hooks/tests/test_severity_reviews.sh`, `.claude/hooks/tests/test_writing_standard.sh`, `.claude/hooks/tests/test_tech_design_skill.sh`.
+- `/design-sync`: `.claude/hooks/tests/test_agent_tools_key.sh`.
+- `/dfd`: `.claude/skills/dfd/tests/smoke.sh`, `.claude/skills/dfd/tests/test_dfd_heading_contract.sh`, `.claude/skills/dfd/tests/test_generate_mermaid_heredoc.sh`.
+- `/docs-audit`: `.claude/hooks/tests/test_skill_modes_2028.sh`, `.claude/hooks/tests/test_subpack_extraction.sh`.
+- `/drive-to-green`: `.claude/hooks/tests/test_severity_reviews.sh` runs `dry-run.sh`.
+- `/eval-agents`: `.claude/skills/eval-agents/tests/smoke.sh`, `.claude/skills/eval-agents/tests/test_review_rounds.py`, `.claude/skills/eval-agents/tests/test-snapshot-diff.sh`.
+- `/explain-pr`: `.claude/skills/explain-pr/tests/test_explain_pr_contract.sh`.
+- `/extract-features`: `.claude/skills/extract-features/tests/smoke.sh`, `.claude/skills/extract-features/tests/smoke-mockups.sh`, `.claude/skills/feature-diagram/tests/smoke.sh`.
+- `/fan-out`: `.claude/hooks/tests/test_baseline.sh`, `.claude/hooks/tests/test_progress_note.sh`, `.claude/hooks/tests/test_fan_out_marker.sh`.
+- `/feature`: `.claude/hooks/tests/test_link_custom_skills.sh`, `.claude/hooks/tests/test_scenarios_text_2177.sh`, `.claude/hooks/tests/test_skill_shared_blocks.sh`.
+- `/feature-diagram`: `.claude/skills/feature-diagram/tests/smoke.sh`.
+- `/geo-audit`: `.claude/skills/geo-audit/tests/smoke.sh`, `.claude/hooks/tests/test_skill_modes_2028.sh`, `.claude/hooks/tests/test_subpack_extraction.sh`.
+- `/handover`: `.claude/skills/handover/tests/test_badge_offer.sh`, `.claude/skills/handover/tests/test_topology_pick.sh`, `.claude/skills/handover/tests/test_harnessability_scoring.sh`.
+- `/harness-map`: `.claude/skills/harness-map/tests/test_harness_map_map.sh`, `.claude/skills/harness-map/tests/test_harness_map_scan.sh`, `.claude/skills/harness-map/tests/test_harness_map_check.sh`.
+- `/idea`: unknown. No direct test reference was found.
+- `/inbox`: `.claude/skills/inbox/tests/smoke.sh`, `.claude/hooks/tests/test_apexyard_skill_cli.sh`.
+- `/investigation`: `.claude/skills/investigation/tests/smoke.sh`, `.claude/hooks/tests/test_tracker_create.sh`.
+- `/journey`: `.claude/skills/journey/tests/render_smoke.py`.
+- `/launch-check`: `.claude/skills/geo-audit/tests/smoke.sh`, `.claude/hooks/tests/test_audit_history.sh`, `.claude/hooks/tests/test_skill_modes_2028.sh`.
+- `/migration`: `.claude/hooks/tests/test_ship_safe_on_merge.sh`.
+- `/monitoring-audit`: `.claude/hooks/tests/test_skill_modes_2028.sh`, `.claude/hooks/tests/test_subpack_extraction.sh`.
+- `/mutation-test`: `.claude/skills/mutation-test/tests/smoke.sh`, `.claude/hooks/tests/test_skill_modes_2028.sh`.
+- `/onboard`: `.claude/hooks/tests/test_depth_mode.sh`, `.claude/hooks/tests/test_apexyard_init.sh`.
+- `/orbit`: `.claude/skills/orbit/tests/smoke.sh`, `.claude/skills/orbit/tests/test_criterion_shape.sh`, `.claude/skills/orbit/tests/test_slice_pr_proposal.sh`.
+- `/pdf`: `.claude/skills/pdf/tests/smoke.sh`, `.claude/skills/pdf/tests/test_md_to_pdf_fallback.sh`, `.claude/skills/mutation-test/tests/smoke.sh`.
+- `/performance-audit`: `.claude/hooks/tests/test_skill_modes_2028.sh`, `.claude/hooks/tests/test_subpack_extraction.sh`.
+- `/plan-initiative`: `.claude/hooks/tests/test_ship_safe_on_merge.sh`, `.claude/hooks/tests/test_detect_skill_intent.sh`.
+- `/pr-status`: unknown. No direct test reference was found.
+- `/preflight`: `.claude/skills/preflight/tests/test_preflight.sh`.
+- `/process`: `.claude/skills/process/tests/smoke.sh`, `.claude/skills/process/tests/test_bpmn_emit.sh`, `.claude/skills/process/tests/test_cross_repo.sh`.
+- `/projects`: `.claude/hooks/tests/test_portfolio_paths.sh`, `.claude/hooks/tests/test_portfolio_subfolder.sh`, `.claude/skills/update/tests/test_review_regressions.sh`.
+- `/prototype`: `.claude/hooks/tests/test_tracker_create.sh`, `.claude/hooks/tests/test_skill_modes_2028.sh`, `.claude/hooks/tests/test_require_skill_for_issue_create.sh`.
+- `/prototype-close`: `.claude/hooks/tests/test_skill_modes_2028.sh`.
+- `/release`: `.claude/hooks/tests/test_security_sla.sh`, `.claude/hooks/tests/test_release_changelog.sh`, `.claude/hooks/tests/test_release_list_removed_lines.sh`.
+- `/release-sync`: `.claude/hooks/tests/test_release_sync.sh`, `.claude/hooks/tests/test_release_changelog.sh`, `.claude/hooks/tests/test_sync_type_whitelisted.sh`.
+- `/report-apexyard-bug`: `.claude/hooks/tests/test_scenarios_text_2177.sh`, `.claude/hooks/tests/test_validate_issue_structure.sh`.
+- `/request-apexyard-feature`: `.claude/hooks/tests/test_validate_issue_structure.sh`.
+- `/roadmap`: `.claude/hooks/tests/test_detect_role_trigger.sh`, `.claude/hooks/tests/test_require_skill_for_issue_create.sh`.
+- `/scaffold`: `.claude/hooks/tests/test_scaffold_interview.sh`, `.claude/hooks/tests/test_session_exemption_markers.sh`.
+- `/security-review`: `.claude/hooks/tests/test_severity_reviews.sh`, `.claude/hooks/tests/test_skill_modes_2028.sh`, `.claude/agents/tests/test_agent_wrap_shape.sh`.
+- `/seo-audit`: `.claude/skills/geo-audit/tests/smoke.sh`, `.claude/hooks/tests/test_skill_modes_2028.sh`, `.claude/hooks/tests/test_subpack_extraction.sh`.
+- `/setup`: `.claude/skills/setup/tests/test_setup_reset.sh`, `.claude/skills/setup/tests/test_setup_single_fork.sh`, `.claude/skills/setup/tests/test_setup_first_push_text.sh`.
+- `/spike`: `.claude/hooks/tests/test_tracker_create.sh`, `.claude/skills/investigation/tests/smoke.sh`, `.claude/hooks/tests/test_skill_modes_2028.sh`.
+- `/spike-close`: `.claude/hooks/tests/test_skill_modes_2028.sh`.
+- `/split-portfolio`: `.claude/hooks/tests/test_settings_wrappers_silent_noop.sh`.
+- `/stakeholder-update`: unknown. No direct test reference was found.
+- `/start-ticket`: `.claude/skills/start-ticket/tests/test_branch_suggest.sh`, `.claude/hooks/tests/test_baseline.sh`, `.claude/hooks/tests/test_verify_skill.sh`.
+- `/status`: `.claude/hooks/tests/test_agy_adapter.sh`, `.claude/hooks/tests/test_status_briefing.sh`, `.claude/hooks/tests/test_sync_codex_adapter.sh`.
+- `/task`: `.claude/hooks/tests/test_skill_modes_2028.sh`, `.claude/hooks/tests/test_scenarios_text_2177.sh`, `.claude/hooks/tests/test_require_skill_for_issue_create.sh`.
+- `/tasks`: unknown. No direct test reference was found.
+- `/tech-design`: `.claude/hooks/tests/test_tech_design_skill.sh`.
+- `/tech-vision`: `.claude/skills/tech-vision/tests/smoke.sh`, `.claude/hooks/tests/test_tech_vision_v2.sh`.
+- `/threat-model`: `.claude/skills/threat-model/tests/test_serialize_dragon.sh`, `.claude/skills/threat-model/tests/test_snapshot_mermaid_fence.sh`, `.claude/skills/threat-model/tests/test_snapshot_empty_section_warning.sh`.
+- `/tickets-batch`: `.claude/hooks/tests/test_skill_modes_2028.sh`.
+- `/tutorial`: `.claude/hooks/tests/test_check_upstream_drift.sh`.
+- `/update`: `.claude/skills/update/tests/test_rc_update.sh`, `.claude/skills/update/tests/test_rc_versions.sh`, `.claude/skills/update/tests/test_default_path.sh`.
+- `/validate-idea`: unknown. No direct test reference was found.
+- `/verify`: `.claude/hooks/tests/test_verify_skill.sh`, `.claude/hooks/tests/test_verify_stack_skeletons.sh`.
+- `/walking-skeleton`: unknown. No direct test reference was found.
+- `/works-check`: `.claude/hooks/tests/test_works_check_text_2237.sh`.
+- `/write-spec`: `.claude/hooks/tests/test_detect_skill_intent.sh`.
+
+## Other tested capabilities
+
+- Merge review and human approval: `.claude/hooks/tests/test_block_unreviewed_merge.sh`.
+- Menu approval recording: `.claude/hooks/tests/test_record_menu_approval.sh`.
+- Approval carry-over after a rebase: `.claude/hooks/tests/test_rebase_carry_over.sh`.
+- Active ticket write checks: `.claude/hooks/tests/test_require_active_ticket_bash.sh`, `.claude/hooks/tests/test_require_active_ticket_git_dir.sh`.
+- Command parsing and redirection routing: `.claude/hooks/tests/test_git_redirect_1772.sh`, `.claude/hooks/tests/test_git_heredoc_routing_1780.sh`.
+- Portfolio path resolution: `.claude/hooks/tests/test_portfolio_paths.sh`.
+- Ownership manifest coverage: `.claude/hooks/tests/test_ownership_manifest.sh`.
+- Worktree ownership: `.claude/hooks/tests/test_lib_worktree_owner.sh`.
+- Progress records: `.claude/hooks/tests/test_progress_note.sh`.
+- Session isolation: `.claude/hooks/tests/test_session_isolation_regression.sh`, `.claude/hooks/tests/test_session_isolation_helper_required.sh`.
+- Knowledge indexes and rule cases: `.claude/hooks/tests/test_kb_index.sh`, `.claude/hooks/tests/test_kb_rule_tests.sh`.
+- Subpack extraction: `.claude/hooks/tests/test_subpack_extraction.sh`.
+- Test tier selection: `.claude/hooks/tests/test_pr_test_tier.sh`.
+- CLI release smoke: `.claude/hooks/tests/test_release_smoke_cli.sh`.
+- Install count collection: `.claude/hooks/tests/test_install_counts.sh`.
+- Gate derivation: `harness-adapters/_shared/test/derive-gates-core.test.ts`, `harness-adapters/opencode/test/derive-gates.test.ts`, `harness-adapters/pi/test/derive-gates.test.ts`.
+- Adapter dispatch: `harness-adapters/opencode/test/gate-dispatcher.test.ts`, `harness-adapters/pi/test/gate-dispatcher.test.ts`.
+- Adapter session identity: `harness-adapters/opencode/test/session-id.test.ts`, `harness-adapters/pi/test/session-id.test.ts`.
+- Ops root resolution: `harness-adapters/opencode/test/resolve-ops-root.test.ts`.
+- Approval UI: `plugins/apexyard-approve/hooks/approve.test.ts`, `plugins/apexyard-approve/hooks/register.test.tsx`.
+- PR explanation UI: `plugins/apexyard-explainer/hooks/explain.test.ts`, `plugins/apexyard-explainer/hooks/register.test.tsx`.
+- Status band and ORBIT view: `plugins/apexyard-status/hooks/band.test.ts`, `plugins/apexyard-status/hooks/orbit.test.ts`.
+- Training navigation and content: `plugins/apexyard-bootcamp/hooks/bootcamp.test.ts`, `plugins/apexyard-bootcamp/scripts/content.test.mjs`.
+- Starter health, items, media types, and problem errors: `topologies/typescript-nextjs/starter/src/routes.test.ts`.
+- Starter item validation: `topologies/typescript-nextjs/starter/src/domain/item.test.ts`.
+- Starter database migration, seed, and reset: `topologies/typescript-nextjs/starter/src/infrastructure/db.test.ts`.
+- Starter cookie safety: `topologies/typescript-nextjs/starter/src/infrastructure/session.test.ts`.
+
+## Additional regression concerns
+
+Each label below comes from a test filename. Read the test for its exact scope.
+
+- active ticket process budget: `.claude/hooks/tests/test_active_ticket_process_budget.sh`.
+- active ticket resolver: `.claude/hooks/tests/test_active_ticket_resolver.sh`.
+- agdr coverage: `.claude/hooks/tests/test_agdr_coverage.sh`.
+- agdr marker supersession: `.claude/hooks/tests/test_agdr_marker_supersession.sh`.
+- agdr skill: `.claude/hooks/tests/test_agdr_skill.sh`.
+- agent role selection: `.claude/hooks/tests/test_agent_role_selection.sh`.
+- agent routing sync and drift: `.claude/hooks/tests/test_agent_routing_sync_and_drift.sh`.
+- agent tools key: `.claude/hooks/tests/test_agent_tools_key.sh`.
+- agy adapter: `.claude/hooks/tests/test_agy_adapter.sh`.
+- agy subagents: `.claude/hooks/tests/test_agy_subagents.sh`.
+- apexyard check: `.claude/hooks/tests/test_apexyard_check.sh`.
+- apexyard dist: `.claude/hooks/tests/test_apexyard_dist.sh`.
+- apexyard gh as: `.claude/hooks/tests/test_apexyard_gh_as.sh`.
+- apexyard init: `.claude/hooks/tests/test_apexyard_init.sh`.
+- apexyard migrate: `.claude/hooks/tests/test_apexyard_migrate.sh`.
+- apexyard pr status: `.claude/hooks/tests/test_apexyard_pr_status.sh`.
+- apexyard skill cli: `.claude/hooks/tests/test_apexyard_skill_cli.sh`.
+- apexyard start: `.claude/hooks/tests/test_apexyard_start.sh`.
+- apexyard telemetry: `.claude/hooks/tests/test_apexyard_telemetry.sh`.
+- apexyard update: `.claude/hooks/tests/test_apexyard_update.sh`.
+- apexyard wd 2178: `.claude/hooks/tests/test_apexyard_wd_2178.sh`.
+- apexyard why queue: `.claude/hooks/tests/test_apexyard_why_queue.sh`.
+- approval window: `.claude/hooks/tests/test_approval_window.sh`.
+- approve merge script: `.claude/hooks/tests/test_approve_merge_script.sh`.
+- approve merge worktree: `.claude/hooks/tests/test_approve_merge_worktree.sh`.
+- artifact completeness: `.claude/hooks/tests/test_artifact_completeness.sh`.
+- audit history: `.claude/hooks/tests/test_audit_history.sh`.
+- auto code review banner: `.claude/hooks/tests/test_auto_code_review_banner.sh`.
+- awk ere interval lock: `.claude/hooks/tests/test_awk_ere_interval_lock.sh`.
+- awk fallback: `.claude/hooks/tests/test_awk_fallback.sh`.
+- awk fallback missing: `.claude/hooks/tests/test_awk_fallback_missing.sh`.
+- baseline: `.claude/hooks/tests/test_baseline.sh`.
+- block ambient tracker repo: `.claude/hooks/tests/test_block_ambient_tracker_repo.sh`.
+- block forged menu approval: `.claude/hooks/tests/test_block_forged_menu_approval.sh`.
+- block git add all: `.claude/hooks/tests/test_block_git_add_all.sh`.
+- block hook disabling config change: `.claude/hooks/tests/test_block_hook_disabling_config_change.sh`.
+- block main push: `.claude/hooks/tests/test_block_main_push.sh`.
+- block main push heredoc: `.claude/hooks/tests/test_block_main_push_heredoc.sh`.
+- block merge on red ci: `.claude/hooks/tests/test_block_merge_on_red_ci.sh`.
+- block onboarding in git: `.claude/hooks/tests/test_block_onboarding_in_git.sh`.
+- block private refs: `.claude/hooks/tests/test_block_private_refs.sh`.
+- block private refs public entry: `.claude/hooks/tests/test_block_private_refs_public_entry.sh`.
+- block privileged escalation: `.claude/hooks/tests/test_block_privileged_escalation.sh`.
+- block protected target writes: `.claude/hooks/tests/test_block_protected_target_writes.sh`.
+- block reviewer ci wait: `.claude/hooks/tests/test_block_reviewer_ci_wait.sh`.
+- block reviewer repo mutation: `.claude/hooks/tests/test_block_reviewer_repo_mutation.sh`.
+- block reviewer worktree add scope: `.claude/hooks/tests/test_block_reviewer_worktree_add_scope.sh`.
+- bulk reader: `.claude/hooks/tests/test_bulk_reader.sh`.
+- check git hooks installed: `.claude/hooks/tests/test_check_git_hooks_installed.sh`.
+- check jq installed: `.claude/hooks/tests/test_check_jq_installed.sh`.
+- check private refs empty lists: `.claude/hooks/tests/test_check_private_refs_empty_lists.sh`.
+- check private refs non utf8: `.claude/hooks/tests/test_check_private_refs_non_utf8.sh`.
+- check private refs push: `.claude/hooks/tests/test_check_private_refs_push.sh`.
+- check private refs staged: `.claude/hooks/tests/test_check_private_refs_staged.sh`.
+- check secrets merge 2169: `.claude/hooks/tests/test_check_secrets_merge_2169.sh`.
+- check traceability: `.claude/hooks/tests/test_check_traceability.sh`.
+- check upstream drift: `.claude/hooks/tests/test_check_upstream_drift.sh`.
+- check writing profile: `.claude/hooks/tests/test_check_writing_profile.sh`.
+- ci snapshot proofs: `.claude/hooks/tests/test_ci_snapshot_proofs.sh`.
+- ci tiers: `.claude/hooks/tests/test_ci_tiers.sh`.
+- cleanup at merge: `.claude/hooks/tests/test_cleanup_at_merge.sh`.
+- clear active reviewer marker: `.claude/hooks/tests/test_clear_active_reviewer_marker.sh`.
+- clear onboarding depth mode marker: `.claude/hooks/tests/test_clear_onboarding_depth_mode_marker.sh`.
+- clear onboarding glossary seen marker: `.claude/hooks/tests/test_clear_onboarding_glossary_seen_marker.sh`.
+- codex apply patch: `.claude/hooks/tests/test_codex_apply_patch.sh`.
+- command scrub must block: `.claude/hooks/tests/test_command_scrub_must_block.sh`.
+- command scrub regressions: `.claude/hooks/tests/test_command_scrub_regressions.sh`.
+- commit format file heredoc 1810: `.claude/hooks/tests/test_commit_format_file_heredoc_1810.sh`.
+- commit format redirect 1842: `.claude/hooks/tests/test_commit_format_redirect_1842.sh`.
+- config build isolation: `.claude/hooks/tests/test_config_build_isolation.sh`.
+- config get backslash escape: `.claude/hooks/tests/test_config_get_backslash_escape.sh`.
+- config get strips cr: `.claude/hooks/tests/test_config_get_strips_cr.sh`.
+- config merge require up to date: `.claude/hooks/tests/test_config_merge_require_up_to_date.sh`.
+- config merge semantics: `.claude/hooks/tests/test_config_merge_semantics.sh`.
+- config tighten only: `.claude/hooks/tests/test_config_tighten_only.sh`.
+- config warn dropped defaults: `.claude/hooks/tests/test_config_warn_dropped_defaults.sh`.
+- conformance assert block message: `.claude/hooks/tests/test_conformance_assert_block_message.sh`.
+- conformance publish badge: `.claude/hooks/tests/test_conformance_publish_badge.sh`.
+- convoy: `.claude/hooks/tests/test_convoy.sh`.
+- cursor session pin: `.claude/hooks/tests/test_cursor_session_pin.sh`.
+- cursor skill dedupe: `.claude/hooks/tests/test_cursor_skill_dedupe.sh`.
+- decide backfill: `.claude/hooks/tests/test_decide_backfill.sh`.
+- dependency audit ecosystems: `.claude/hooks/tests/test_dependency_audit_ecosystems.sh`.
+- dependency record link: `.claude/hooks/tests/test_dependency_record_link.sh`.
+- depth mode: `.claude/hooks/tests/test_depth_mode.sh`.
+- detect bash write: `.claude/hooks/tests/test_detect_bash_write.sh`.
+- detect bash write 1502: `.claude/hooks/tests/test_detect_bash_write_1502.sh`.
+- detect bash write prefilter: `.claude/hooks/tests/test_detect_bash_write_prefilter.sh`.
+- detect bash write prefilter timing: `.claude/hooks/tests/test_detect_bash_write_prefilter_timing.sh`.
+- detect deprecated config: `.claude/hooks/tests/test_detect_deprecated_config.sh`.
+- detect role trigger: `.claude/hooks/tests/test_detect_role_trigger.sh`.
+- detect skill intent: `.claude/hooks/tests/test_detect_skill_intent.sh`.
+- dev compat rows: `.claude/hooks/tests/test_dev_compat_rows.sh`.
+- dirname fixed point: `.claude/hooks/tests/test_dirname_fixed_point.sh`.
+- disk budget: `.claude/hooks/tests/test_disk_budget.sh`.
+- dispatch bash: `.claude/hooks/tests/test_dispatch_bash.sh`.
+- dispatch session start: `.claude/hooks/tests/test_dispatch_session_start.sh`.
+- docs lint: `.claude/hooks/tests/test_docs_lint.sh`.
+- drift rescue: `.claude/hooks/tests/test_drift_rescue.sh`.
+- eval recall report: `.claude/hooks/tests/test_eval_recall_report.sh`.
+- evidence grounding: `.claude/hooks/tests/test_evidence_grounding.sh`.
+- extract pr: `.claude/hooks/tests/test_extract_pr.sh`.
+- extract pr fast paths: `.claude/hooks/tests/test_extract_pr_fast_paths.sh`.
+- extract push ref arrow: `.claude/hooks/tests/test_extract_push_ref_arrow.sh`.
+- extract push ref heredoc: `.claude/hooks/tests/test_extract_push_ref_heredoc.sh`.
+- extract repo fork scoping: `.claude/hooks/tests/test_extract_repo_fork_scoping.sh`.
+- fail closed json: `.claude/hooks/tests/test_fail_closed_json.sh`.
+- fan out marker: `.claude/hooks/tests/test_fan_out_marker.sh`.
+- fan out release: `.claude/hooks/tests/test_fan_out_release.sh`.
+- flag extractor body file: `.claude/hooks/tests/test_flag_extractor_body_file.sh`.
+- forge aware extract pr: `.claude/hooks/tests/test_forge_aware_extract_pr.sh`.
+- fresh fork: `.claude/hooks/tests/test_fresh_fork.sh`.
+- fresh spawn default: `.claude/hooks/tests/test_fresh_spawn_default.sh`.
+- gate mode failsafe: `.claude/hooks/tests/test_gate_mode_failsafe.sh`.
+- gate modes verified: `.claude/hooks/tests/test_gate_modes_verified.sh`.
+- gate plugin off: `.claude/hooks/tests/test_gate_plugin_off.sh`.
+- git alias 1748: `.claude/hooks/tests/test_git_alias_1748.sh`.
+- git continuation 1837: `.claude/hooks/tests/test_git_continuation_1837.sh`.
+- git dashed 1825: `.claude/hooks/tests/test_git_dashed_1825.sh`.
+- git global 1748: `.claude/hooks/tests/test_git_global_1748.sh`.
+- git global options: `.claude/hooks/tests/test_git_global_options.sh`.
+- git heredoc subst 1833: `.claude/hooks/tests/test_git_heredoc_subst_1833.sh`.
+- git quoted data matrix 1958: `.claude/hooks/tests/test_git_quoted_data_matrix_1958.sh`.
+- githooks pre commit protected branch: `.claude/hooks/tests/test_githooks_pre_commit_protected_branch.sh`.
+- githooks pre push protected branch: `.claude/hooks/tests/test_githooks_pre_push_protected_branch.sh`.
+- glossary asides: `.claude/hooks/tests/test_glossary_asides.sh`.
+- glossary lookup: `.claude/hooks/tests/test_glossary_lookup.sh`.
+- handover clone prompt: `.claude/hooks/tests/test_handover_clone_prompt.sh`.
+- harness map compact: `.claude/hooks/tests/test_harness_map_compact.sh`.
+- heredoc bypass shapes: `.claude/hooks/tests/test_heredoc_bypass_shapes.sh`.
+- hook drift: `.claude/hooks/tests/test_hook_drift.sh`.
+- hook exec bits: `.claude/hooks/tests/test_hook_exec_bits.sh`.
+- inject project context: `.claude/hooks/tests/test_inject_project_context.sh`.
+- install channel: `.claude/hooks/tests/test_install_channel.sh`.
+- install cursor adapter: `.claude/hooks/tests/test_install_cursor_adapter.sh`.
+- install git hooks: `.claude/hooks/tests/test_install_git_hooks.sh`.
+- isolated builds: `.claude/hooks/tests/test_isolated_builds.sh`.
+- kb migrate: `.claude/hooks/tests/test_kb_migrate.sh`.
+- launch check pr lookup 2028: `.claude/hooks/tests/test_launch_check_pr_lookup_2028.sh`.
+- launch check trend: `.claude/hooks/tests/test_launch_check_trend.sh`.
+- leak hooks parser missing: `.claude/hooks/tests/test_leak_hooks_parser_missing.sh`.
+- lean tier reachable: `.claude/hooks/tests/test_lean_tier_reachable.sh`.
+- legacy ticket markers: `.claude/hooks/tests/test_legacy_ticket_markers.sh`.
+- lib convoy: `.claude/hooks/tests/test_lib_convoy.sh`.
+- lib merge behind: `.claude/hooks/tests/test_lib_merge_behind.sh`.
+- lib path resolve: `.claude/hooks/tests/test_lib_path_resolve.sh`.
+- lib pr repo tilde username hardening: `.claude/hooks/tests/test_lib_pr_repo_tilde_username_hardening.sh`.
+- lib premium hook: `.claude/hooks/tests/test_lib_premium_hook.sh`.
+- lib project board: `.claude/hooks/tests/test_lib_project_board.sh`.
+- lib protected branches: `.claude/hooks/tests/test_lib_protected_branches.sh`.
+- lib self location anchor: `.claude/hooks/tests/test_lib_self_location_anchor.sh`.
+- lib self location cwd anchor: `.claude/hooks/tests/test_lib_self_location_cwd_anchor.sh`.
+- limit reviewer writes: `.claude/hooks/tests/test_limit_reviewer_writes.sh`.
+- link custom skills: `.claude/hooks/tests/test_link_custom_skills.sh`.
+- main thread persona: `.claude/hooks/tests/test_main_thread_persona.sh`.
+- maintain docs index: `.claude/hooks/tests/test_maintain_docs_index.sh`.
+- manage portfolio adapters: `.claude/hooks/tests/test_manage_portfolio_adapters.sh`.
+- mask quoted: `.claude/hooks/tests/test_mask_quoted.sh`.
+- merge candidate rule: `.claude/hooks/tests/test_merge_candidate_rule.sh`.
+- merge command data: `.claude/hooks/tests/test_merge_command_data.sh`.
+- merge gate library functions: `.claude/hooks/tests/test_merge_gate_library_functions.sh`.
+- merge known limits: `.claude/hooks/tests/test_merge_known_limits.sh`.
+- merge matcher 1761: `.claude/hooks/tests/test_merge_matcher_1761.sh`.
+- merge repo flags: `.claude/hooks/tests/test_merge_repo_flags.sh`.
+- merge scan 1824: `.claude/hooks/tests/test_merge_scan_1824.sh`.
+- merge scan timing 1824: `.claude/hooks/tests/test_merge_scan_timing_1824.sh`.
+- merge split phrase: `.claude/hooks/tests/test_merge_split_phrase.sh`.
+- merge split rework: `.claude/hooks/tests/test_merge_split_rework.sh`.
+- multi repo registry: `.claude/hooks/tests/test_multi_repo_registry.sh`.
+- non atomic mkdir lock: `.claude/hooks/tests/test_non_atomic_mkdir_lock.sh`.
+- normalize json escapes: `.claude/hooks/tests/test_normalize_json_escapes.sh`.
+- nudge control adversarial test: `.claude/hooks/tests/test_nudge_control_adversarial_test.sh`.
+- ops root: `.claude/hooks/tests/test_ops_root.sh`.
+- orbit interview guard: `.claude/hooks/tests/test_orbit_interview_guard.sh`.
+- orbit records initiative history: `.claude/hooks/tests/test_orbit_records_initiative_history.sh`.
+- orbit shipped records lint: `.claude/hooks/tests/test_orbit_shipped_records_lint.sh`.
+- patch macos capture: `.claude/hooks/tests/test_patch_macos_capture.sh`.
+- per project tracker: `.claude/hooks/tests/test_per_project_tracker.sh`.
+- pin write once: `.claude/hooks/tests/test_pin_write_once.sh`.
+- portfolio agent routing: `.claude/hooks/tests/test_portfolio_agent_routing.sh`.
+- portfolio paths case insensitive fs: `.claude/hooks/tests/test_portfolio_paths_case_insensitive_fs.sh`.
+- portfolio paths nested mixed anchors: `.claude/hooks/tests/test_portfolio_paths_nested_mixed_anchors.sh`.
+- portfolio paths windows drive letter: `.claude/hooks/tests/test_portfolio_paths_windows_drive_letter.sh`.
+- portfolio resolve into vars: `.claude/hooks/tests/test_portfolio_resolve_into_vars.sh`.
+- portfolio subfolder: `.claude/hooks/tests/test_portfolio_subfolder.sh`.
+- posix sourced libs: `.claude/hooks/tests/test_posix_sourced_libs.sh`.
+- pr base repo: `.claude/hooks/tests/test_pr_base_repo.sh`.
+- pr create gate anchor: `.claude/hooks/tests/test_pr_create_gate_anchor.sh`.
+- pr create tilde cd target: `.claude/hooks/tests/test_pr_create_tilde_cd_target.sh`.
+- pr hooks cross repo: `.claude/hooks/tests/test_pr_hooks_cross_repo.sh`.
+- pr quality narrative rule: `.claude/hooks/tests/test_pr_quality_narrative_rule.sh`.
+- pr title check orbit records: `.claude/hooks/tests/test_pr_title_check_orbit_records.sh`.
+- pre merge qa offer: `.claude/hooks/tests/test_pre_merge_qa_offer.sh`.
+- pre push gate: `.claude/hooks/tests/test_pre_push_gate.sh`.
+- pre push gate case insensitive fs: `.claude/hooks/tests/test_pre_push_gate_case_insensitive_fs.sh`.
+- pre push markdownlint batch: `.claude/hooks/tests/test_pre_push_markdownlint_batch.sh`.
+- print portfolio primer: `.claude/hooks/tests/test_print_portfolio_primer.sh`.
+- private refs origin and url slug: `.claude/hooks/tests/test_private_refs_origin_and_url_slug.sh`.
+- private refs slug and runtime: `.claude/hooks/tests/test_private_refs_slug_and_runtime.sh`.
+- private repo carry over: `.claude/hooks/tests/test_private_repo_carry_over.sh`.
+- prmeta 1759: `.claude/hooks/tests/test_prmeta_1759.sh`.
+- project config doc examples: `.claude/hooks/tests/test_project_config_doc_examples.sh`.
+- project config untracked: `.claude/hooks/tests/test_project_config_untracked.sh`.
+- proportionate work: `.claude/hooks/tests/test_proportionate_work.sh`.
+- protected agy wiring: `.claude/hooks/tests/test_protected_agy_wiring.sh`.
+- protected cursor workspace: `.claude/hooks/tests/test_protected_cursor_workspace.sh`.
+- protected fail closed: `.claude/hooks/tests/test_protected_fail_closed.sh`.
+- protected interpreter heredoc: `.claude/hooks/tests/test_protected_interpreter_heredoc.sh`.
+- protected review 1839: `.claude/hooks/tests/test_protected_review_1839.sh`.
+- protected scrub contract: `.claude/hooks/tests/test_protected_scrub_contract.sh`.
+- protected shell syntax: `.claude/hooks/tests/test_protected_shell_syntax.sh`.
+- protected shipped corpus: `.claude/hooks/tests/test_protected_shipped_corpus.sh`.
+- push cd target: `.claude/hooks/tests/test_push_cd_target.sh`.
+- push ref redirect 1831: `.claude/hooks/tests/test_push_ref_redirect_1831.sh`.
+- quality regression: `.claude/hooks/tests/test_quality_regression.sh`.
+- read only false blocks 1914: `.claude/hooks/tests/test_read_only_false_blocks_1914.sh`.
+- record origin verified public: `.claude/hooks/tests/test_record_origin_verified_public.sh`.
+- refresh ready prs: `.claude/hooks/tests/test_refresh_ready_prs.sh`.
+- registry parser differential: `.claude/hooks/tests/test_registry_parser_differential.sh`.
+- release changelog: `.claude/hooks/tests/test_release_changelog.sh`.
+- release list removed lines: `.claude/hooks/tests/test_release_list_removed_lines.sh`.
+- release sync: `.claude/hooks/tests/test_release_sync.sh`.
+- reporting style: `.claude/hooks/tests/test_reporting_style.sh`.
+- require active ticket review scratch: `.claude/hooks/tests/test_require_active_ticket_review_scratch.sh`.
+- require active ticket review scratchpad: `.claude/hooks/tests/test_require_active_ticket_review_scratchpad.sh`.
+- require active ticket worktree exemptions: `.claude/hooks/tests/test_require_active_ticket_worktree_exemptions.sh`.
+- require agdr for arch changes: `.claude/hooks/tests/test_require_agdr_for_arch_changes.sh`.
+- require agdr for arch pr: `.claude/hooks/tests/test_require_agdr_for_arch_pr.sh`.
+- require architecture review: `.claude/hooks/tests/test_require_architecture_review.sh`.
+- require design review for ui: `.claude/hooks/tests/test_require_design_review_for_ui.sh`.
+- require migration ticket: `.claude/hooks/tests/test_require_migration_ticket.sh`.
+- require orbit slice for ticket: `.claude/hooks/tests/test_require_orbit_slice_for_ticket.sh`.
+- require posted review: `.claude/hooks/tests/test_require_posted_review.sh`.
+- require skill for issue create: `.claude/hooks/tests/test_require_skill_for_issue_create.sh`.
+- require skill for issue create gh api: `.claude/hooks/tests/test_require_skill_for_issue_create_gh_api.sh`.
+- resolution cache: `.claude/hooks/tests/test_resolution_cache.sh`.
+- resolve ops root pin: `.claude/hooks/tests/test_resolve_ops_root_pin.sh`.
+- review agent detection: `.claude/hooks/tests/test_review_agent_detection.sh`.
+- review agent extra types: `.claude/hooks/tests/test_review_agent_extra_types.sh`.
+- review copy: `.claude/hooks/tests/test_review_copy.sh`.
+- review queue: `.claude/hooks/tests/test_review_queue.sh`.
+- review tier: `.claude/hooks/tests/test_review_tier.sh`.
+- reviewer github app: `.claude/hooks/tests/test_reviewer_github_app.sh`.
+- reviewer scratch clone section: `.claude/hooks/tests/test_reviewer_scratch_clone_section.sh`.
+- rex base branch policy: `.claude/hooks/tests/test_rex_base_branch_policy.sh`.
+- rex ready label: `.claude/hooks/tests/test_rex_ready_label.sh`.
+- run configured pre push checks: `.claude/hooks/tests/test_run_configured_pre_push_checks.sh`.
+- run hook tests cdpath: `.claude/hooks/tests/test_run_hook_tests_cdpath.sh`.
+- run hook tests shard: `.claude/hooks/tests/test_run_hook_tests_shard.sh`.
+- run hook tests shard env: `.claude/hooks/tests/test_run_hook_tests_shard_env.sh`.
+- scaffold generate: `.claude/hooks/tests/test_scaffold_generate.sh`.
+- scaffold interview: `.claude/hooks/tests/test_scaffold_interview.sh`.
+- scenarios advisory 2177: `.claude/hooks/tests/test_scenarios_advisory_2177.sh`.
+- scenarios text 2177: `.claude/hooks/tests/test_scenarios_text_2177.sh`.
+- security sla: `.claude/hooks/tests/test_security_sla.sh`.
+- session exemption markers: `.claude/hooks/tests/test_session_exemption_markers.sh`.
+- session isolation helper required: `.claude/hooks/tests/test_session_isolation_helper_required.sh`.
+- session isolation regression: `.claude/hooks/tests/test_session_isolation_regression.sh`.
+- session snapshot: `.claude/hooks/tests/test_session_snapshot.sh`.
+- session start speed: `.claude/hooks/tests/test_session_start_speed.sh`.
+- settings fail closed: `.claude/hooks/tests/test_settings_fail_closed.sh`.
+- settings git allowlist: `.claude/hooks/tests/test_settings_git_allowlist.sh`.
+- settings permissions deny: `.claude/hooks/tests/test_settings_permissions_deny.sh`.
+- settings wrappers silent noop: `.claude/hooks/tests/test_settings_wrappers_silent_noop.sh`.
+- severity reviews: `.claude/hooks/tests/test_severity_reviews.sh`.
+- shell call classification: `.claude/hooks/tests/test_shell_call_classification.sh`.
+- ship safe on merge: `.claude/hooks/tests/test_ship_safe_on_merge.sh`.
+- short delta review: `.claude/hooks/tests/test_short_delta_review.sh`.
+- single closes per pr: `.claude/hooks/tests/test_single_closes_per_pr.sh`.
+- skill invocability gates: `.claude/hooks/tests/test_skill_invocability_gates.sh`.
+- skill modes 2028: `.claude/hooks/tests/test_skill_modes_2028.sh`.
+- skill shared blocks: `.claude/hooks/tests/test_skill_shared_blocks.sh`.
+- split portfolio v2 migration: `.claude/hooks/tests/test_split_portfolio_v2_migration.sh`.
+- split tracker hosts: `.claude/hooks/tests/test_split_tracker_hosts.sh`.
+- start ticket headless: `.claude/hooks/tests/test_start_ticket_headless.sh`.
+- start ticket step5: `.claude/hooks/tests/test_start_ticket_step5.sh`.
+- status briefing: `.claude/hooks/tests/test_status_briefing.sh`.
+- status disk usage: `.claude/hooks/tests/test_status_disk_usage.sh`.
+- status worktree report: `.claude/hooks/tests/test_status_worktree_report.sh`.
+- sync codex adapter: `.claude/hooks/tests/test_sync_codex_adapter.sh`.
+- sync cursor adapter: `.claude/hooks/tests/test_sync_cursor_adapter.sh`.
+- sync cursor adapter hygiene: `.claude/hooks/tests/test_sync_cursor_adapter_hygiene.sh`.
+- sync opencode commands: `.claude/hooks/tests/test_sync_opencode_commands.sh`.
+- sync type whitelisted: `.claude/hooks/tests/test_sync_type_whitelisted.sh`.
+- tech design skill: `.claude/hooks/tests/test_tech_design_skill.sh`.
+- tech vision v2: `.claude/hooks/tests/test_tech_vision_v2.sh`.
+- ticket marker readers: `.claude/hooks/tests/test_ticket_marker_readers.sh`.
+- ticket marker session branch warn ac1: `.claude/hooks/tests/test_ticket_marker_session_branch_warn_ac1.sh`.
+- ticket marker session branch warn ac2: `.claude/hooks/tests/test_ticket_marker_session_branch_warn_ac2.sh`.
+- ticket marker session branch warn ac3: `.claude/hooks/tests/test_ticket_marker_session_branch_warn_ac3.sh`.
+- ticket marker session branch warn ac4: `.claude/hooks/tests/test_ticket_marker_session_branch_warn_ac4.sh`.
+- ticket marker session branch warn ac5: `.claude/hooks/tests/test_ticket_marker_session_branch_warn_ac5.sh`.
+- ticket marker session branch warn ac6: `.claude/hooks/tests/test_ticket_marker_session_branch_warn_ac6.sh`.
+- ticket marker session branch warn ac7: `.claude/hooks/tests/test_ticket_marker_session_branch_warn_ac7.sh`.
+- ticket marker session branch warn claim name: `.claude/hooks/tests/test_ticket_marker_session_branch_warn_claim_name.sh`.
+- ticket marker session branch warn hakim a2 a4: `.claude/hooks/tests/test_ticket_marker_session_branch_warn_hakim_a2_a4.sh`.
+- ticket marker session branch warn rex findings: `.claude/hooks/tests/test_ticket_marker_session_branch_warn_rex_findings.sh`.
+- ticket template resolution: `.claude/hooks/tests/test_ticket_template_resolution.sh`.
+- token cost: `.claude/hooks/tests/test_token_cost.sh`.
+- token efficiency wave1: `.claude/hooks/tests/test_token_efficiency_wave1.sh`.
+- token efficiency wave2: `.claude/hooks/tests/test_token_efficiency_wave2.sh`.
+- tracker aware hooks: `.claude/hooks/tests/test_tracker_aware_hooks.sh`.
+- tracker az: `.claude/hooks/tests/test_tracker_az.sh`.
+- tracker config scope: `.claude/hooks/tests/test_tracker_config_scope.sh`.
+- tracker create: `.claude/hooks/tests/test_tracker_create.sh`.
+- tracker error diagnostics: `.claude/hooks/tests/test_tracker_error_diagnostics.sh`.
+- tracker fetch status: `.claude/hooks/tests/test_tracker_fetch_status.sh`.
+- tracker issues detection: `.claude/hooks/tests/test_tracker_issues_detection.sh`.
+- tracker list: `.claude/hooks/tests/test_tracker_list.sh`.
+- tracker pr merge: `.claude/hooks/tests/test_tracker_pr_merge.sh`.
+- tracker review submit: `.claude/hooks/tests/test_tracker_review_submit.sh`.
+- tracker zsh self location: `.claude/hooks/tests/test_tracker_zsh_self_location.sh`.
+- ui paths exclude: `.claude/hooks/tests/test_ui_paths_exclude.sh`.
+- update chain: `.claude/hooks/tests/test_update_chain.sh`.
+- update codex adapter reconcile: `.claude/hooks/tests/test_update_codex_adapter_reconcile.sh`.
+- update files: `.claude/hooks/tests/test_update_files.sh`.
+- update from dev: `.claude/hooks/tests/test_update_from_dev.sh`.
+- v54 migration: `.claude/hooks/tests/test_v54_migration.sh`.
+- v6 migration: `.claude/hooks/tests/test_v6_migration.sh`.
+- validate branch name extra patterns: `.claude/hooks/tests/test_validate_branch_name_extra_patterns.sh`.
+- validate branch name handover: `.claude/hooks/tests/test_validate_branch_name_handover.sh`.
+- validate branch name heredoc: `.claude/hooks/tests/test_validate_branch_name_heredoc.sh`.
+- validate branch name orbit records: `.claude/hooks/tests/test_validate_branch_name_orbit_records.sh`.
+- validate branch name pushref: `.claude/hooks/tests/test_validate_branch_name_pushref.sh`.
+- validate commit format heredoc: `.claude/hooks/tests/test_validate_commit_format_heredoc.sh`.
+- validate issue structure: `.claude/hooks/tests/test_validate_issue_structure.sh`.
+- validate pr create external: `.claude/hooks/tests/test_validate_pr_create_external.sh`.
+- validate pr create head: `.claude/hooks/tests/test_validate_pr_create_head.sh`.
+- validate pr create structural parse: `.claude/hooks/tests/test_validate_pr_create_structural_parse.sh`.
+- validate pr create upstream: `.claude/hooks/tests/test_validate_pr_create_upstream.sh`.
+- validate pr required sections: `.claude/hooks/tests/test_validate_pr_required_sections.sh`.
+- validate rex review body: `.claude/hooks/tests/test_validate_rex_review_body.sh`.
+- verify commit refs cwd: `.claude/hooks/tests/test_verify_commit_refs_cwd.sh`.
+- verify commit refs upstream: `.claude/hooks/tests/test_verify_commit_refs_upstream.sh`.
+- verify skill: `.claude/hooks/tests/test_verify_skill.sh`.
+- verify stack skeletons: `.claude/hooks/tests/test_verify_stack_skeletons.sh`.
+- warn bootstrap scope: `.claude/hooks/tests/test_warn_bootstrap_scope.sh`.
+- warn isolated build risk: `.claude/hooks/tests/test_warn_isolated_build_risk.sh`.
+- warn review marker write: `.claude/hooks/tests/test_warn_review_marker_write.sh`.
+- warn stale review markers: `.claude/hooks/tests/test_warn_stale_review_markers.sh`.
+- warn unqualified review marker: `.claude/hooks/tests/test_warn_unqualified_review_marker.sh`.
+- windows path form: `.claude/hooks/tests/test_windows_path_form.sh`.
+- works check text 2237: `.claude/hooks/tests/test_works_check_text_2237.sh`.
+- works container 2238: `.claude/hooks/tests/test_works_container_2238.sh`.
+- works run config 2178: `.claude/hooks/tests/test_works_run_config_2178.sh`.
+- works run launcher 2237: `.claude/hooks/tests/test_works_run_launcher_2237.sh`.
+- works verdict 2236: `.claude/hooks/tests/test_works_verdict_2236.sh`.
+- works verdict budget 2236: `.claude/hooks/tests/test_works_verdict_budget_2236.sh`.
+- works verdict config 2236: `.claude/hooks/tests/test_works_verdict_config_2236.sh`.
+- works verdict repos 2236: `.claude/hooks/tests/test_works_verdict_repos_2236.sh`.
+- workspace tracker resolution: `.claude/hooks/tests/test_workspace_tracker_resolution.sh`.
+- worktree sweep 2251: `.claude/hooks/tests/test_worktree_sweep_2251.sh`.
+- write portfolio permissions: `.claude/hooks/tests/test_write_portfolio_permissions.py`.
+- write portfolio permissions: `.claude/hooks/tests/test_write_portfolio_permissions.sh`.
+- write rule excludes: `.claude/hooks/tests/test_write_rule_excludes.py`.
+- write rule excludes: `.claude/hooks/tests/test_write_rule_excludes.sh`.
+- writing standard: `.claude/hooks/tests/test_writing_standard.sh`.
+- token cost: `.claude/hooks/tests/token_cost/test_token_cost.py`.
+
+## Building blocks
+
+- Runtime model: the framework has no application server. Coding harnesses execute shell hooks and interpret Markdown skills.
+- Hook dispatch: `.claude/settings.json` registers events. `dispatch-bash.sh` routes shell checks. `dispatch-session-start.sh` runs session checks.
+- Governance controls: ticket, migration, architecture, UI, secrets, protected-write, review, CI, works, and approval checks.
+- Shared libraries: `_lib-tracker.sh` abstracts tracker operations. `_lib-read-config.sh` merges policy. `_lib-portfolio-paths.sh` resolves portfolio files.
+- Session stores: `.claude/session/` holds session state and review records. `_lib-session-markers.sh` owns session marker paths.
+- Worktree stores: `_lib-active-ticket.sh`, `_lib-worktree-owner.sh`, and `_lib-progress-note.sh` manage ticket, ownership, and progress records.
+- Review evidence: `_lib-review-markers.sh`, `_lib-merge-behind.sh`, and `_lib-approval-window.sh` check authorization and carry-over evidence.
+- Agent layer: `.claude/agents/` wraps role definitions. `.claude/harness-models.json` selects model and effort tiers.
+- Skills: `.claude/skills/` owns ticket creation, planning, audits, diagrams, updates, release, and portfolio reports.
+- CLI: `bin/apexyard` dispatches fixed commands and skills. Dedicated helpers handle init, tickets, updates, checks, and distribution.
+- Update engine: `bin/update-files.sh` uses ownership classes and three-way file updates. `.claude/migrations/` holds release transitions.
+- Harness transports: opencode, pi, agy, generated Codex files, and the Cursor overlay delegate to canonical hooks.
+- UI plugins: approval, explanation, status band, and bootcamp plugins register local harness UI behavior.
+- CI jobs: unit tests, hook shards, scaffold gates, lint, dependency and security checks, conformance, and release packaging.
+- Starter application: route handlers call item application functions. The local store uses Drizzle with sql.js and `data/app.db`.
+- Framework database service: unknown. File stores and the starter database do not establish a framework database service.
+
+## Rules that apply everywhere
+
+- Read `CLAUDE.md`. Load each named rule when the task needs it. Do not load all rule bodies at session start.
+- Use one real ticket for each PR. Do not label unfiled plan items as tickets or issue numbers.
+- Use an existing skill when its output matches the task. Reuse existing helpers and templates.
+- Check existing implementation before build work. Use the smallest change that meets the acceptance criteria.
+- Read applicable public and private handbooks before implementation and review.
+- Use branch `{type}/{TICKET-ID}-{description}`. Use PR title `type(TICKET): description`.
+- Use conventional commits. Stage explicit paths. Do not use `git add -A` or `git add .`.
+- Framework PRs target `dev`. Only release PRs enter `main`. Managed projects use their own branch policy.
+- Run relevant tests, lint, typecheck, and build before push. Add the regression test with a fix.
+- Add an AgDR for a material technical decision. Follow the migration-specific ticket and decision requirements.
+- Add every new shipped path to `.claude/ownership-manifest.yaml` through a matching glob.
+- Include Summary, Testing, and Glossary in PR bodies. Follow current scenario and QA requirements.
+- Stop at a failed gate. Do not change tools to evade the gate.
+- Keep build and independent review separate. Do not fabricate approval markers or evidence.
+- Every merge requires independent review and human authorization under the configured approval mechanism.
+- A plan approval does not authorize a merge. Human approval skills remain human-only.
+- Use environment variables for secrets. Keep filled onboarding and private project details out of public artifacts.
+- State only verified results. Distinguish an inference from a fact. Preserve verification limits.
+- Apply role boundaries and the Lean, Standard, or Heavy process tier when the change triggers them.
+- Security and trust-chain changes require Heavy review. A small diff does not reduce that requirement.
+
+## Known traps (full list)
+
+- The root has no single npm build or test command. Run checks in the package that owns the change.
+- `AGENTS.md` contains stale CI and dependency statements. Check current manifests, workflow files, and implementation.
+- Decision records include proposed, replaced, and historical designs. A record does not prove that code shipped.
+- AgDR-0332 names ShellCheck v0.11.0. Current CI pins v0.12.0. Use the workflow as the current check source.
+- The opencode README still describes pi as a curated subset. Current pi code derives gates from settings.
+- Hooks are guardrails against mistakes. They are not a security boundary. Use server-side branch protection for hostile writes.
+- Resolve command targets before falling back to the current directory. Git options, wrappers, redirects, and heredocs affect routing.
+- Do not execute shell text to parse it. Reuse the command, Git-option, quote, and heredoc helpers.
+- Keep uncertainty fail-closed for controls. Do not convert a hook crash, timeout, or missing evidence into success.
+- Config objects merge recursively. Override arrays replace defaults. Read config through the shared reader.
+- `checks.*` settings come from the ops root. A managed clone cannot supply them.
+- Split portfolios move registry, onboarding, custom skills, and private handbooks outside the framework fork. Use path helpers.
+- Resolve linked worktrees correctly. Ticket markers live in each worktree git directory. Many exemptions are session-specific.
+- Human approval records are local files. Exact-head checks and approved carry-over proofs have distinct rules.
+- No checks does not always mean no CI. Merge gates inspect workflows, head runs, check runs, and statuses.
+- CI runs hook tests on Linux. Check Bash 3.2 and local awk behavior before push.
+- Keep opencode helpers outside plugin discovery. Install one top-level shim. Do not copy helper exports into discovery.
+- Generated marketplace packages, adapter files, indexes, and training content have source generators. Change their sources first.
+- Do not run installation, release, update, telemetry, or credentialed conformance commands as passive repository checks.
+
+## Concern index
+
+- Configuration: `.claude/settings.json` wires hooks. `.claude/project-config.defaults.json` supplies defaults. `_lib-read-config.sh` reads local overrides.
+- Organization and portfolio config: `onboarding.example.yaml` and `apexyard.projects.yaml.example` show schemas. `_lib-portfolio-paths.sh` resolves actual files.
+- Model routing: `.claude/harness-models.json`, `agent-routing.yaml.example`, and `bin/sync-agent-tiers.sh`.
+- Ownership and updates: `.claude/ownership-manifest.yaml`, `bin/_lib-ownership.sh`, `bin/update-files.sh`, and `.claude/migrations/`.
+- Logging: hook diagnostics use stderr. Hook tests inspect these messages. Audit persistence uses `_lib-audit-history.sh`.
+- Framework-wide structured logging service: unknown.
+- Authentication: tracker libraries call provider CLIs. Review identity uses `bin/apexyard-gh-as`. Approval policy lives in review and menu helpers.
+- Starter cookies: `topologies/typescript-nextjs/starter/src/infrastructure/session.ts`. It creates HttpOnly, SameSite=Lax headers.
+- Complete starter login and authorization flow: unknown. A cookie helper does not establish a login flow.
+- Errors: shell hooks use exit codes and diagnostics. Adapters translate results into harness blocks or warnings.
+- HTTP: starter routes live in `topologies/typescript-nextjs/starter/src/app/api/`. `infrastructure/problem.ts` creates problem responses.
+- Tracker HTTP access: `.claude/hooks/_lib-tracker.sh` and `_lib-tracker-az.sh` wrap provider CLI operations.
+- Data access: starter `src/infrastructure/db.mjs`. Application functions live in `src/application/items.ts`. Domain validation lives in `src/domain/item.ts`.
+- Test fixtures: `.claude/hooks/tests/fixtures/`, per-skill test fixtures, mocked tracker binaries, and temporary repositories.
+- Starter tests set `DATA_DIR` to a temporary directory. They close the database before and after each test.
+- Security: `SECURITY.md`, secret and leak hooks, security rules, and `.github/workflows/security-scan.yml`.
+- Test orchestration: `bin/run-hook-tests.sh`, `bin/select-affected-tests.sh`, `bin/select-pr-test-tier.sh`, and `bin/hook-test-weights.txt`.
+
+## Areas
+
+Read the area map before you change a file that matches its paths.
+
+- [bin](areas/bin.md): `bin/**`, `install.sh`, `packaging/**`
+- [claude](areas/claude.md): `.claude/**`
+- [docs](areas/docs.md): `docs/**`
+- [github](areas/github.md): `.github/**`, `.githooks/**`
+- [golden-paths](areas/golden-paths.md): `golden-paths/**`
+- [handbooks](areas/handbooks.md): `handbooks/**`, `rule-tests/**`
+- [harness-adapters](areas/harness-adapters.md): `harness-adapters/**`
+- [marketplace](areas/marketplace.md): `marketplace/**`
+- [plugins](areas/plugins.md): `plugins/**`, `.claude-plugin/**`
+- [roles](areas/roles.md): `roles/**`, `workflows/**`
+- [templates](areas/templates.md): `templates/**`
+- [topologies](areas/topologies.md): `topologies/**`
+
+## Last verified
+
+Last verified: 2026-12-10 at eeb6806e.

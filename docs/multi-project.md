@@ -225,7 +225,7 @@ Each aggregates across every registered project. You are live.
 
 ## Split-portfolio mode: public framework + private portfolio
 
-Use this mode when any project name must stay private on GitHub Free. The framework fork remains public and upstream-aligned; a separate private repository holds the registry and project documents.
+Use this mode when any project name must stay private. The framework fork stays public and in line with upstream. A separate private repository holds the registry and project documents.
 
 ### Layout
 
