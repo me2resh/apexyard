@@ -7,7 +7,7 @@ for the directory layout, daily workflow, upgrade path, and FAQ.
 
 ## Prerequisites
 
-- A GitHub account and an organisation where you can create a fork
+- GitHub access to create a private portfolio repo or join an existing one
 - An installation of [Claude Code](https://claude.com/claude-code)
 - Homebrew installs `jq` and `gh` with ApexYard. Other install paths run the shared dependency check.
 - `apexyard doctor` offers to install missing tools after an explicit yes in an interactive terminal.
@@ -28,73 +28,128 @@ Set `APEXYARD_NO_INSTALL=1` to disable installation offers.
 
 ---
 
-## Step 1: Create your ops repo
+## Step 1: Create or join a portfolio
 
-### Default: `apexyard init`
+A local copy holds the framework files on your machine, with no git remote.
+A portfolio repo holds your team configuration and project documents in one private repo.
+New installs use this layout from v6.1.0.
 
-Install the CLI. Then create your ops repo with one command:
+### Install with npx
+
+Run this command from the parent directory for both folders:
 
 ```bash
-curl -fsSL https://apexyard.ai/install | sh   # checks the release checksum; lists missing jq or gh
-apexyard init
+npx create-apexyard
 ```
 
-`apexyard init` asks for the account or organisation, the repo name, private or public, the folder and your coding agent. Then it shows the plan and asks before it creates anything.
+The launcher installs the CLI and runs `apexyard init`.
+Do not run init again after a successful install.
 
-**For scripts and CI.** With no terminal, `apexyard init` never asks. It needs `--org` and `--name`, and it exits with status 2 and names each missing flag if you leave one out. Pass the values as options, for example `apexyard init --org ACME --name ops --private --yes`. `--yes` accepts the defaults for the other questions.
+### Install with Homebrew
 
-At the end, `apexyard init` offers to open the new repo in Claude Code with `/onboard`. `/onboard` asks about your company, your stack and your first project. With another agent, open the folder and run `/onboard` yourself.
+1. Install the CLI:
 
-A piped install cannot ask questions, so it installs no tools. Run `apexyard doctor` in a terminal to install a missing jq or gh, with your consent.
+   ```bash
+   brew install me2resh/tap/apexyard
+   ```
 
-`apexyard init` needs `git`, `jq` and `gh`. If the install URL returns an
-error, use the fork method below.
+2. Start init from the parent directory:
 
-From v6.0.0 you can also install with Homebrew or npm:
+   ```bash
+   apexyard init
+   ```
 
-- Homebrew: `brew install me2resh/tap/apexyard`, then `apexyard init`.
-  Homebrew installs jq and gh too.
-- npm: `npx create-apexyard --org ACME --name ops --private`. It installs the
-  CLI when the CLI is absent, then runs `apexyard init` with these options. Do
-  not run `apexyard init` again after it, because the target directory is no
-  longer empty.
+Homebrew also installs `jq` and `gh`.
+Init requires `git`, `jq`, and an authenticated GitHub CLI.
+Use `gh auth login` when init asks you to sign in.
 
-A released CLI clones the framework at its own release tag. To clone another
-ref, pass `--ref`, for example `apexyard init --ref dev`.
+### Create a new portfolio
 
-`apexyard init` creates a new repo from the framework, so it can be private.
-It clones the repo, adds the framework as the remote `upstream`, and writes
-`.claude/framework-version`. Use `--public` for a public repo and `--agent NAME`
-to record your agent tool. Add `--dry-run` to see the plan only.
+Interactive init asks:
 
-To update later, run `apexyard update`. It shows which files change and who
-owns them, then starts `/update`. Use `apexyard update --check` to preview only.
+```text
+Create a new private portfolio repo, or join one that your company already has? (new/join)
+```
 
-An install ping is one anonymous event that `apexyard init` sends.
-The default endpoint is `https://apexyard.ai/i`.
-The ping has five fields.
-The fields are a random install id, the CLI version, your operating system, the agent tool, and the install channel.
-The install channel is `brew`, `npx`, `curl`, or `unknown`.
-Homebrew sets the channel to `brew`.
-The npm launcher sets the channel to `npx`.
-The curl installer sets the channel to `curl`.
-The ping never holds a repository, organisation, user name, path, or code.
-The service stores no IP address.
-The website's CDN access logs record the IP of each request for 90 days.
-Set `APEXYARD_TELEMETRY_URL` to send the ping to another endpoint.
-Set `APEXYARD_TELEMETRY` to `0`, `false`, `off`, or `no` to switch the ping off.
-These values ignore letter case.
-`DO_NOT_TRACK=1` also switches the ping off.
-On the first run, the CLI prints a notice.
-The notice names the five fields, the endpoint, and the opt-out.
-The ping becomes a dry run when `CI` is `true`, `1`, `yes`, or `on`, ignoring letter case.
-A nonempty `JENKINS_URL`, `TF_BUILD`, or `GITHUB_ACTIONS` also selects a dry run.
-`APEXYARD_TELEMETRY_DRY_RUN` selects a dry run for `1`, `true`, `TRUE`, `yes`, or `YES`.
-These dry-run rules apply only to the default endpoint.
-The CLI prints the event and sends nothing in that mode.
-A custom `APEXYARD_TELEMETRY_URL` still receives the event.
+1. Select `new`.
+2. Enter the GitHub owner for the portfolio.
+3. Accept `apexyard-portfolio` or enter another repository name.
+4. Confirm the displayed plan.
 
-Go to Step 2.
+Init creates these default folders:
+
+```text
+<parent>/
+├── apexyard/             Local framework copy, no git remote
+└── apexyard-portfolio/   Clone of one private portfolio repo
+```
+
+`<parent>` defaults to the current directory.
+Use `--dir <parent>` to select another directory.
+A custom repository name also changes the portfolio folder name.
+Init never installs the local copy inside the package-manager directory.
+
+The portfolio contains the registry, onboarding, project documents, custom skills, custom handbooks, agent routing, and the version marker.
+The marker, `apexyard-portfolio.yaml`, records the team framework version.
+Init commits the seed files and pushes them after it verifies repository privacy.
+Project clones belong in the portfolio's ignored `workspace/` directory.
+
+For a terminal-free install, pass an owner explicitly:
+
+```bash
+apexyard init --org OWNER --name apexyard-portfolio --dir ./team --yes
+```
+
+Use `--agent NAME` to select your agent.
+Use `--ref vX.Y.Z` to select a release at v6.1.0 or later.
+Use `--dry-run` to display the plan without creating folders.
+The default layout always uses a private portfolio.
+`--public` requires the separate `--one-repo` layout.
+
+### Join an existing portfolio
+
+Run this command with the portfolio slug that a repository administrator supplies:
+
+```bash
+apexyard init --join OWNER/REPO --dir ./team
+```
+
+You can also select `join` at the interactive question.
+The npx launcher accepts the same `--join OWNER/REPO` option.
+If a new name already identifies a portfolio, interactive init asks `Join it instead? [Y/n]`.
+Without a terminal, init prints the explicit join command instead.
+
+Join verifies access, privacy, the portfolio signal, the version, and both target folders before it creates anything.
+It accepts a valid marker or both `apexyard.projects.yaml` and `onboarding.yaml` on the default branch.
+It uses the pin when one exists.
+Without a marker, it uses the CLI release and leaves the team without a pin.
+Join refuses versions below v6.1.0.
+
+The local-copy folder must be absent or empty.
+Join can reuse a portfolio clone whose `origin` matches the requested repo.
+For an occupied target folder, use `--dir` with another parent.
+If access fails, ask a repository administrator for access before repeating the command.
+Join creates no local folders or ApexYard configuration on an access failure.
+
+Join never writes to the shared portfolio repo or asks company questions.
+A failed join removes folders that it created and keeps folders that already existed.
+A warning about placeholder onboarding means the owner still needs to finish `/onboard`.
+
+### Start the first session
+
+1. Open `<parent>/apexyard` in your agent.
+2. Run `/onboard` for a new portfolio.
+3. Run `apexyard doctor` to check your machine.
+
+A joined teammate skips `/onboard`.
+The optional `/tutorial` introduces the workflow.
+Clone each project that you need into the configured workspace.
+`apexyard start <ticket>` prints a clone command when a project clone is missing.
+
+Init writes per-machine configuration, directory permissions, and git hooks in the local copy.
+It saves that path for the CLI through `apexyard use`.
+Session state and local settings stay on your machine.
+For updates and current limitations, see [Upgrading](upgrading.md#local-copy-updates).
 
 ### Alternative: fork apexyard on GitHub
 
@@ -137,6 +192,10 @@ git merge upstream/main
 ---
 
 ## Step 2: Configure for Your Team
+
+New local-copy installs use `/onboard` from Step 1.
+Joined teammates reuse the shared configuration.
+The manual steps below apply to existing fork layouts.
 
 Edit `onboarding.yaml` with your company details:
 
@@ -245,33 +304,33 @@ Approval skills, such as `/approve-merge`, run only inside your agent. If `claud
 
 ### Ask Claude Code to act as a role
 
-```
+```text
 Review this PR as the QA Engineer
 ```
 
-```
+```text
 As the Security Auditor, check this code for vulnerabilities
 ```
 
 ### Use the workflow
 
-```
+```text
 I'm starting work on ticket #42. Walk me through the SDLC process.
 ```
 
 ### Generate documents from templates
 
-```
+```text
 Create a PRD for the user authentication feature
 ```
 
-```
+```text
 Write a technical design for the payment processing system
 ```
 
 ### Record decisions
 
-```
+```text
 I need to decide between PostgreSQL and DynamoDB for this service.
 Create an AgDR.
 ```
@@ -441,7 +500,7 @@ echo 'export ENABLE_LSP_TOOL=1' >> ~/.zshrc   # or ~/.bashrc
 
 Then install the plugin for your language. Run these commands inside Claude Code, not your shell:
 
-```
+```text
 /plugin marketplace add anthropics/claude-plugins-official
 /plugin install <plugin-name>@claude-plugins-official
 /reload-plugins

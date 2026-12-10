@@ -1,4 +1,164 @@
-# Upgrading Your ApexYard Fork
+# Upgrading ApexYard
+
+Use the update path for your layout.
+Local copies follow the portfolio pin.
+Fork, fork-plus-sibling, and one-repo installs keep their existing update path below.
+No update changes your layout.
+
+## Local-copy updates
+
+A version pin selects the framework release for the team.
+The portfolio repo commits that pin in its root `apexyard-portfolio.yaml`:
+
+```yaml
+schema: 1
+framework_version: v6.1.0
+```
+
+Use an installed CLI at the pin version or later.
+For Homebrew, run `brew upgrade me2resh/tap/apexyard` before updating an older CLI.
+For npx installations, refresh the CLI without creating another portfolio:
+
+```bash
+npx create-apexyard@latest --org OWNER --name apexyard-portfolio --dir ./unused-parent --dry-run
+```
+
+Use an unoccupied parent directory for this preview.
+A v6.0.x CLI prints an old hint to add an `upstream` remote.
+Do not follow that hint in the local-copy layout.
+Keep the local copy free of all git remotes.
+
+### Follow the team pin
+
+1. Synchronize your portfolio clone with its reviewed default branch.
+2. Open the local `apexyard` directory.
+3. Run the update:
+
+   ```bash
+   apexyard update
+   ```
+
+4. Start a new agent session after success.
+
+Update reads the marker from the portfolio working tree.
+It prints the marker path and the portfolio commit.
+It fetches the portfolio remote to compare the default-branch pin.
+A different remote pin produces a warning.
+The fetch never changes your working-tree pin.
+SessionStart also warns when the installed version differs from the pin.
+That warning does not update the local copy.
+
+Without a marker, plain `apexyard update` keeps the current version and exits successfully.
+It prints the latest release and suggests `apexyard update --latest`.
+The team stays without a pin until someone explicitly selects a release.
+
+### Select a release and propose a pin bump
+
+Use one of these commands from the local copy:
+
+```bash
+apexyard update --to vX.Y.Z
+apexyard update --latest
+```
+
+Replace `vX.Y.Z` with the release tag you intend to review.
+`--latest` selects the latest release and skips release candidates.
+Both options update the local copy and write the portfolio marker.
+They create the marker when it does not exist.
+They do not commit, push, or create a pull request (PR).
+
+1. Create a ticket branch in the portfolio repo before selecting the release.
+2. Run the selected update command from the local copy.
+3. Review the marker diff in the portfolio repo.
+4. Stage only `apexyard-portfolio.yaml`.
+5. Commit the pin change under the portfolio's review rules.
+6. Push the portfolio branch.
+7. Open a PR in the portfolio repo.
+8. Request the required reviews and human approval.
+
+Update prints staging, commit, and explicit-repository PR commands for the portfolio.
+Those commands do not replace the branch and push steps.
+Enable branch protection on the portfolio default branch to require reviews before a pin change merges.
+Branch protection helps the team review each shared version change.
+The framework does not enforce that protection.
+After merge, each teammate synchronizes the portfolio clone and runs plain `apexyard update`.
+
+### What update preserves
+
+Update fetches one framework tag from the local git setting `apexyard.source`.
+It adds no git remote.
+The file engine merges framework changes while preserving per-machine files, custom overlays, and local edits.
+Per-machine files include local settings, session state, and local configuration.
+Local edit backups remain under `.claude/session/update-backup/`.
+An edited gate file requires security confirmation before update preserves that edit.
+Review the change before using `--confirm-security`.
+
+Only a successful file-engine run moves HEAD to the target release tag.
+Local edits remain visible as modifications.
+A conflict or missing security confirmation leaves HEAD unchanged and applies no file-engine writes.
+A new session reapplies agent routing and custom-skill links.
+
+Update refuses a target below v6.1.0.
+It also refuses a version transition that requires a migration script.
+It refuses any remote in the local copy or a defined `GH_REPO` variable.
+Remove the named local-copy remote or unset `GH_REPO` before repeating the command.
+Do not remove the portfolio clone's `origin`.
+
+### Repository guards
+
+The [approved design](agdr/AgDR-0342-local-framework-copy.md#i-ops-repo-resolution) defines guards for the local-copy layout.
+Ops-level tickets, PRs, and comments target the portfolio repo through explicit repository selection.
+The resolver stops for missing configuration, a mismatched portfolio clone, or a public framework target.
+It also stops when the local copy has a remote or `GH_REPO` exists.
+
+In that unsafe state, SessionStart warns and doctor fails.
+The shell guard blocks repository-implicit `gh` commands at the local-copy root when that copy has a remote.
+A defined `GH_REPO` extends that block to every directory in the local-copy session.
+Use `--repo OWNER/REPO` or `-R OWNER/REPO` to state the target.
+Authentication, help, and version commands remain available.
+`gh api` requires no implicit repository placeholders to qualify for its exception.
+Placeholders include brace forms, colon forms, and field values.
+
+Work without `gh` continues.
+These text guards catch mistakes and do not form a security boundary.
+The leak checks always include the public framework source, even with a configured public list.
+
+## Known gaps
+
+- The migration tool, `apexyard migrate --to local-copy`, ships in the next minor release after launch.
+- Teams cannot yet share rule or hook overrides through the portfolio repo.
+  Local framework edits stay per machine and survive updates.
+- Windows custom-skill linking remains unavailable.
+  Copy custom skills manually on that platform.
+- Fork and one-repo layouts still contain 18 workflows without repository guards.
+  New local-copy installs publish no framework workflows, and the portfolio seed contains no workflow.
+- Team memory remains per machine in `.claude/memory/MEMORY.md`.
+- The portfolio marker cannot select a framework mirror URL.
+  A shared mirror setting still needs a trust check.
+- Update does not yet verify release-tag signatures or attestations.
+- The private-name scan list does not yet automatically include the portfolio repo slug.
+- Local-copy update cannot yet run migration scripts against the portfolio repo.
+
+### Interim join for fork-plus-sibling users
+
+Use this path when your existing private sibling contains the registry and onboarding files:
+
+```bash
+apexyard init --join OWNER/REPO --dir <new-parent>
+```
+
+Choose a new parent directory.
+Join leaves the old fork untouched and does not move local edits or workspace clones.
+Run `apexyard doctor --drift` in the old folder to list local edits.
+A sibling without a marker has no team pin.
+Each machine keeps its joined version until someone selects `--to` or `--latest`.
+Run `apexyard update --latest` in the new local copy to create a marker for a normal portfolio PR.
+This interim path does not replace the future migration tool.
+
+## Existing-layout updates
+
+The remaining sections describe forks and the earlier one-repo layout.
+Their `upstream` instructions do not apply to a local copy.
 
 `/update` is the single entry point for bringing framework releases into your fork. Since v1.4.0 it walks the **per-version migration chain**, so a fork that is three releases behind runs the three required migrations in order.
 
@@ -37,7 +197,7 @@ One `/update` run can apply every migration required by the release gap, even af
 
 ## The version anchor
 
-```
+```text
 .claude/framework-version    # one line, e.g. "v1.4.0"
 ```
 
@@ -349,7 +509,7 @@ Approve all of them and the chain runs end-to-end. The fork lands on v1.4.0 with
 
 If `.claude/framework-version` does not exist, `/update` prompts:
 
-```
+```text
 No .claude/framework-version anchor in this fork.
 Which release was this fork last aligned with?
 
