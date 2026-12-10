@@ -135,6 +135,32 @@ Join never writes to the shared portfolio repo or asks company questions.
 A failed join removes folders that it created and keeps folders that already existed.
 A warning about placeholder onboarding means the owner still needs to finish `/onboard`.
 
+### Install ping
+
+An install ping is one anonymous event that `apexyard init` sends after it creates or joins a portfolio.
+The default endpoint is `https://apexyard.ai/i`.
+The ping has five fields.
+The fields are a random install id, the CLI version, your operating system, the agent tool, and the install channel.
+The install channel is `brew`, `npx`, `curl`, or `unknown`.
+Homebrew sets the channel to `brew`.
+The npm launcher sets the channel to `npx`.
+The curl installer sets the channel to `curl`.
+The ping never holds a repository, organisation, user name, path, or code.
+The service stores no IP address.
+The website's CDN access logs record the IP of each request for 90 days.
+Set `APEXYARD_TELEMETRY_URL` to send the ping to another endpoint.
+Set `APEXYARD_TELEMETRY` to `0`, `false`, `off`, or `no` to switch the ping off.
+These values ignore letter case.
+`DO_NOT_TRACK=1` also switches the ping off.
+On the first run, the CLI prints a notice.
+The notice names the five fields, the endpoint, and the opt-out.
+The ping becomes a dry run when `CI` is `true`, `1`, `yes`, or `on`, ignoring letter case.
+A nonempty `JENKINS_URL`, `TF_BUILD`, or `GITHUB_ACTIONS` also selects a dry run.
+`APEXYARD_TELEMETRY_DRY_RUN` selects a dry run for `1`, `true`, `TRUE`, `yes`, or `YES`.
+These dry-run rules apply only to the default endpoint.
+The CLI prints the event and sends nothing in that mode.
+A custom `APEXYARD_TELEMETRY_URL` still receives the event.
+
 ### Start the first session
 
 1. Open `<parent>/apexyard` in your agent.

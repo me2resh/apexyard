@@ -193,6 +193,11 @@ esac
 # Save last, so a failed join cannot replace the user's saved ops root.
 bash "$bin/apexyard" use "$copy"
 trap - EXIT
+# Telemetry must not prevent a successful create or join.
+# shellcheck source=bin/_lib-telemetry.sh
+source "$bin/_lib-telemetry.sh"
+telemetry_notice_once || true
+telemetry_send "$agent" || true
 printf 'Done. Portfolio state: %s. Open %s in %s.\n' "$state" "$copy" "$agent"
 if [ -z "$join" ]; then echo 'Run /onboard to configure your company and first project.'; fi
 if [ "$interactive" -eq 1 ] && [ "$agent" = claude ] && command -v "${APEXYARD_AGENT_CMD:-claude}" >/dev/null; then

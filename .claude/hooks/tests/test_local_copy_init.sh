@@ -52,6 +52,18 @@ fi
 exit 2
 STUB
 chmod +x "$APEXYARD_GH"
+# Use a custom endpoint and a stub. Never contact the default endpoint.
+export APEXYARD_CURL="$sb/tools/curl" CURL_LOG="$sb/curl.log" CURL_BODY="$sb/body.json"
+export APEXYARD_TELEMETRY_URL=http://test.invalid/x APEXYARD_TELEMETRY_DRY_RUN=1
+unset DO_NOT_TRACK
+cat > "$APEXYARD_CURL" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$CURL_LOG"
+cat > "$CURL_BODY"
+exit "${CURL_EXIT:-0}"
+STUB
+chmod +x "$APEXYARD_CURL"
+
 passed=0 failed=0
 check() {
   local label=$1; shift
@@ -62,7 +74,12 @@ init_copy() {
   bash "$root/bin/apexyard" init --org acme --ref v6.1.0 --dir "$sb/new" "$@" > "$sb/init.out" 2>&1
 }
 if [ "${BASH_SOURCE[0]}" != "$0" ]; then return 0; fi
+export APEXYARD_TELEMETRY=1
+check 'create dry run succeeds' init_copy --dry-run
+check 'create dry run sends nothing' test ! -e "$CURL_LOG"
 check 'init succeeds' init_copy
+check 'create sends one event' test "$(wc -l < "$CURL_LOG" | tr -d ' ')" = 1
+rm -f "$CURL_LOG"
 copy="$sb/new/apexyard"; portfolio="$sb/new/apexyard-portfolio"
 check 'no remote' test -z "$(git -C "$copy" remote)"
 check source test "$(git -C "$copy" config apexyard.source)" = "$APEXYARD_FRAMEWORK_URL"
@@ -76,4 +93,6 @@ check 'saved copy' test "$(cat "$XDG_CONFIG_HOME/apexyard/ops-root")" = "$copy"
 check 'fresh state' grep -q 'Portfolio state: fresh' "$sb/init.out"
 check 'framework anchor excluded' git -C "$copy" check-ignore -q .claude/framework-version
 check 'hooks installed' test "$(git -C "$copy" config core.hooksPath)" = .githooks
+check 'disabled create succeeds' env APEXYARD_TELEMETRY=0 bash "$root/bin/apexyard" init --org acme --name disabled --ref v6.1.0 --dir "$sb/disabled" > "$sb/disabled.out" 2>&1
+check 'disabled create sends nothing' test ! -e "$CURL_LOG"
 finish

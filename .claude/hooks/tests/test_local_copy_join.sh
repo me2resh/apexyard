@@ -9,8 +9,16 @@ printf 'company:\n  name: "Acme"\n' > "$portfolio/onboarding.yaml"
 git -C "$portfolio" add -- onboarding.yaml
 git -C "$portfolio" commit -qm configured
 git -C "$portfolio" push -q origin main
-join_copy() { bash "$root/bin/apexyard" init --join acme/apexyard-portfolio --ref v6.1.0 --dir "$sb/$1" < /dev/null > "$sb/join.out" 2>&1; }
+join_copy() { local label=$1; shift; bash "$root/bin/apexyard" init --join acme/apexyard-portfolio --ref v6.1.0 --dir "$sb/$label" "$@" < /dev/null > "$sb/join.out" 2>&1; }
+export APEXYARD_TELEMETRY=1
+check 'join dry run succeeds' join_copy dry --dry-run
+check 'join dry run sends nothing' test ! -e "$CURL_LOG"
 check 'join succeeds' join_copy joined
+check 'join sends one event' test "$(wc -l < "$CURL_LOG" | tr -d ' ')" = 1
+rm -f "$CURL_LOG"
+export APEXYARD_TELEMETRY=0
+check 'disabled join succeeds' join_copy disabled
+check 'disabled join sends nothing' test ! -e "$CURL_LOG"
 check 'configured state' grep -q 'Portfolio state: configured' "$sb/join.out"
 check 'no onboarding question' test "$(grep -c 'Run /onboard\|Company name\|Create a new' "$sb/join.out" || true)" = 0
 check 'no remote' test -z "$(git -C "$sb/joined/apexyard" remote)"
@@ -20,6 +28,7 @@ cp "$sb/new/apexyard/.claude/project-config.json" "$sb/config-before"
 cp "$XDG_CONFIG_HOME/apexyard/ops-root" "$sb/saved-before"
 export NO_ACCESS=1 APEXYARD_TELEMETRY=1
 rc=0; join_copy denied || rc=$?
+check 'no access sends nothing' test ! -e "$CURL_LOG"
 check 'no access exit 2' test "$rc" = 2
 check 'no access message' grep -q 'cannot read acme/apexyard-portfolio as alice' "$sb/join.out"
 check 'no access writes no folder' test ! -e "$sb/denied"
