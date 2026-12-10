@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "drizzle-orm": "0.45.4",
-    "next": "16.4.3",
+    "next": "16.4.5",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "sql.js": "1.14.2"
