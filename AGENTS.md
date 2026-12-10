@@ -220,6 +220,7 @@ See AGENTS.md: Framework repo orientation (above).
 
 ## Known traps
 
+- CI checks: `bash bin/run-hook-tests.sh`, `node bin/docs-lint.mjs --strict`. Each job is in `.github/workflows/`.
 - Hooks are guardrails against mistakes, not a security boundary.
 - Keep controls fail-closed. A hook crash, timeout or missing evidence is not success.
 - Read config and portfolio paths through the shared helpers. Split portfolios keep files outside the fork.
@@ -230,7 +231,7 @@ See AGENTS.md: Framework repo orientation (above).
 
 - Change this section and `docs/harness-map/` in the same PR as the code that they describe.
 - Run `/harness-map refresh` when a map file is past its `stale_after` date.
-- Last verified: 2026-12-10 at 0a6844a7.
+- Last verified: 2026-12-10 at eeb6806e.
 
 <!-- harness-map:reference Layout	Framework repo orientation (above) -->
 

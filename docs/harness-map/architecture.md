@@ -1501,7 +1501,7 @@ No test result is claimed. These notes do not run checks.
 - `/design-sync`: `.claude/hooks/tests/test_agent_tools_key.sh`.
 - `/dfd`: `.claude/skills/dfd/tests/smoke.sh`, `.claude/skills/dfd/tests/test_dfd_heading_contract.sh`, `.claude/skills/dfd/tests/test_generate_mermaid_heredoc.sh`.
 - `/docs-audit`: `.claude/hooks/tests/test_skill_modes_2028.sh`, `.claude/hooks/tests/test_subpack_extraction.sh`.
-- `/drive-to-green`: unknown. No direct test reference was found.
+- `/drive-to-green`: `.claude/hooks/tests/test_severity_reviews.sh` runs `dry-run.sh`.
 - `/eval-agents`: `.claude/skills/eval-agents/tests/smoke.sh`, `.claude/skills/eval-agents/tests/test_review_rounds.py`, `.claude/skills/eval-agents/tests/test-snapshot-diff.sh`.
 - `/explain-pr`: `.claude/skills/explain-pr/tests/test_explain_pr_contract.sh`.
 - `/extract-features`: `.claude/skills/extract-features/tests/smoke.sh`, `.claude/skills/extract-features/tests/smoke-mockups.sh`, `.claude/skills/feature-diagram/tests/smoke.sh`.
@@ -2055,4 +2055,4 @@ Read the area map before you change a file that matches its paths.
 
 ## Last verified
 
-Last verified: 2026-12-10 at 0a6844a7.
+Last verified: 2026-12-10 at eeb6806e.

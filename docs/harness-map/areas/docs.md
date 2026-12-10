@@ -29,4 +29,4 @@ User guidance, architecture, decisions, and recorded evidence.
 
 ## Last verified
 
-Last verified: 2026-12-10 at 0a6844a7.
+Last verified: 2026-12-10 at eeb6806e.
