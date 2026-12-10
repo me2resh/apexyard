@@ -45,7 +45,7 @@ Defaults match single-fork layout (`./apexyard.projects.yaml`, `./projects`, `./
 
 Expected forms:
 
-- `42`: plain number, resolves against the current repo. Read `git remote get-url origin` and extract `<owner>/<repo>`. If there is no origin, stop and ask for a fully-qualified reference.
+- `42`: plain number. When `install.layout` is `local-copy`, offer the slug from `ops_repo` (`.claude/hooks/_lib-ops-repo.sh`) as the default repo and ask the operator to confirm. If `ops_repo` returns 1, stop and ask for `owner/repo#N`. Do not use ambient gh. In other layouts, read `git remote get-url origin` and extract `<owner>/<repo>`. If there is no origin, stop and ask for a fully-qualified reference.
 - `other-org/other-repo#128`: fully-qualified reference.
 - `apexyard#42`: owner defaults to the current org (parsed from the origin URL).
 

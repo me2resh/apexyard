@@ -73,9 +73,9 @@ ApexYard supports two patterns. **Read this section before you fork.** If you ch
 | **Ops-fork anchor on disk** | `onboarding.yaml + apexyard.projects.yaml` (legacy), or `.apexyard-fork` marker file (v2) | `.apexyard-fork` marker file (v2): neither legacy file is in the public fork |
 | **Public exposure** | Every registered project name and handover finding is on a public GitHub repo | The public fork holds framework files and your customisations; the private repo holds portfolio data, company config, and managed-project clones |
 | **Daily workflow** | Same | Same: skills resolve through the config block transparently |
-| **Pick this if…** | All your projects are already public, OR you are on GitHub Pro / Team / Enterprise (which support private forks of public repos) | You are on GitHub Free with any project you do not want named publicly |
+| **Pick this if…** | All your projects are already public | Any project you do not want named on the public fork |
 
-**The trip-wire:** GitHub Free does not let you change a public fork to private. The default mode commits the registry to the fork. Because of this, a free-tier adopter with a private project could publish its name with a later push. ApexYard never pushes without operator approval, but the registry is still public once committed. Use split-portfolio mode for this case.
+**The trip-wire:** GitHub does not let you change a public fork to private. The default mode commits the registry to the fork. Because of this, an adopter with a private project could publish its name with a later push. ApexYard never pushes without operator approval, but the registry is still public once committed. Use split-portfolio mode for this case.
 
 ---
 
@@ -89,7 +89,7 @@ ApexYard supports two patterns. **Read this section before you fork.** If you ch
 | **Where live working copies live** | `workspace/<name>/` inside your fork, gitignored |
 | **Where the registry, roadmap, ideas, updates live** | All inside your fork, alongside the apexyard primitives |
 | **How upgrades flow** | Fetch `me2resh/apexyard` as `upstream`, then merge its `main` branch. |
-| **Best for** | CTOs, engineering leads, Chief-of-Staff roles managing 2+ repos (or 1 repo with intent to grow): **all projects public, OR you have GitHub Pro / Team / Enterprise** |
+| **Best for** | CTOs, engineering leads, Chief-of-Staff roles managing 2+ repos (or 1 repo with intent to grow), when **all projects are public** |
 
 If you need privacy, jump to the [split-portfolio setup](#split-portfolio-mode-public-framework--private-portfolio) further down.
 

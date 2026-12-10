@@ -129,31 +129,30 @@ GitHub Issues for tracking, 1-week sprints."
 
 **Do NOT ask sequential questions.** The whole point of this skill is to collapse the discovery into one natural-language exchange. The user describes their world; you parse it.
 
-### Step 2a: Privacy gate: ask if any projects are private
+### Step 2a: Privacy gate: read the repo state first
 
-Before parsing the description into config, ask one privacy question. This determines whether the adopter needs single-fork or split-portfolio mode (see `docs/multi-project.md`):
+Read the repo state before you ask. Ask the privacy question once, and only when the state does not already answer it. GitHub does not allow a private fork of a public repo.
+
+1. When `install.layout` in `.claude/project-config.json` is `local-copy`, skip this question and skip Step 2b. The portfolio repo is already private. Continue with the rest of setup.
+2. Otherwise run `gh repo view --json visibility,isFork`. Record both `visibility` and `isFork`.
+3. When `visibility` is `PRIVATE`, skip the question and stay in single-fork mode. A private repo already keeps registered names off the public internet. This is true for a private one-repo install. A public fork cannot be made private.
+4. When `visibility` is `PUBLIC`, or when `gh repo view` fails, ask once. A public fork and a public one-repo both show registered names.
 
 ```
-Quick one before I propose your config: are any of the projects you'll
-manage on this fork private (i.e. not visible to the public)?
+Are any of the projects you will manage private?
 
-Why I'm asking: GitHub Free disallows changing a fork's visibility, so
-under the standard fork-and-commit setup you might accidentally publish
-your private project names on a public GitHub repo (a stray `git push`
-after registering them — I won't push without your approval, but the
-risk is on the adopter once the data is committed locally). If any
-project is private, I'll walk you through the split-portfolio mode (a
-separate private repo for the registry, public fork stays slim).
+A public repo shows every registered project name. GitHub does not
+allow a private fork of a public repo. If any project is private, I
+will walk you through split-portfolio mode: a separate private repo
+for the registry.
 
-[y / n / "I'm on GitHub Pro/Team/Enterprise" — last option supports
-private forks of public repos and avoids the issue.]
+[y / n]
 ```
 
 Branch on the answer:
 
 - **n** (all projects public) → continue with **single-fork mode** (default; the rest of this skill applies as-is).
-- **paid plan** (Pro / Team / Enterprise) → continue with **single-fork mode**, but mention that the registry will be on the (private-fork-eligible) fork and is fine.
-- **y** (any private projects on GitHub Free) → switch to **split-portfolio mode** (Step 2b below).
+- **y** (any private project) → switch to **split-portfolio mode** (Step 2b below).
 
 Detection of an existing setup. Either form counts as "already in split-portfolio mode". Skip Step 2b:
 
@@ -861,7 +860,9 @@ On **y**, run `gh repo edit <FORK_REPO> --enable-issues` and confirm. On **n**, 
 
 The staged and runtime leak hooks stay offline. They exempt origin identity only when local proof names origin itself (AgDR-0190). One proof path is `leak_protection.origin_verified_public` in `.claude/project-config.json`.
 
-Run the helper once while network access is available:
+When `install.layout` is `local-copy`, skip this step. The local copy has no origin to prove. Do not run the helper.
+
+Otherwise, run the helper once while network access is available:
 
 ```bash
 bash bin/record-origin-verified-public.sh
