@@ -81,7 +81,7 @@ if (has('-h', '--help')) {
 }
 
 // No terminal and no --yes: never ask and never guess (same rule as init, #2060).
-if (!process.stdin.isTTY && !has('-y', '--yes', '-i', '--interactive')) {
+if (!process.stdin.isTTY && !has('-y', '--yes', '-i', '--interactive', '--join')) {
   const missing = ['--org', '--name'].filter((flag) => !args.includes(flag));
   if (missing.length > 0) {
     fail(`no terminal, so it cannot ask. Missing flags: ${missing.join(' ')}. Pass each flag, or add --yes to accept the defaults.`, 2);
@@ -89,6 +89,20 @@ if (!process.stdin.isTTY && !has('-y', '--yes', '-i', '--interactive')) {
 }
 
 const { data, tag } = verifiedArchive();
+// A denied join must not install a CLI or change the user's PATH link.
+// Validate from a temporary extraction before writing the install prefix.
+if (has('--join')) {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'create-apexyard-'));
+  let check;
+  try {
+    const release = extract(data, tag, work);
+    const ref = args.includes('--ref') ? [] : ['--ref', tag];
+    check = spawnSync('bash', [path.join(release, 'bin', 'apexyard'), 'init', ...ref, ...args, '--dry-run'], { stdio: 'inherit', env: cliEnv() });
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+  if (check.error || check.status !== 0) finish(check, 'join check');
+}
 const prefix = path.resolve(process.env.APEXYARD_PREFIX || path.join(os.homedir(), '.local'));
 const share = path.join(prefix, 'share', 'apexyard');
 const dest = path.join(share, tag);

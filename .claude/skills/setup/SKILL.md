@@ -133,9 +133,10 @@ GitHub Issues for tracking, 1-week sprints."
 
 Read the repo state before you ask. Ask the privacy question once, and only when the state does not already answer it. GitHub does not allow a private fork of a public repo.
 
-1. Run `gh repo view "$(git remote get-url origin)" --json visibility`. Pass the `origin` URL. With no argument, gh reads the `upstream` remote first, and `apexyard init` adds an `upstream` remote.
-2. When `visibility` is `PRIVATE`, skip the question and stay in single-fork mode. A private repo already keeps registered names off the public internet. This is true for a private one-repo install.
-3. When `visibility` is `PUBLIC`, or when the read fails, ask once. A public fork and a public one-repo both show registered names. A public fork cannot be made private.
+1. When `install.layout` in `.claude/project-config.json` is `local-copy`, skip this question and skip Step 2b. The portfolio repo is already private. Continue with the rest of setup.
+2. Otherwise run `gh repo view "$(git remote get-url origin)" --json visibility`. Pass the `origin` URL. With no argument, gh reads the `upstream` remote first, and `apexyard init` adds an `upstream` remote.
+3. When `visibility` is `PRIVATE`, skip the question and stay in single-fork mode. A private repo already keeps registered names off the public internet. This is true for a private one-repo install.
+4. When `visibility` is `PUBLIC`, or when the read fails, ask once. A public fork and a public one-repo both show registered names. A public fork cannot be made private.
 
 ```
 Are any of the projects you will manage private?
@@ -859,7 +860,9 @@ On **y**, run `gh repo edit <FORK_REPO> --enable-issues` and confirm. On **n**, 
 
 The staged and runtime leak hooks stay offline. They exempt origin identity only when local proof names origin itself (AgDR-0190). One proof path is `leak_protection.origin_verified_public` in `.claude/project-config.json`.
 
-Run the helper once while network access is available:
+When `install.layout` is `local-copy`, skip this step. The local copy has no origin to prove. Do not run the helper.
+
+Otherwise, run the helper once while network access is available:
 
 ```bash
 bash bin/record-origin-verified-public.sh

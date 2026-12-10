@@ -26,6 +26,12 @@ if [ -f "$hook_dir/_lib-read-config.sh" ]; then
   origin_verified_public=$(config_get_or '.leak_protection.origin_verified_public' '')
   origin_verified_public=$(printf '%s' "$origin_verified_public" | tr -d '[:space:]')
 fi
+# Keep the framework public-class in a local copy.
+if command -v config_get >/dev/null 2>&1 && [ "$(config_get '.install.layout // empty')" = local-copy ]; then
+  source_slug=$(git config --local --get apexyard.source 2>/dev/null | sed -nE 's#^(https?://github\.com/|ssh://git@github\.com/|git@github\.com:)([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/?$#\2#p' | sed 's/\.git$//')
+  public_repos=$(printf '%s\n%s\n' "$public_repos" "${source_slug:-me2resh/apexyard}")
+fi
+
 # #1477 — snapshot the configured public list BEFORE appending upstream.
 # Origin identity exemptions may use only this proven list, a recorded
 # origin_verified_public match, or a registry public:true match.

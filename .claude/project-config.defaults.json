@@ -14,7 +14,8 @@
     "design_paths_exclude",
     "architecture_paths",
     "tracker_repo",
-    "gates"
+    "gates",
+    "install"
   ],
 
   "checks": {

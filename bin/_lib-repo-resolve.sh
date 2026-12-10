@@ -9,6 +9,10 @@ repo_resolve() {
   source "$root/.claude/hooks/_lib-read-config.sh"
   # shellcheck source=/dev/null
   source "$root/.claude/hooks/_lib-portfolio-paths.sh"
+  if [ -f "$root/.claude/hooks/_lib-ops-repo.sh" ]; then
+    # shellcheck source=/dev/null
+    . "$root/.claude/hooks/_lib-ops-repo.sh"
+  fi
   # shellcheck source=/dev/null
   source "$root/.claude/hooks/_lib-multi-repo-trace.sh"
   parsed=$(cd "$root" && _mrt_parse_registry) || return 2
