@@ -24,6 +24,12 @@ The script owns the update steps.
 The agent owns operator questions.
 Do not run the file engine or migration scripts separately during this skill.
 
+In a local copy (`install.layout: local-copy`), run `apexyard update`.
+It reads the portfolio pin. Use `--to vX.Y.Z` or `--latest` to select a
+release and write the pin for review in the portfolio repo. It keeps local
+edits and per-machine files. It refuses a remote in the local copy.
+Start a new agent session after it finishes.
+
 ## Usage
 
 Use `/update` for the stable path.

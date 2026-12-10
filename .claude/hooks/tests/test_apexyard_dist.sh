@@ -51,9 +51,9 @@ check formula-gh-before-jq bash -c 'g=$(grep -n "depends_on \"gh\"" "$1" | cut -
 mkdir -p "$sb/released"
 tar -xzf "$archive" -C "$sb/released"
 rel_cli="$sb/released/apexyard-v9.8.7/bin/apexyard"
-env -u APEXYARD_FRAMEWORK_REF /bin/bash "$rel_cli" init --org acme --name ops --dir "$sb/rel-dry" --dry-run > "$sb/rel-dry.out" 2>&1 || true
+env -u APEXYARD_FRAMEWORK_REF /bin/bash "$rel_cli" init --one-repo --org acme --name ops --dir "$sb/rel-dry" --dry-run > "$sb/rel-dry.out" 2>&1 || true
 check release-cli-default-tag grep -Fq 'Download ApexYard (v9.8.7)' "$sb/rel-dry.out"
-env -u APEXYARD_FRAMEWORK_REF /bin/bash "$rel_cli" init --org acme --name ops --dir "$sb/rel-ref" --ref dev --dry-run > "$sb/rel-ref.out" 2>&1 || true
+env -u APEXYARD_FRAMEWORK_REF /bin/bash "$rel_cli" init --one-repo --org acme --name ops --dir "$sb/rel-ref" --ref dev --dry-run > "$sb/rel-ref.out" 2>&1 || true
 check release-cli-ref-wins grep -Fq 'Download ApexYard (dev)' "$sb/rel-ref.out"
 env -u APEXYARD_FRAMEWORK_REF APEXYARD_CLI_RELEASE_TAG='v1;rm' /bin/bash "$root/bin/apexyard-init.sh" --org acme --name ops --dir "$sb/src-dry" --dry-run > "$sb/src-dry.out" 2>&1 || true
 check source-init-bad-tag-main grep -Fq 'Download ApexYard (main)' "$sb/src-dry.out"
@@ -108,7 +108,7 @@ check cli-version test "$("$bundle/bin/apexyard" --version)" = 9.8.7
 check version-alias test "$("$bundle/bin/apexyard" version)" = 9.8.7
 check version test "$(cat "$bundle/VERSION")" = "$APEXYARD_VERSION"
 check stamp grep -Fq "APEXYARD_CLI_VERSION=\"${APEXYARD_VERSION#v}\"" "$bundle/bin/apexyard"
-for file in apexyard apexyard-init.sh apexyard-update.sh apexyard-check.sh _lib-telemetry.sh _lib-repo-resolve.sh _lib-why-queue.sh; do
+for file in apexyard apexyard-init.sh apexyard-init-local.sh apexyard-copy-update.sh _lib-local-copy.sh apexyard-update.sh apexyard-check.sh _lib-telemetry.sh _lib-repo-resolve.sh _lib-why-queue.sh; do
   check "archive $file" test -f "$bundle/bin/$file"
 done
 if [ -f "$root/bin/_lib-ownership.sh" ]; then
@@ -120,7 +120,7 @@ fi
   for file in "$root/.claude/hooks/"_lib-*.sh; do
     printf './.claude/hooks/%s\n' "${file##*/}"
   done
-  for file in _lib-version.sh _lib-update-chain.sh update-files.sh _lib-ownership.sh _lib-telemetry.sh _lib-repo-resolve.sh _lib-why-queue.sh apexyard apexyard-init.sh apexyard-update.sh apexyard-check.sh; do
+  for file in _lib-version.sh _lib-update-chain.sh update-files.sh _lib-ownership.sh _lib-telemetry.sh _lib-repo-resolve.sh _lib-why-queue.sh apexyard apexyard-init.sh apexyard-init-local.sh apexyard-copy-update.sh _lib-local-copy.sh apexyard-update.sh apexyard-check.sh; do
     [ -f "$root/bin/$file" ] && printf './bin/%s\n' "$file"
   done
 } | LC_ALL=C sort > "$sb/expected"
@@ -184,7 +184,7 @@ if command -v node >/dev/null 2>&1; then
   check npm-missing-status test "$status" -eq 2
   check npm-missing-flags grep -Fq 'Missing flags: --org --name.' "$sb/npm-missing.out"
   status=0
-  (cd "$work" && node "$launcher" --org example < /dev/null) > "$sb/npm-missing.out" 2>&1 || status=$?
+  (cd "$work" && node "$launcher" --one-repo --org example < /dev/null) > "$sb/npm-missing.out" 2>&1 || status=$?
   check npm-missing-name-status test "$status" -eq 2
   check npm-missing-name grep -Fq 'Missing flags: --name.' "$sb/npm-missing.out"
   check npm-missing-no-install test ! -e "$APEXYARD_PREFIX"
@@ -193,7 +193,7 @@ if command -v node >/dev/null 2>&1; then
   printf '#!/bin/sh\n[ "$1 $2" != "repo view" ] || exit 1\necho example\n' > "$sb/tools/gh-stub"
   chmod +x "$sb/tools/gh-stub"
   status=0
-  (cd "$work" && APEXYARD_GH="$sb/tools/gh-stub" node "$launcher" --org example --name ops --dry-run < /dev/null) > "$sb/npm-init.out" 2>&1 || status=$?
+  (cd "$work" && APEXYARD_GH="$sb/tools/gh-stub" node "$launcher" --one-repo --org example --name ops --dry-run < /dev/null) > "$sb/npm-init.out" 2>&1 || status=$?
   check npm-init-status test "$status" -eq 0
   check npm-init-plan grep -Fq 'This is what will happen' "$sb/npm-init.out"
   # init clones the framework at the package tag, not at main.
@@ -205,7 +205,7 @@ if command -v node >/dev/null 2>&1; then
   check npm-no-download test ! -e "$HOME/curl-called"
   # A second run uses the installed CLI again.
   status=0
-  (cd "$work" && APEXYARD_GH="$sb/tools/gh-stub" node "$launcher" --org example --name ops --dry-run < /dev/null) > "$sb/npm-init.out" 2>&1 || status=$?
+  (cd "$work" && APEXYARD_GH="$sb/tools/gh-stub" node "$launcher" --one-repo --org example --name ops --dry-run < /dev/null) > "$sb/npm-init.out" 2>&1 || status=$?
   check npm-rerun-status test "$status" -eq 0
   # A framework repo without the package tag stops init before GitHub (fail closed).
   git init -q "$sb/framework"
@@ -213,7 +213,7 @@ if command -v node >/dev/null 2>&1; then
   printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "$HOME/gh-calls"\n[ "$1 $2" != "repo view" ] || exit 1\necho example\n' > "$sb/tools/gh-log"
   chmod +x "$sb/tools/gh-log"
   status=0
-  (cd "$work" && APEXYARD_GH="$sb/tools/gh-log" APEXYARD_FRAMEWORK_URL="$sb/framework" node "$launcher" --org example --name ops --dir "$work/ops" < /dev/null) > "$sb/npm-notag.out" 2>&1 || status=$?
+  (cd "$work" && APEXYARD_GH="$sb/tools/gh-log" APEXYARD_FRAMEWORK_URL="$sb/framework" node "$launcher" --one-repo --org example --name ops --dir "$work/ops" < /dev/null) > "$sb/npm-notag.out" 2>&1 || status=$?
   check npm-missing-tag-fails test "$status" -ne 0
   check npm-missing-tag-clone grep -Fq 'v9.8.7 not found' "$sb/npm-notag.out"
   check npm-missing-tag-no-dir test ! -e "$work/ops"

@@ -18,7 +18,8 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 unset APEXYARD_PIPX APEXYARD_COCKPIT APEXYARD_COCKPIT_SOURCE APEXYARD_COCKPIT_CMD APEXYARD_COCKPIT_TAG
 # Agent sessions export these. A test must not reach the real ops repo.
 unset APEXYARD_OPS_ROOT APEXYARD_PORTFOLIO_ROOT
-mkdir -p "$sb/fixture/.claude" "$sb/tools"
+mkdir -p "$sb/fixture/.claude/skills/status" "$sb/tools"
+printf '# Status\n' > "$sb/fixture/.claude/skills/status/SKILL.md"
 export APEXYARD_FRAMEWORK_URL="$sb/fixture" APEXYARD_FRAMEWORK_REF=v1.0.0
 export APEXYARD_GH="$sb/tools/gh" FAKE_GH_LOG="$sb/gh.log" FAKE_REMOTE="$sb/remote.git"
 cat > "$APEXYARD_GH" <<'SH'
@@ -66,7 +67,7 @@ printf 'company:\n  name: "Your Company Name"\n' > "$sb/fixture/onboarding.examp
 echo 'projects: []' > "$sb/fixture/apexyard.projects.yaml.example"
 printf 'onboarding.yaml\napexyard.projects.yaml\n' > "$sb/fixture/.gitignore"
 git -C "$sb/fixture" init -b main >/dev/null
-git -C "$sb/fixture" add -- .gitignore onboarding.example.yaml apexyard.projects.yaml.example
+git -C "$sb/fixture" add -- .gitignore onboarding.example.yaml apexyard.projects.yaml.example .claude/skills/status/SKILL.md
 git -C "$sb/fixture" commit -m fixture >/dev/null
 git -C "$sb/fixture" tag v1.0.0
 passed=0 failed=0
@@ -83,5 +84,5 @@ finish() {
   [ "$failed" -eq 0 ]
 }
 init_ops() {
-  /bin/bash "$CLI" init --org example-org --name ops --dir "$sb/ops" > "$sb/init.out" 2>&1
+  /bin/bash "$CLI" init --one-repo --org example-org --name ops --dir "$sb/ops" > "$sb/init.out" 2>&1
 }

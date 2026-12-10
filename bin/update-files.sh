@@ -93,21 +93,29 @@ overlay() {
 . "$root/bin/_lib-version.sh"
 semver() { version_valid "$1"; }
 
+# Keep recovery advice specific to the installed layout.
+# shellcheck source=.claude/hooks/_lib-read-config.sh
+source "$root/.claude/hooks/_lib-read-config.sh"
+fetch_hint='Run git fetch upstream --tags.'
+if [ "$(cd "$repo" && config_get '.install.layout')" = local-copy ]; then
+  fetch_hint='Run apexyard update.'
+fi
+
 if [ -z "$base" ]; then
   anchor="$repo/.claude/framework-version"
   overlay .claude/framework-version && fail 'Cannot read .claude/framework-version through a link. Use --base.'
   if [ ! -f "$anchor" ] && [ "$mode" = drift ]; then
     echo 'drift: no pinned version (.claude/framework-version)'; exit 1
   fi
-  [ -f "$anchor" ] || fail 'Missing .claude/framework-version. Use --base <tag>. Run git fetch upstream --tags.'
+  [ -f "$anchor" ] || fail "Missing .claude/framework-version. Use --base <tag>. $fetch_hint"
   base=$(cat "$anchor") || exit 2
   semver "$base" && [ "$(awk 'END { print NR }' "$anchor")" = 1 ] ||
     fail 'Invalid .claude/framework-version (want one line vMAJOR.MINOR.PATCH). Use --base <tag>.'
 fi
-base=$(git -C "$repo" rev-parse --verify --quiet "$base^{commit}") || fail "Cannot resolve base '$base'. Run git fetch upstream --tags."
+base=$(git -C "$repo" rev-parse --verify --quiet "$base^{commit}") || fail "Cannot resolve base '$base'. $fetch_hint"
 [ "$mode" != drift ] || target=$base
 target_name=$target
-target=$(git -C "$repo" rev-parse --verify --quiet "$target^{commit}") || fail "Cannot resolve target '$target_name'. Run git fetch upstream --tags."
+target=$(git -C "$repo" rev-parse --verify --quiet "$target^{commit}") || fail "Cannot resolve target '$target_name'. $fetch_hint"
 
 # Scratch space is outside the repo, so --plan writes nothing in it.
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/apexyard-update.XXXXXXXX") || exit 2
