@@ -1,3 +1,19 @@
+## [v6.0.1] — 2026-12-10
+
+Patch release — 3 fixes.
+
+### Fixed (fix)
+
+- (#2285) show the jq error when doctor cannot run jq — 0a6844a7
+- (#2283) show the git error when update --check cannot fetch upstream — be9cadfe
+- (#2282) start release-cli.yml as its own run so npm publish works — a7c712fa
+
+### Closes
+
+- Closes #2280
+- Closes #2281
+- Closes #2284
+
 ## [v6.0.0] — 2026-12-09
 
 Major release. Review the [upgrade guide](docs/upgrading.md#upgrading-to-v600) before you update.
