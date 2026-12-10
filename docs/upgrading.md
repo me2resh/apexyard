@@ -242,6 +242,8 @@ The override applies once. After a successful sync, the anchor is rewritten from
 | `v5.9.0-to-v5.10.0.sh` | No-op placeholder. v5.10.0 has no per-adopter file or configuration migration. | Nobody (no-op); exists so the chain walks past this hop. |
 | `v5.10.0-to-v5.10.1.sh` | No-op placeholder. v5.10.1 has no per-adopter file or configuration migration. | Nobody (no-op); exists so the chain walks past this hop. |
 | `v5.10.1-to-v6.0.0.sh` | Reports removed agent references, opencode reinstall requirements, and ownership manifest findings. Prints the [v6 guide](#upgrading-to-v600). Changes no files. | Adopters upgrading to v6.0.0. |
+| `v6.0.0-to-v6.0.1.sh` | No-op placeholder. v6.0.1 has no per-adopter file or configuration migration. | Nobody (no-op); exists so the chain walks past this hop. |
+| `v6.0.1-to-v6.1.0.sh` | Reports the file and line of each use of the four removed skill aliases. Prints the [v6.1.0 guide](#upgrading-to-v610). Changes no files. | Adopters who use `/tickets-batch`, `/spike-close`, `/prototype-close`, or `/approach`. |
 
 When a future release adds a migration, this table is the source of truth. The release PR template requires a new row here.
 
@@ -394,7 +396,7 @@ The old ticket marker location remains readable.
 
 ### Deprecated aliases and removal schedule
 
-The following aliases ship deprecated in v6.0.0. v6.1.0 removes them.
+The following aliases shipped deprecated in v6.0.0. v6.1.0 removed them. See [Upgrading to v6.1.0](#upgrading-to-v610).
 
 | Alias | Replacement |
 |-------|-------------|
@@ -419,6 +421,32 @@ HTML diagram export requires Python 3.9 or later.
 The CI docs lint check requires Node 22.
 macOS remains supported. Each release requires a manual macOS smoke run.
 See [Release smoke](release-process.md#release-smoke-before-the-cut).
+
+---
+
+## Upgrading to v6.1.0
+
+v6.1.0 removes the four deprecated skill aliases that shipped in v6.0.0.
+The skill count is now 76.
+The migration reports where your files use the old names. It changes no files.
+
+| Removed alias | Replacement |
+|---------------|-------------|
+| `/tickets-batch` | `/task --batch` |
+| `/spike-close` | `/spike --close` |
+| `/prototype-close` | `/prototype --close` |
+| `/approach` | `/tech-design` |
+
+### What to do
+
+1. Run `/update`. The migration prints the file and line of each old name.
+2. Replace each old name with its replacement command.
+3. Add `Skill(task)`, `Skill(spike)`, `Skill(prototype)`, or `Skill(tech-design)` to your skill permissions as needed.
+4. If you override `/spike`, `/prototype`, or `/task` in `custom-skills`, copy the Modes section from the framework skill into your override. Without it, `--close` and `--batch` do not route.
+
+The migration checks your agent routing files, `custom-skills`, `CLAUDE.md`, and your Claude settings files.
+In split-portfolio mode, it also checks the custom-skills folder and the agent routing file that `.claude/project-config.json` names.
+It prints locations only, because custom lines can hold private data.
 
 ---
 

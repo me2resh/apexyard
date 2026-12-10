@@ -5,13 +5,12 @@
 #   1. Routing. It reads the Modes table of /spike, /prototype and /task and
 #      routes sample argument lists with it. The flag works in any position.
 #      The table comes before step 0, so a mode never writes the marker.
-#   2. Aliases. It reads the table of each alias stub and resolves the mode
-#      file by the ops-root path and by the path relative to the stub. Both
-#      must be the same file that the sibling skill routes to.
+#   2. Aliases. v6.1.0 removed the four alias stubs. A later section checks
+#      that the alias folders are absent and that the reference no longer
+#      lists them.
 #   3. Override. It runs the real link-custom-skills.sh in a sandbox fork
-#      with custom /spike, /prototype and /task overrides. Every alias must
-#      still resolve its mode file. An override that copies the Modes
-#      section must still route.
+#      with custom /spike, /prototype and /task overrides. An override that
+#      copies the Modes section must still route.
 #   4. Bodies. When the base commit is in history, every fenced block of each
 #      mode file must equal the old skill's blocks (command-name lines aside),
 #      and the step headings must match.
@@ -92,31 +91,7 @@ for k in spike prototype task; do
   if [ "$r" -gt 0 ] && [ "$m" -gt 0 ] && [ "$r" -lt "$m" ]; then ok "$k: modes are routed before the marker step"; else bad "$k: modes are routed before the marker step ($r !< $m)"; fi
 done
 
-# --- 2. aliases -----------------------------------------------------------------
-alias_case() { # root alias sibling flag label-prefix [expected-mode-file]
-  local root=$1 alias=$2 sib=$3 flag=$4 pre=$5 fixed=${6-}
-  local stub="$root/.claude/skills/$alias/SKILL.md" row opsp relp args want
-  [ -f "$stub" ] || { bad "$pre$alias: stub exists"; return; }
-  row=$(table_after "$stub" "<!-- skill-modes:alias" | head -n 1)
-  IFS=$'\t' read -r opsp relp args <<< "$row"
-  if [ -n "$fixed" ]; then want=$fixed; else want=$(route "$root/.claude/skills/$sib" "$flag"); fi
-  [ -n "$opsp" ] && [ -f "$root/$opsp" ] && ok "$pre$alias: ops-root path resolves ($opsp)" || bad "$pre$alias: ops-root path resolves ('$opsp')"
-  [ -n "$relp" ] && [ -f "$root/.claude/skills/$alias/$relp" ] && ok "$pre$alias: relative path resolves ($relp)" || bad "$pre$alias: relative path resolves ('$relp')"
-  if [ -n "$opsp" ] && [ -n "$relp" ] && [ "$root/$opsp" -ef "$root/.claude/skills/$alias/$relp" ]; then ok "$pre$alias: both paths are one file"; else bad "$pre$alias: both paths are one file"; fi
-  [ "$opsp" = "$want" ] && ok "$pre$alias: same mode file as /$sib $flag" || bad "$pre$alias: same mode file as /$sib $flag ('$opsp' vs '$want')"
-  case "$args" in "$flag \$ARGUMENTS") ok "$pre$alias: passes $flag and its arguments" ;; *) bad "$pre$alias: passes $flag and its arguments ('$args')" ;; esac
-}
-alias_case "$ROOT" spike-close spike --close ""
-alias_case "$ROOT" prototype-close prototype --close ""
-alias_case "$ROOT" tickets-batch task --batch ""
-for a in spike-close:spike prototype-close:prototype tickets-batch:task; do
-  al=${a%%:*}; sib=${a##*:}; f="$SK/$al/SKILL.md"
-  [ "$(fm_value "$f" name)" = "$al" ] && ok "$al: name matches" || bad "$al: name matches"
-  case "$(fm_value "$f" description)" in "Deprecated alias for "*) ok "$al: description says deprecated alias" ;; *) bad "$al: description says deprecated alias" ;; esac
-  has "$f" "Note: /$al is deprecated." "$al: prints a deprecation note"
-  has "$f" "v6.1.0 removes" "$al: names the removal release"
-  has "$f" "needs a Skill($sib) permission" "$al: notes the permission for the new command"
-done
+# --- 2. aliases are gone (v6.1.0 removed them; see section 5) ---------------------
 
 # --- 3. override (runs the real link-custom-skills.sh) ----------------------------
 HOOKS="$ROOT/.claude/hooks"
@@ -133,7 +108,7 @@ if [ -f "$HOOKS/link-custom-skills.sh" ] && [ -f "$HOOKS/_lib-ops-root.sh" ]; th
     printf '# ideas\n' > projects/ideas-backlog.md
     for f in link-custom-skills.sh _lib-portfolio-paths.sh _lib-read-config.sh _lib-ops-root.sh; do cp "$HOOKS/$f" .claude/hooks/; done
     cp "$ROOT/.claude/project-config.defaults.json" .claude/
-    for d in spike prototype task spike-close prototype-close tickets-batch _lib-modes; do cp -R "$SK/$d" .claude/skills/; done
+    for d in spike prototype task _lib-modes; do cp -R "$SK/$d" .claude/skills/; done
   )
   for k in spike prototype task; do
     mkdir -p "$priv/custom-skills/$k"
@@ -145,10 +120,6 @@ if [ -f "$HOOKS/link-custom-skills.sh" ] && [ -f "$HOOKS/_lib-ops-root.sh" ]; th
   ( cd "$sb" && APEXYARD_OPS_DISABLE_PIN=1 bash .claude/hooks/link-custom-skills.sh >/dev/null 2>&1 )
   if [ -L "$sb/.claude/skills/task" ] && [ -d "$sb/.claude/skill-framework-bak/task" ]; then
     ok "override: link-custom-skills.sh replaced /task and moved the framework copy"
-    # The spike and prototype overrides have no Modes section; the aliases must still work.
-    alias_case "$sb" spike-close spike --close "override: " ".claude/skills/_lib-modes/spike-close.md"
-    alias_case "$sb" prototype-close prototype --close "override: " ".claude/skills/_lib-modes/prototype-close.md"
-    alias_case "$sb" tickets-batch task --batch "override: "
     got=$(route "$sb/.claude/skills/task" --priority P1 --batch ./b.md)
     [ "$got" = "$tf" ] && [ -f "$sb/$got" ] && ok "override: a /task override with the Modes section still routes --batch" || bad "override: a /task override with the Modes section still routes --batch ('$got')"
   else
@@ -208,8 +179,9 @@ n=$(grep -cE "(skills/ +# |\| \`\.claude/skills/\` \| )$actual slash commands" "
 for f in .claude/rules/skill-first.md .claude/rules/loop-mode.md; do
   if grep -qE '[0-9]+ slash commands' "$ROOT/$f"; then bad "$f quotes no skill count"; else ok "$f quotes no skill count"; fi
 done
-for a in spike-close prototype-close tickets-batch; do
-  check "reference marks /$a deprecated" grep -qE "^\| \`/$a\` \| Deprecated alias for " "$ref"
+for a in spike-close prototype-close tickets-batch approach; do
+  [ ! -e "$SK/$a" ] && ok "alias /$a is removed" || bad "alias /$a is removed"
+  if grep -qF "| \`/$a\` |" "$ref"; then bad "reference no longer lists /$a"; else ok "reference no longer lists /$a"; fi
 done
 agdr="$ROOT/docs/agdr/AgDR-0302-skill-modes-and-alias-stubs.md"
 has "$agdr" "The aliases ship deprecated in v6.0.0. v6.1.0 removes them." "AgDR-0302 names the removal release"
