@@ -1,6 +1,6 @@
-## [v6.1.0] — 2026-12-10
+## [v6.1.0] — 2026-12-11
 
-Minor release — 1 feature, 3 improvements.
+Minor release — 1 feature, 4 improvements.
 
 ### Added (feat)
 
@@ -8,6 +8,7 @@ Minor release — 1 feature, 3 improvements.
 
 ### Changed (refactor / chore / docs)
 
+- (#2298) run the release smoke on the single-repo layout — bad8f12b
 - (#2294) remove the four deprecated skill aliases — 7768903b
 - (#2293) add the harness map — 25e57865
 - (#2290) correct the private-fork claim and read the repo first — 49fdbc5b
@@ -19,6 +20,7 @@ Minor release — 1 feature, 3 improvements.
 ### Closes
 
 - Closes #2272
+- Closes #2297
 
 ## [v6.0.1] — 2026-12-10
 
