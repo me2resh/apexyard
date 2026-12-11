@@ -176,7 +176,7 @@ _leak_visibility_lookup_uses_override() {
 # Return 0 when slug is public-class (must always scan).
 _leak_slug_is_public_class() {
   local slug="$1" known upstream_url upstream_slug registry entry repo
-  local hook_dir root configured resolved current_public line
+  local hook_dir root configured resolved current_public line source_slug
 
   root=$(git rev-parse --show-toplevel 2>/dev/null) || return 1
   hook_dir="$root/.claude/hooks"
@@ -188,6 +188,12 @@ _leak_slug_is_public_class() {
     configured=$(config_get '.leak_protection.public_framework_repos[]' 2>/dev/null || true)
     [ -n "$configured" ] && known="$configured"
   fi
+  # Keep the framework public-class in a local copy.
+  if command -v config_get >/dev/null 2>&1 && [ "$(config_get '.install.layout // empty')" = local-copy ]; then
+    source_slug=$(git config --local --get apexyard.source 2>/dev/null | sed -nE 's#^(https?://github\.com/|ssh://git@github\.com/|git@github\.com:)([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/?$#\2#p' | sed 's/\.git$//')
+    known=$(printf '%s\n%s\n' "$known" "${source_slug:-me2resh/apexyard}")
+  fi
+
   while IFS= read -r line; do
     [ -n "$line" ] || continue
     line=$(printf '%s' "$line" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')

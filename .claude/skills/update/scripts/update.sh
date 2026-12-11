@@ -7,6 +7,12 @@ set -uo pipefail
 script_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd) || exit 2
 root=${APEXYARD_UPDATE_ROOT:-$(git rev-parse --show-toplevel)} || exit 2
 
+# Hand off before the old-layout upstream and dirty-tree checks.
+source "$script_root/.claude/hooks/_lib-read-config.sh"
+if [ "$(cd "$root" && config_get '.install.layout')" = local-copy ]; then
+  exec bash "$script_root/bin/apexyard-copy-update.sh" "$@"
+fi
+
 # Choices use flags in the harness and stdin only at a terminal.
 DECISION_IDS=()
 DECISION_VALUES=()

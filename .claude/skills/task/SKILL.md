@@ -48,7 +48,6 @@ The mode file is in `.claude/skills/_lib-modes/`, not in this skill's directory.
 
 Batch mode keeps every behaviour of the old `/tickets-batch` skill: mixed ticket types, the 2 to 20 limit, one batch confirmation, and partial-failure handling.
 The optional `--project`, `--priority`, `--parent`, and `--labels` flags prefill the shared questions. They can come before or after `--batch`.
-`/tickets-batch` still works as a deprecated alias that reads the same mode file.
 
 If no word in `$ARGUMENTS` is a flag in the table, run the process below.
 
@@ -88,6 +87,8 @@ Which project is this task for?
 ```
 
 If no projects are registered, ask for the repo in `owner/repo` format.
+
+When `install.layout` is `local-copy` and this ticket is for the ops repo, resolve the slug with `ops_repo` from `.claude/hooks/_lib-ops-repo.sh`. Pass that slug to `tracker_create`. If `ops_repo` returns 1, stop and ask for `owner/repo`. Do not call ambient `gh`.
 
 ### 2. Parse or ask for the title
 

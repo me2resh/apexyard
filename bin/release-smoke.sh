@@ -42,7 +42,9 @@ install_stage() {
   check 'install: stamp package' bash "$root/bin/stamp-packaging.sh" v0.0.0-smoke "$sb/dist" || return 1
   check 'install: pack tarball' pack || return 1
   check 'install: install local tarball offline' npm install --offline --ignore-scripts --no-audit --no-fund --prefix "$sb/npm" "$sb/dist/create-apexyard-0.0.0-smoke.tgz" || return 1
-  check 'install: run packed launcher' "$sb/npm/node_modules/.bin/create-apexyard" --org example-org --name ops --dir "$sb/ops" --ref "$APEXYARD_FRAMEWORK_REF" --yes || return 1
+  # The default init is the local-copy layout (#2288), which has its own
+  # tests. This smoke checks the single-repo layout, so ask for it.
+  check 'install: run packed launcher' "$sb/npm/node_modules/.bin/create-apexyard" --one-repo --org example-org --name ops --dir "$sb/ops" --ref "$APEXYARD_FRAMEWORK_REF" --yes || return 1
   check 'install: expected files' expected_files || return 1
   check 'install: version stamp' test "$(cat "$sb/ops/.claude/framework-version")" = "$(git -C "$sb/candidate" describe --tags --always)" || return 1
   check 'install: hook wiring' wiring "$sb/ops" || return 1

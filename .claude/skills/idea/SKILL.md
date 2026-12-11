@@ -183,7 +183,9 @@ Single-fork adopters (no `portfolio` block) and adopters with no override fall s
 
 **Backward-compat fallback**: if `portfolio_resolve_template` returns empty (template file missing, partial adopter setup), fall back to the inline heredoc body below and print a one-line WARN on stderr (`WARN: tickets/idea.md template missing, using inline fallback`).
 
-Substitute the gathered values into the resolved template (or the fallback heredoc below), then create with the `enhancement` and `idea` labels (creating the labels if needed):
+Substitute the gathered values into the resolved template (or the fallback heredoc below), then create with the `enhancement` and `idea` labels (creating the labels if needed).
+
+When `install.layout` is `local-copy`, this tracking issue is an ops ticket. Resolve the slug with `ops_repo` from `.claude/hooks/_lib-ops-repo.sh` and pass `--repo` with that slug. If `ops_repo` returns 1, stop and ask for `owner/repo`. Do not call ambient `gh`. In other layouts, the command below stays as written.
 
 ```bash
 gh issue create \

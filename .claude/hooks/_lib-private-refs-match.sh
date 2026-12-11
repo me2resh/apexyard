@@ -46,7 +46,7 @@ private_refs_match_init() {
   PRIVATE_REFS_REGISTRY_REL=""
 
   local root hook_dir registry origin_url known_public_repos
-  local origin_verified_public upstream_url configured
+  local origin_verified_public upstream_url configured source_slug
   local registry_parsed registry_parse_rc current_public entry
   local resolved_registry
 
@@ -82,6 +82,12 @@ private_refs_match_init() {
     [ -n "$configured" ] && known_public_repos="$configured"
     origin_verified_public=$(config_get_or '.leak_protection.origin_verified_public' '')
     origin_verified_public=$(printf '%s' "$origin_verified_public" | tr -d '[:space:]')
+  fi
+
+  # Keep the framework public-class in a local copy.
+  if command -v config_get >/dev/null 2>&1 && [ "$(config_get '.install.layout // empty')" = local-copy ]; then
+    source_slug=$(git config --local --get apexyard.source 2>/dev/null | sed -nE 's#^(https?://github\.com/|ssh://git@github\.com/|git@github\.com:)([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/?$#\2#p' | sed 's/\.git$//')
+    known_public_repos=$(printf '%s\n%s\n' "$known_public_repos" "${source_slug:-me2resh/apexyard}")
   fi
 
   upstream_url=$(git remote get-url upstream 2>/dev/null || true)
@@ -330,6 +336,8 @@ private_refs_write_prefilter() {
     fi
   done
   [ -s "$out" ] || return 1
+  # Match ASCII bytes in the C locale.
+  # shellcheck disable=SC2018,SC2019
   LC_ALL=C tr 'A-Z' 'a-z' < "$out" > "$out.lc" || return 2
   mv "$out.lc" "$out" || return 2
   return 0

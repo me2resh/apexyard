@@ -19,7 +19,7 @@ chmod +x "$APEXYARD_CURL"
 run_init() {
   local label=$1
   shift
-  FAKE_REMOTE="$sb/$label.git" /bin/bash "$CLI" init --org private-org --name private-repo \
+  FAKE_REMOTE="$sb/$label.git" /bin/bash "$CLI" init --one-repo --org private-org --name private-repo \
     --dir "$sb/$label" "$@" > "$sb/$label.out" 2>&1
 }
 check 'default init succeeds' run_init default
