@@ -719,7 +719,7 @@ ps -ax -o pid,stat,command | grep -i claude
 ```
 
 Look for two `claude` processes with the same session id, where one is in state `T` (stopped).
-A session that was not resumed may not show its id on the command line. Then look for an older `claude` process in state `T` that was started from the same folder.
+If you did not resume the session, its id may not show on the command line. Then look for an older `claude` process in state `T` that runs in the same folder.
 End the stopped process with `kill <pid>`. Then send a new prompt in the resumed session.
 
 ### Workflows feel too heavy for my team
