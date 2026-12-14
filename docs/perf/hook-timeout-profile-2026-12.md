@@ -59,22 +59,27 @@ A timeout is rounded up to a tidy value.
 | Entry | Slowest p95 | 5 x p95 | Floor | Chosen timeout |
 |-------|-------------|---------|-------|----------------|
 | PreToolUse `block-forged-menu-approval.sh` | 29 | 145 | 10000 | 10 seconds |
-| PreToolUse `require-migration-ticket.sh` | 1802 | 9010 | 10000 | 10 seconds |
+| PreToolUse `require-migration-ticket.sh` | 1802 | 9010 | 10000 | 60 seconds (network) |
 | PreToolUse `detect-role-trigger.sh` | 39 | 195 | 10000 | 10 seconds |
 | PreToolUse `warn-review-marker-write.sh` | 146 | 730 | 10000 | 10 seconds |
 | UserPromptSubmit `detect-role-trigger.sh` | 23 | 115 | 10000 | 10 seconds |
 | UserPromptSubmit `detect-skill-intent.sh` | 19 | 95 | 10000 | 10 seconds |
 | PostToolUse `record-menu-approval.sh` | 65 | 325 | 10000 | 10 seconds |
 | PostToolUse `auto-code-review.sh` | 110 | 550 | 10000 | 10 seconds |
-| PostToolUse `warn-stale-review-markers.sh` | 115 | 575 | 10000 | 10 seconds |
+| PostToolUse `warn-stale-review-markers.sh` | 115 | 575 | 10000 | 30 seconds (network) |
 | PostToolUse `warn-unqualified-review-marker.sh` (2 entries) | 22 | 110 | 10000 | 10 seconds |
 | PostToolUse `maintain-docs-index.sh` | 67 | 335 | 10000 | 10 seconds |
 | PostToolUse `inject-project-context.sh` (was 3 seconds) | 29 | 145 | 10000 | 10 seconds |
 | SessionStart `dispatch-session-start.sh` | 873 | 4365 | 10000 | 30 seconds |
 
-### Network hook
+### Network hooks
 
-`dispatch-session-start.sh` is the only hook of these that can use the network.
+Three hooks of these can use the network. Each gets more than the 10 second floor.
+
+- `require-migration-ticket.sh` looks up the active ticket in the tracker (`_lib-tracker.sh`) when the target is a migration file. The lookup has no time limit of its own. This hook has no `onFailure`, so a timeout lets the write through. The 60 second value gives a slow tracker time to answer, so the gate can still block. It is still far below the 600 second default.
+- `warn-stale-review-markers.sh` looks up the PR on the forge after a push. It is advisory. The value is 30 seconds.
+- `dispatch-session-start.sh` is described below.
+
 It runs `check-upstream-drift.sh`, which calls `git fetch` under a 3 second watchdog.
 The measured p95 is for a run where the fetch was cached or fast.
 A slow network adds up to the watchdog limit to the wall time of the dispatcher.

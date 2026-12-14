@@ -37,7 +37,7 @@ check_file() {
     | .value[] | (.matcher // "-") as $matcher
     | .hooks[] | select(.type == "command")
     | select((.timeout | type) != "number" or .timeout < 10)
-    | "\($event) matcher=\($matcher) script=\(.command | capture("(?<s>[A-Za-z0-9_.-]+\\.sh)[^A-Za-z0-9_.-]*$") | .s // "?") timeout=\(.timeout // "unset")"
+    | "\($event) matcher=\($matcher) script=\((.command | capture("(?<s>[A-Za-z0-9_.-]+\\.sh)[^A-Za-z0-9_.-]*$") | .s) // "?") timeout=\(.timeout // "unset")"
   ' "$1")
   if [ -n "$bad" ]; then
     printf '%s\n' "$bad"

@@ -49,7 +49,7 @@ A fork is allowed only when the facts the agent needs are not yet in a file (and
 
 Run a simple, bounded file check in the main session. Do not send it to a background agent.
 Examples: a grep, a character scan, a count, a schema lookup.
-Put a `timeout` on the command, for example `timeout 60 grep ...`.
+Bound the command in time. Use the `timeout` parameter of the shell tool, or `timeout 60 grep ...` where GNU coreutils is installed (stock macOS has no `timeout` command).
 A background agent costs a spawn and can stall without output. An inline check returns at once or fails at the limit.
 
 ## Limit the wait on a background agent
