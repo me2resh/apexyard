@@ -1226,10 +1226,21 @@ if bash "$C/bin/sync-agy-adapter.sh" > "$TMPROOT/sync-c.out" 2>&1 && bash "$C/bi
 else
   bad "C5 real settings sync" "$(cat "$TMPROOT/sync-c.out")"
 fi
-want_budget=$(bash "$C/harness-adapters/agy/agy-hook.sh" --budget PreToolUse Write)
+# The generator sets the catch-all timeout to the budget of the slowest gated
+# tool (bin/sync-agy-adapter.sh, generate). Compute the same maximum here, so
+# the check does not depend on which tool is slowest today.
+want_budget=0
+want_tool=""
+for c6_tool in Bash Write Edit MultiEdit; do
+  c6_secs=$(bash "$C/harness-adapters/agy/agy-hook.sh" --budget PreToolUse "$c6_tool")
+  if [ "$c6_secs" -gt "$want_budget" ]; then
+    want_budget="$c6_secs"
+    want_tool="$c6_tool"
+  fi
+done
 jq -e --argjson t "$want_budget" '.apexyard.PreToolUse[0].matcher == ".*" and .apexyard.PreToolUse[0].hooks[0].timeout == $t and $t > 30' \
   "$C/.agents/hooks.json" >/dev/null \
-  && ok "C6 catch-all timeout is the Write budget (${want_budget} s), above the 30 s agy default" || bad "C6 timeout" "$(cat "$C/.agents/hooks.json")"
+  && ok "C6 catch-all timeout is the slowest gated tool budget (${want_tool}, ${want_budget} s), above the 30 s agy default" || bad "C6 timeout" "$(cat "$C/.agents/hooks.json")"
 run_wrapper "$C" PreToolUse "$(p_tool send_command_input "$C")"
 expect_decision "C6b real fork: send_command_input gets deny" deny "keystrokes"
 

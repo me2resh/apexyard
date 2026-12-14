@@ -706,6 +706,22 @@ Run Claude Code from inside your fork of apexyard, the ops repository. Claude Co
 
 Check that the role file exists in the expected path under `roles/`.
 
+### A resumed session stalls with no hook running
+
+A session can show "running UserPromptSubmit hooks" or a subagent can show "Running shell commands" for minutes, while no hook process exists.
+An older Claude Code process that you suspended with Ctrl+Z can cause this.
+It can hold the same session id as the resumed session.
+
+Check for two processes with the same session id:
+
+```bash
+ps -ax -o pid,stat,command | grep -i claude
+```
+
+Look for two `claude` processes with the same session id, where one is in state `T` (stopped).
+If you did not resume the session, its id may not show on the command line. Then look for an older `claude` process in state `T` that runs in the same folder.
+End the stopped process with `kill <pid>`. Then send a new prompt in the resumed session.
+
 ### Workflows feel too heavy for my team
 
 Edit `onboarding.yaml` to disable stages:
