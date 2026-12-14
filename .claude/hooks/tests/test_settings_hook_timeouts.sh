@@ -86,4 +86,36 @@ case "$out" in
   *) fail "negative check: output did not name the entry: $out" ;;
 esac
 
+# Part 2c: an entry whose command does not end in a .sh name (the "*"
+# shell-alias wildcard ends in --shell-alias-only) must still be reported.
+jq '(.hooks.PreToolUse[] | select(.matcher == "*") | .hooks[0]) |= del(.timeout)' "$SETTINGS" >"$TMP_DIR/wildcard.json"
+if out=$(check_file "$TMP_DIR/wildcard.json"); then
+  fail "negative check: a copy with the wildcard entry timeout removed passed"
+fi
+case "$out" in
+  *"matcher=*"*"timeout=unset"*) PASS=$((PASS + 1)); echo "PASS: an entry that does not end in a .sh name is still reported" ;;
+  *) fail "negative check: output did not name the wildcard entry: $out" ;;
+esac
+
+# Part 3: network hooks keep their longer timeouts (docs/perf/hook-timeout-profile-2026-12.md).
+# require-migration-ticket.sh has no onFailure, so a short timeout would let a
+# migration write through while the tracker lookup is still running.
+min_timeout() {
+  jq -r --arg s "$1" '
+    [.hooks | to_entries[] | .value[] | .hooks[]
+     | select(.type == "command" and (.command | test("/" + $s)))
+     | .timeout] | min // "none"' "$SETTINGS"
+}
+for pair in "require-migration-ticket.sh:60" "warn-stale-review-markers.sh:30" "dispatch-session-start.sh:30"; do
+  script=${pair%%:*}
+  want=${pair##*:}
+  got=$(min_timeout "$script")
+  case "$got" in
+    ''|*[!0-9]*) fail "$script: no numeric timeout found (got $got)" ;;
+  esac
+  [ "$got" -ge "$want" ] || fail "$script: timeout $got is under the network floor of $want"
+  PASS=$((PASS + 1))
+  echo "PASS: $script timeout $got >= $want"
+done
+
 echo "Results: $PASS passed, 0 failed"
