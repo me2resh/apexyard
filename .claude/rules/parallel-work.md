@@ -45,6 +45,19 @@ When you spawn an agent (via `/fan-out` or a single `Agent` call), the default i
 
 A fork is allowed only when the facts the agent needs are not yet in a file (and cannot be written into a brief). Forks inherit the parent's full context. The 2026-10-10 baseline measured 430k median / 581k max first-turn tokens, so forks are the expensive path.
 
+## Quick checks run inline
+
+Run a simple, bounded file check in the main session. Do not send it to a background agent.
+Examples: a grep, a character scan, a count, a schema lookup.
+Bound the command in time. Use the `timeout` parameter of the shell tool, or `timeout 60 grep ...` where GNU coreutils is installed (stock macOS has no `timeout` command).
+A background agent costs a spawn and can stall without output. An inline check returns at once or fails at the limit.
+
+## Limit the wait on a background agent
+
+Do not wait on a background agent for more than 10 minutes with no new output.
+When the limit passes, check on the agent. Read its output file or ask it for status.
+If it shows no progress, stop it. Then do the work inline, or spawn a fresh agent with a smaller brief.
+
 ## Self-check before responding
 
 Before answering a multi-item user request, scan your planned response for:
