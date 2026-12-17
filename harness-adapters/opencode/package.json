@@ -15,8 +15,8 @@
     "tar": "^8.0.2"
   },
   "devDependencies": {
-    "@opencode/plugin": "^2.4.4",
-    "@types/node": "^26.6.11",
+    "@opencode/plugin": "^2.5.1",
+    "@types/node": "^26.6.12",
     "typescript": "^7.0.2"
   },
   "engines": {

@@ -48,7 +48,7 @@ The prose menus below are fallbacks only when the harness lacks `AskUserQuestion
 Three input paths, tried in order:
 
 1. **Full GitHub PR-comment URL** in `$ARGUMENTS` (e.g. `https://github.com/me2resh/apexyard/pull/296#discussion_r123456789`). Parse the owner/repo, PR number, and comment ID. Fetch the comment body via `gh api`.
-2. **`--pr <N>`** in `$ARGUMENTS`. Use that PR number. Resolve owner/repo from the current git remote (`gh repo view --json nameWithOwner`).
+2. **`--pr <N>`** in `$ARGUMENTS`. Use that PR number. When `install.layout` is `local-copy`, ask for `owner/repo`. Do not call ambient `gh repo view`. In other layouts, resolve owner/repo from the current git remote (`gh repo view --json nameWithOwner`).
 3. **Otherwise**, find the open PR for the current branch via `gh pr view --json number,headRefName,headRepository`. If no open PR, ask:
 
    ```

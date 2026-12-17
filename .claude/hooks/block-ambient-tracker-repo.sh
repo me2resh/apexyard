@@ -5,7 +5,37 @@
 
 INPUT=$(cat)
 COMMAND=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null)
-[ -n "$COMMAND" ] || exit 0
+if [ -z "$COMMAND" ]; then
+  hook_dir=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
+  if [ -r "$hook_dir/_lib-ops-root.sh" ]; then
+    # shellcheck source=/dev/null
+    . "$hook_dir/_lib-ops-root.sh"
+    root=$(resolve_ops_root "$PWD")
+    if [ -n "$root" ] && grep -Eq '"layout"[[:space:]]*:[[:space:]]*"local-copy"' "$root/.claude/project-config.json" 2>/dev/null; then
+      echo "BLOCKED: cannot parse the command for local copy $root. Restore jq and check $root/.claude/project-config.json." >&2
+      exit 2
+    fi
+  fi
+  exit 0
+fi
+
+# Avoid ops-root/config setup for commands with no possible gh word. Check
+# raw text and Bash's continuation-free view; uncertainty takes the full path.
+GH_WORD_PATTERN="(^|[^[:alnum:]_])['\"\\\\]*g['\"\\\\]*h['\"\\\\]*([[:space:]]|$)"
+if ! printf '%s\n' "$COMMAND" | LC_ALL=C grep -qE "$GH_WORD_PATTERN"; then
+  case "$COMMAND" in
+    *$'\\\n'*)
+      gh_joined=$(printf '%s\n' "$COMMAND" | LC_ALL=C awk '{ if (sub(/\\$/, "")) printf "%s", $0; else print }')
+      # A failed join must not turn an unknown command into an allowance.
+      if [ -n "$gh_joined" ] && ! printf '%s\n' "$gh_joined" | LC_ALL=C grep -qE "$GH_WORD_PATTERN" \
+        && ! printf '%s\n' "$COMMAND" | LC_ALL=C awk '/#/ { print; next } { if (sub(/\\$/, "")) printf "%s", $0; else print }' \
+          | LC_ALL=C grep -qE "$GH_WORD_PATTERN"; then
+        exit 0
+      fi
+      ;;
+    *) exit 0 ;;
+  esac
+fi
 
 # The shared allowlist keeps executable command words visible. If it cannot
 # classify the command, the scanner returns raw text and the gate fails closed.
@@ -41,7 +71,7 @@ _batr_join_continuations() {
         return 1
       fi
       [ "$c" = "$quote" ] && [ $((bs % 2)) -eq 0 ] && quote=""
-      if [ "$quote" = '"' ] && [ "$c" = '\' ]; then bs=$((bs + 1)); else bs=0; fi
+      if [ "$quote" = '"' ] && [ "$c" = "\\" ]; then bs=$((bs + 1)); else bs=0; fi
       out="$out$c"
       continue
     fi
@@ -50,7 +80,7 @@ _batr_join_continuations() {
       bs=0
       continue
     fi
-    if [ "$c" = '\' ]; then
+    if [ "$c" = "\\" ]; then
       bs=$((bs + 1))
     else
       { [ "$c" = "'" ] || [ "$c" = '"' ]; } && [ $((bs % 2)) -eq 0 ] && quote="$c"
@@ -68,6 +98,7 @@ case "$SCAN_COMMAND" in
     if [ "${#SCAN_COMMAND}" -gt 2048 ]; then
       JOIN_UNMODELLED=1
     else
+      # shellcheck disable=SC2016
       case "$SCAN_COMMAND" in
         *'#'* | *'<<'* | *'$('* | *'${'* | *'`'* | *"\$'"*) JOIN_UNMODELLED=1 ;;
         *)
@@ -81,6 +112,144 @@ case "$SCAN_COMMAND" in
     fi
     ;;
 esac
+
+# Read literal shell words without executing substitutions.
+_batr_has_repo() {
+  LC_ALL=C awk '
+    function word() {
+      if (!started) return
+      if (stop) return
+      if (want) {
+        if (token != "" && token !~ /^-/ && token !~ /[$`]/) found=1
+        want=0
+      }
+      if (token == "--") stop=1
+      if (token == "--repo" || token == "-R") want=1
+      if (token ~ /^-R[^=].+/ && token !~ /[$`]/) found=1
+      if (token ~ /^(--repo|-R)=.+/ && token !~ /[$`]/) {
+        value=token
+        sub(/^[^=]*=/, "", value)
+        if (value !~ /^-/) found=1
+      }
+      token=""; started=0
+    }
+    {
+      for (i=1; i<=length($0); i++) {
+        c=substr($0,i,1)
+        if (escape) { token=token c; escape=0; continue }
+        if (c == "\\" && quote != sprintf("%c",39)) { escape=1; started=1; continue }
+        if (quote != "") {
+          if (c == quote) quote=""
+          else token=token c
+          continue
+        }
+        if (c == "\"" || c == sprintf("%c",39)) { quote=c; started=1; continue }
+        if (c == "#" && !started) break
+        if (c ~ /[[:space:]]/) { word(); continue }
+        token=token c; started=1
+      }
+      word()
+    }
+    END { if (quote != "" || escape || !found) exit 1 }
+  '
+}
+
+# Guard local copies before the legacy issue/pr filter.
+LOCAL_OPS_ROOT=""
+if [ -r "$HOOK_DIR/_lib-ops-root.sh" ]; then
+  # shellcheck source=/dev/null
+  . "$HOOK_DIR/_lib-ops-root.sh"
+  LOCAL_OPS_ROOT=$(resolve_ops_root "$PWD")
+fi
+if [ -z "$LOCAL_OPS_ROOT" ] && command -v resolve_ops_root >/dev/null 2>&1 && [ -r "$HOOK_DIR/_lib-pr-repo.sh" ]; then
+  # shellcheck source=/dev/null
+  . "$HOOK_DIR/_lib-pr-repo.sh"
+  cd_target=$(pr_cmd_cd_target "$COMMAND")
+  [ -z "$cd_target" ] || LOCAL_OPS_ROOT=$(resolve_ops_root "$cd_target")
+fi
+if [ -n "$LOCAL_OPS_ROOT" ] && [ ! -r "$HOOK_DIR/_lib-read-config.sh" ] \
+  && grep -Eq '"layout"[[:space:]]*:[[:space:]]*"local-copy"' "$LOCAL_OPS_ROOT/.claude/project-config.json" 2>/dev/null; then
+  echo "BLOCKED: restore $HOOK_DIR/_lib-read-config.sh. Use --repo <portfolio.repo> after repairing the config reader." >&2
+  exit 2
+fi
+if [ -n "$LOCAL_OPS_ROOT" ] && [ -r "$HOOK_DIR/_lib-read-config.sh" ]; then
+  # shellcheck source=/dev/null
+  . "$HOOK_DIR/_lib-read-config.sh"
+  LOCAL_OPS_ROOT=$(cd "$LOCAL_OPS_ROOT" && pwd -P)
+  _CONFIG_ROOT_CACHE=$LOCAL_OPS_ROOT
+  _CONFIG_ROOT_CACHE_SET=1
+  local_layout=$(config_get '.install.layout // empty' 2>/dev/null)
+  if [ "$local_layout" = local-copy ] \
+    || grep -Eq '"layout"[[:space:]]*:[[:space:]]*"local-copy"' "$LOCAL_OPS_ROOT/.claude/project-config.json" 2>/dev/null; then
+    # Use the shared leading-cd parser used by the PR guards.
+    if [ ! -r "$HOOK_DIR/_lib-pr-repo.sh" ]; then
+      echo "BLOCKED: restore $HOOK_DIR/_lib-pr-repo.sh to resolve the local-copy command directory." >&2
+      exit 2
+    fi
+    # shellcheck source=/dev/null
+    . "$HOOK_DIR/_lib-pr-repo.sh"
+    command_dir=$(pwd -P)
+    cd_target=$(pr_cmd_cd_target "$COMMAND")
+    unknown=0
+    if [ "$local_layout" != local-copy ] || ! jq -e 'type == "object"' "$LOCAL_OPS_ROOT/.claude/project-config.json" >/dev/null 2>&1 \
+      || ! bash -n -c "$COMMAND" 2>/dev/null; then
+      unknown=1
+    fi
+    if [ -n "$cd_target" ]; then
+      command_dir=$(cd "$cd_target" 2>/dev/null && pwd -P) || unknown=1
+    elif printf '%s' "$COMMAND" | grep -qE '^[[:space:]]*cd[[:space:]]'; then
+      unknown=1
+    fi
+    remotes=$(git -C "$LOCAL_OPS_ROOT" remote 2>/dev/null) || unknown=1
+    gh_env=0
+    if [ -n "${GH_REPO+x}" ] || printf '%s' "$COMMAND" | grep -qE '(^|[^[:alnum:]_])GH_REPO[[:space:]]*='; then
+      gh_env=1
+    fi
+    unsafe=0
+    [ "$gh_env" -eq 0 ] || unsafe=1
+    case "$command_dir/" in
+      "$LOCAL_OPS_ROOT/"*) [ -z "$remotes" ] || unsafe=1 ;;
+    esac
+    [ "$unknown" -eq 0 ] && [ "$local_layout" = local-copy ] || unsafe=1
+    if [ "$unsafe" -eq 1 ]; then
+      local_block=0
+      local_command=$COMMAND
+      if [ "$JOIN_UNMODELLED" -eq 0 ]; then
+        local_command=$(_batr_join_continuations "$COMMAND") || unknown=1
+      fi
+      while IFS= read -r raw_segment; do
+        segment=$raw_segment
+        if command -v scrub_bash_command >/dev/null 2>&1; then
+          segment=$(scrub_bash_command "$raw_segment")
+        fi
+        if ! printf '%s' "$segment" | LC_ALL=C grep -qE "(^|[^[:alnum:]_])['\"\\\\]*g['\"\\\\]*h['\"\\\\]*([[:space:]]|$)"; then
+          continue
+        fi
+        # Only literal, valued options authorize a repository.
+        if [ "$unknown" -eq 0 ] && [ "$JOIN_UNMODELLED" -eq 0 ] \
+          && printf '%s\n' "$raw_segment" | _batr_has_repo; then
+          continue
+        fi
+        if [ "$unknown" -eq 0 ] && [ "$JOIN_UNMODELLED" -eq 0 ]; then
+          case "$(printf '%s' "$segment" | sed -nE 's/.*(^|[^[:alnum:]_])gh[[:space:]]+([^[:space:]]+).*/\2/p')" in
+            auth|help|version|--version) continue ;;
+            api)
+              if ! printf '%s' "$COMMAND" | grep -qE '\{[^{}[:space:]]+\}|:(owner|repo|branch)'; then
+                continue
+              fi ;;
+          esac
+        fi
+        local_block=1
+        break
+      done < <(printf '%s\n' "$local_command" | tr ';|&()' '\n')
+      if [ "$local_block" -eq 1 ]; then
+        target=$(config_get '.portfolio.repo // empty')
+        echo "BLOCKED: local copy needs --repo ${target:-<portfolio.repo>}. Remove git remotes from $LOCAL_OPS_ROOT, or unset GH_REPO. Fix $LOCAL_OPS_ROOT/.claude/project-config.json if unreadable." >&2
+        exit 2
+      fi
+    fi
+  fi
+fi
 
 # This guard covers GitHub issue and pull-request commands. Commands that
 # already name --repo/-R are explicit by definition and may intentionally cross

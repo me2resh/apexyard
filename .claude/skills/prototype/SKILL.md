@@ -58,7 +58,6 @@ In a mode, do not run the steps below. Do not write the active-issue-skill marke
 The mode file is in `.claude/skills/_lib-modes/`, not in this skill's directory. It stays in place when an adopter overrides `/prototype` with `custom-skills/prototype/`. An override keeps the mode only when its SKILL.md has this section. Copy this section into the override to keep the mode.
 
 The close mode preserves the old `/prototype-close` behaviour. This includes PROMOTE and DISCARD, the follow-up `[Feature]`, the memo path, and the close comment.
-`/prototype-close` still works as a deprecated alias that reads the same mode file.
 
 If no word in `$ARGUMENTS` is a flag in the table, run the process below.
 

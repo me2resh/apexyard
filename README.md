@@ -90,35 +90,42 @@ directory layout and component list:
 
 ## Quick start
 
-Install the CLI, then create your ops repo:
+Create or join a portfolio with npx:
 
 ```bash
-curl -fsSL https://apexyard.ai/install | sh
+npx create-apexyard
+```
+
+Or install with Homebrew:
+
+```bash
+brew install me2resh/tap/apexyard
 apexyard init
 ```
 
-You can also install with Homebrew (`brew install me2resh/tap/apexyard`) or npm
-(`npx create-apexyard`). See [`docs/getting-started.md`](docs/getting-started.md).
+Init asks whether to create a new private portfolio repo or join an existing one.
+The default folders are `<parent>/apexyard` and `<parent>/apexyard-portfolio`.
+The first holds the local framework copy with no git remote.
+The second holds the team configuration and project documents in one private repo.
+Use `--dir <parent>` to select their parent directory.
 
-`apexyard init` asks for the account or organisation, the repo name, private or public, the folder and your coding agent. Then it shows the plan and asks before it creates anything.
+To join directly, use the portfolio slug from a repository administrator:
 
-**For scripts and CI.** With no terminal, `apexyard init` never asks. It needs `--org` and `--name`, and it exits with status 2 and names each missing flag if you leave one out. Pass the values as options, for example `apexyard init --org ACME --name ops --private --yes`. `--yes` accepts the defaults for the other questions.
+```bash
+apexyard init --join OWNER/REPO
+```
 
-The CLI does the fixed steps. It creates the repo and links it to the framework for updates. It also writes the local setup files and installs the git hooks. At the end it offers to open the repo in Claude Code with `/onboard`. `/onboard` asks the questions that need your answers: your company, your stack and your first project. With another agent, open the folder and run `/onboard` yourself.
+Join reads the team version pin and asks no company questions.
+Open the local `apexyard` folder in your agent.
+Run `/onboard` for a new portfolio.
+Joined teammates skip onboarding.
+After configuration, `/inbox` lists work across the portfolio.
 
-After that, `/inbox` lists what needs your attention across the portfolio.
-
-Prefer a fork? `gh repo fork me2resh/apexyard --clone` still works, and so does
-everything below. If the install URL returns an error, use the fork.
-
-Already on a fork? You do not need to migrate. Keep running `/update` to take
-each release. If you install the CLI, `apexyard update` starts the same flow.
-
-Full setup guide (directory layout, daily workflow, FAQ):
-[`docs/multi-project.md`](docs/multi-project.md).
-CLI install and `apexyard init` (including private ops repos):
-[`docs/getting-started.md`](docs/getting-started.md).
-Keep your ops repo current with [`docs/upgrading.md`](docs/upgrading.md).
+Existing fork layouts keep their update path.
+`apexyard init --one-repo` retains the previous single-repo install.
+See [Getting started](docs/getting-started.md) for install options and the first session.
+See [Upgrading](docs/upgrading.md) for local updates and portfolio pin review.
+See [Multi-project setup](docs/multi-project.md) for layouts and daily work.
 
 ### Run a skill from the terminal
 

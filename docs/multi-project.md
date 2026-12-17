@@ -6,6 +6,59 @@ ApexYard manages a **portfolio of repositories as one organisation**. Fork the f
 
 ---
 
+## Local-copy layout and team join
+
+New installs from v6.1.0 use a local framework copy and one private portfolio repo.
+The older fork instructions below remain available for existing layouts.
+
+```text
+<parent>/
+├── apexyard/                  Framework copy with no git remote
+└── apexyard-portfolio/        Private portfolio clone
+    ├── apexyard-portfolio.yaml
+    ├── apexyard.projects.yaml
+    ├── onboarding.yaml
+    ├── agent-routing.yaml
+    ├── projects/
+    ├── custom-skills/
+    ├── custom-handbooks/
+    └── workspace/             Ignored project clones
+```
+
+Install with `npx create-apexyard`, or install through Homebrew and run `apexyard init`.
+Init asks whether to create a new portfolio or join one.
+Use `--dir <parent>` to choose the parent directory.
+The portfolio folder follows the repository name when you select a custom name.
+
+A teammate can join directly:
+
+```bash
+apexyard init --join OWNER/REPO --dir ./team
+```
+
+Join checks access and privacy before creating folders.
+It accepts the portfolio marker or the older registry-and-onboarding signal.
+It uses the team pin when available and asks no company questions.
+Without a marker, join uses the CLI release and leaves the portfolio without a pin.
+A matching portfolio clone can remain in place.
+An occupied local-copy folder requires another parent.
+
+Open `<parent>/apexyard` in the agent so its framework hooks load.
+Run `/onboard` only for a new portfolio.
+Joined teammates reuse the shared configuration.
+Local settings, session state, memory, routed agent lines, and skill links remain per machine.
+The portfolio holds shared project documents, custom skills, custom handbooks, custom templates, and agent routing.
+The local config resolves these paths from the portfolio clone.
+
+Ops-level tickets and PRs target the portfolio repo explicitly.
+The framework copy has no `origin` or `upstream` remote.
+Run `apexyard update` to follow the portfolio pin.
+Review pin bumps as PRs in the portfolio repo.
+Enable branch protection there to require review.
+
+See [Getting started](getting-started.md) for the first session.
+See [Upgrading](upgrading.md#local-copy-updates) for pin bumps, guards, gaps, and the interim join path for existing sibling users.
+
 ## Two setup modes: pick the one that matches your privacy needs
 
 ApexYard supports two patterns. **Read this section before you fork.** If you choose the public pattern for private work, a later cleanup cannot fully remove the names from GitHub's PR and issue history.
@@ -20,9 +73,9 @@ ApexYard supports two patterns. **Read this section before you fork.** If you ch
 | **Ops-fork anchor on disk** | `onboarding.yaml + apexyard.projects.yaml` (legacy), or `.apexyard-fork` marker file (v2) | `.apexyard-fork` marker file (v2): neither legacy file is in the public fork |
 | **Public exposure** | Every registered project name and handover finding is on a public GitHub repo | The public fork holds framework files and your customisations; the private repo holds portfolio data, company config, and managed-project clones |
 | **Daily workflow** | Same | Same: skills resolve through the config block transparently |
-| **Pick this if…** | All your projects are already public, OR you are on GitHub Pro / Team / Enterprise (which support private forks of public repos) | You are on GitHub Free with any project you do not want named publicly |
+| **Pick this if…** | All your projects are already public | Any project you do not want named on the public fork |
 
-**The trip-wire:** GitHub Free does not let you change a public fork to private. The default mode commits the registry to the fork. Because of this, a free-tier adopter with a private project could publish its name with a later push. ApexYard never pushes without operator approval, but the registry is still public once committed. Use split-portfolio mode for this case.
+**The trip-wire:** GitHub does not let you change a public fork to private. The default mode commits the registry to the fork. Because of this, an adopter with a private project could publish its name with a later push. ApexYard never pushes without operator approval, but the registry is still public once committed. Use split-portfolio mode for this case.
 
 ---
 
@@ -36,7 +89,7 @@ ApexYard supports two patterns. **Read this section before you fork.** If you ch
 | **Where live working copies live** | `workspace/<name>/` inside your fork, gitignored |
 | **Where the registry, roadmap, ideas, updates live** | All inside your fork, alongside the apexyard primitives |
 | **How upgrades flow** | Fetch `me2resh/apexyard` as `upstream`, then merge its `main` branch. |
-| **Best for** | CTOs, engineering leads, Chief-of-Staff roles managing 2+ repos (or 1 repo with intent to grow): **all projects public, OR you have GitHub Pro / Team / Enterprise** |
+| **Best for** | CTOs, engineering leads, Chief-of-Staff roles managing 2+ repos (or 1 repo with intent to grow), when **all projects are public** |
 
 If you need privacy, jump to the [split-portfolio setup](#split-portfolio-mode-public-framework--private-portfolio) further down.
 
@@ -172,7 +225,7 @@ Each aggregates across every registered project. You are live.
 
 ## Split-portfolio mode: public framework + private portfolio
 
-Use this mode when any project name must stay private on GitHub Free. The framework fork remains public and upstream-aligned; a separate private repository holds the registry and project documents.
+Use this mode when any project name must stay private. The framework fork stays public and in line with upstream. A separate private repository holds the registry and project documents.
 
 ### Layout
 

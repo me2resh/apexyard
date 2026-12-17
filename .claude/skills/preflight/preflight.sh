@@ -113,10 +113,21 @@ for tool in git bash jq gh; do
       continue
     fi
   fi
-  version=$("$tool" --version 2>/dev/null | head -n 1)
+  version_rc=0
+  version_full=$("$tool" --version 2>/dev/null) || version_rc=$?
+  version=$(printf '%s\n' "$version_full" | head -n 1)
   case "$tool" in
     git|gh) report INFO "$tool" "$version (no minimum version set)" ;;
     bash|jq)
+      if [ "$version_rc" -ne 0 ] || [ -z "$version" ]; then
+        # The tool is on PATH but its version command fails or prints nothing.
+        version_err=$("$tool" --version 2>&1 >/dev/null | head -n 1)
+        [ -n "$version_err" ] || version_err='No error output.'
+        fix="$tool is on PATH but does not run. Run $tool --version to see the error, or put a working $tool first on PATH."
+        [ "$tool" != jq ] || fix="$fix On Homebrew for Linux, brew install glibc may help."
+        report FAIL "$tool" "Cannot run: $version_err" "$fix"
+        continue
+      fi
       numbers=$(printf '%s\n' "$version" | sed -n 's/^[^0-9]*\([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\1 \2/p')
       major=${numbers%% *}; minor=${numbers#* }
       floor_major=3; floor_minor=2
@@ -138,15 +149,54 @@ if command -v gh >/dev/null 2>&1; then
 fi
 [ -n "$root" ] || exit "$result"
 cd "$root" || exit 2
-upstream=$(git remote get-url upstream 2>/dev/null || true)
-case "$upstream" in
-  https://github.com/me2resh/apexyard|https://github.com/me2resh/apexyard.git|git@github.com:me2resh/apexyard|git@github.com:me2resh/apexyard.git|ssh://git@github.com/me2resh/apexyard|ssh://git@github.com/me2resh/apexyard.git)
-    report OK upstream "$upstream" ;;
-  *)
-    fix='Run git remote add upstream https://github.com/me2resh/apexyard.git.'
-    [ -z "$upstream" ] || fix='Run git remote set-url upstream https://github.com/me2resh/apexyard.git.'
-    report WARN upstream "Missing or unexpected remote: $upstream" "$fix" ;;
-esac
+layout=""
+if [ -f .claude/project-config.json ]; then
+  if command -v jq >/dev/null 2>&1; then
+    layout=$(jq -r '.install.layout // empty' .claude/project-config.json 2>/dev/null || true)
+  fi
+  if [ -z "$layout" ] && grep -Eq '"layout"[[:space:]]*:[[:space:]]*"local-copy"' .claude/project-config.json; then
+    layout=local-copy
+  fi
+fi
+if [ "$layout" = "local-copy" ]; then
+  detail=""
+  fix=""
+  remotes=$(git remote 2>/dev/null || true)
+  if [ -n "$remotes" ]; then
+    first=$(printf '%s\n' "$remotes" | head -1)
+    names=$(printf '%s\n' "$remotes" | tr '\n' ' ' | sed 's/[[:space:]]*$//')
+    detail="The local copy has a git remote ($names)."
+    fix="Remove it with git -C $root remote remove $first."
+  fi
+  if [ -n "${GH_REPO+x}" ]; then
+    if [ -n "$detail" ]; then
+      detail="$detail GH_REPO is set."
+      fix="$fix Unset GH_REPO."
+    else
+      detail="GH_REPO is set."
+      fix="Unset GH_REPO."
+    fi
+  fi
+  if [ -n "$detail" ]; then
+    report FAIL local-copy "$detail" "$fix"
+  fi
+  source_url=$(git config --local --get apexyard.source 2>/dev/null || true)
+  if [ -n "$source_url" ]; then
+    report OK source "$source_url"
+  else
+    report WARN source 'apexyard.source is not set.' 'Set it with git config --local apexyard.source https://github.com/me2resh/apexyard.git.'
+  fi
+else
+  upstream=$(git remote get-url upstream 2>/dev/null || true)
+  case "$upstream" in
+    https://github.com/me2resh/apexyard|https://github.com/me2resh/apexyard.git|git@github.com:me2resh/apexyard|git@github.com:me2resh/apexyard.git|ssh://git@github.com/me2resh/apexyard|ssh://git@github.com/me2resh/apexyard.git)
+      report OK upstream "$upstream" ;;
+    *)
+      fix='Run git remote add upstream https://github.com/me2resh/apexyard.git.'
+      [ -z "$upstream" ] || fix='Run git remote set-url upstream https://github.com/me2resh/apexyard.git.'
+      report WARN upstream "Missing or unexpected remote: $upstream" "$fix" ;;
+  esac
+fi
 # Reuse the SessionStart detector, including mount-aware path resolution.
 # shellcheck source=/dev/null
 . "$lib/_lib-git-hooks-path.sh"

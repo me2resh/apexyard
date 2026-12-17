@@ -22,6 +22,8 @@ name: auto-tag-on-release-pr-merge
 #     stays read-only because Scorecard's topLevelPermissions probe flags
 #     any write scope declared at workflow level, even when only one job
 #     exists and even when a job also scopes down.
+#   - actions: write (start release-cli.yml as its own run) — granted to
+#     the cli-assets job only (#2280).
 #
 # No new secrets required — uses the default GITHUB_TOKEN.
 
@@ -210,15 +212,53 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   cli-assets:
-    # Tag pushes made with GITHUB_TOKEN start no workflow (AgDR-0076), so the
-    # CLI assets are built by a direct call after the release exists (AgDR-0276).
-    name: build and attach CLI assets
+    # Tag pushes made with GITHUB_TOKEN start no workflow (AgDR-0076), so this
+    # job starts release-cli.yml as its own run after the release exists
+    # (AgDR-0276). A workflow_dispatch from GITHUB_TOKEN does start a run.
+    # Do not call release-cli.yml with `uses:` (#2280). A called workflow runs
+    # inside this run: its OIDC token names this workflow, so npm trusted
+    # publishing for release-cli.yml fails, and the npm-publish job skipped.
+    # This job does not wait for the npm-publish environment approval.
+    name: start the CLI release run
     needs: auto-tag
-    # id-token lets the called npm-publish job sign npm provenance (AgDR-0300).
-    # NPM_TOKEN is an environment secret of npm-publish, so no secret is passed.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
-      contents: write
-      id-token: write
-    uses: ./.github/workflows/release-cli.yml
-    with:
-      tag: ${{ needs.auto-tag.outputs.version }}
+      actions: write   # gh workflow run (workflow_dispatch)
+    steps:
+      - name: Start release-cli.yml for the new tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ needs.auto-tag.outputs.version }}
+        run: |
+          if ! [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$VERSION' is not a release tag." >&2
+            exit 1
+          fi
+          started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          gh workflow run release-cli.yml --repo "$REPO" --ref "$VERSION" -f tag="$VERSION"
+          # Find the run URL. This is best effort. The run starts either way.
+          url=""
+          for _ in 1 2 3 4 5 6; do
+            sleep 5
+            url=$(gh run list --repo "$REPO" --workflow release-cli.yml \
+              --event workflow_dispatch --branch "$VERSION" --limit 5 \
+              --json url,createdAt \
+              --jq "[.[] | select(.createdAt >= \"$started\")][0].url // empty" 2>/dev/null || true)
+            [ -n "$url" ] && break
+          done
+          if [ -n "$url" ]; then
+            echo "Started release-cli.yml for $VERSION: $url"
+            line="[$url]($url)"
+          else
+            echo "::notice::Started release-cli.yml for $VERSION. The run URL was not found yet."
+            line="https://github.com/$REPO/actions/workflows/release-cli.yml"
+          fi
+          {
+            echo "## CLI release run"
+            echo ""
+            echo "release-cli.yml runs for \`$VERSION\`: $line"
+            echo ""
+            echo "Approve the npm-publish environment in that run to publish create-apexyard to npm."
+          } >> "$GITHUB_STEP_SUMMARY"

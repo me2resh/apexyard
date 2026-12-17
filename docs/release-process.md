@@ -73,6 +73,7 @@ After the PR merges, the `auto-tag-on-release-pr-merge.yml` CI workflow fires an
 - Tags the squash commit on `main` (using `github.sha`: always the correct commit, never the branch HEAD)
 - Runs the ancestry guard (`git merge-base --is-ancestor <sha> main`)
 - Creates a GitHub Release entry from the CHANGELOG section in the PR body. Uses the same job: a tag pushed via GITHUB_TOKEN does not trigger a secondary release workflow
+- Starts `release-cli.yml` for the new tag as its own run. See [CLI assets and npm publish](#cli-assets-and-npm-publish)
 
 Then run `/release-sync vX.Y.Z` to sync main→dev and prevent squash-divergence accumulation. The skill merges main into dev with a plain merge, not a blind `-X ours`. It stops and asks on every conflict, including one caused only by the release squash commit. See `.claude/skills/release-sync/SKILL.md` § "Merge main with a plain merge" and AgDR-0170.
 
@@ -198,6 +199,8 @@ if ! git merge-base --is-ancestor "$VERSION" upstream/main; then
 fi
 # Use --tags not the bare tag name (avoids branch-name validator hook misfiring)
 git push upstream --tags
+#    Then start the CLI release run and approve npm-publish in it:
+gh workflow run release-cli.yml --repo me2resh/apexyard --ref "$VERSION" -f tag="$VERSION"
 
 # 9. Run release-sync
 # /release-sync $VERSION
@@ -232,7 +235,35 @@ The `.github/workflows/auto-tag-on-release-pr-merge.yml` workflow fires when any
 - Tags and pushes with `git push origin --tags` (not the bare tag name: avoids the branch-name validator hook misfiring)
 - Creates a GitHub Release entry in the same job. A tag pushed via GITHUB_TOKEN does not trigger a secondary release workflow (confirmed in a private downstream project)
 
+- Starts `release-cli.yml` for the new tag with `gh workflow run`. The `cli-assets` job has `actions: write` only. It does not wait for the npm approval
+
 This closes the v2.3.0 incident where the tag pointed to the release-branch HEAD rather than the squash commit.
+
+## CLI assets and npm publish
+
+The auto-tag workflow starts `release-cli.yml` as a separate run:
+
+```bash
+gh workflow run release-cli.yml --repo me2resh/apexyard --ref vX.Y.Z -f tag=vX.Y.Z
+```
+
+A `workflow_dispatch` from `GITHUB_TOKEN` starts a run. The job summary of the auto-tag run links to the new run.
+
+Do not call `release-cli.yml` with `uses:`. A called workflow runs inside the caller's run, and its OIDC token names the caller workflow. npm trusted publishing then refuses the publish. In v6.0.0, the `npm-publish` job skipped on that path (#2280).
+
+The `release-cli.yml` run has two jobs:
+
+1. `release` builds the CLI assets and packs and tests the `create-apexyard` tarball. It uploads only the assets that the release does not have yet. A re-run keeps the asset IDs and download counts.
+2. `npm-publish` waits for the `npm-publish` environment approval. This is the one owner approval in the flow. After the approval, the job:
+   - skips with a notice if `create-apexyard@X.Y.Z` is already on npm
+   - downloads the release tarball and checks its SHA-256 against the tarball that the `release` job tested
+   - publishes through npm trusted publishing (OIDC) with provenance. It uses no npm token
+
+npm trusts the workflow `release-cli.yml` and the environment `npm-publish` in `me2resh/apexyard`. The repository variable `NPM_TRUSTED_PUBLISHING` must be `true`. Otherwise the job skips the publish with a notice.
+
+To approve: open the `release-cli.yml` run for the tag, select **Review deployments**, select `npm-publish`, and approve.
+
+To run again for an existing tag, use the same `gh workflow run` command. The run uploads no duplicate assets and does not publish an existing npm version again.
 
 A golden-path copy lives at `golden-paths/pipelines/auto-tag-on-release-pr-merge.yml` for adopters who want the same pattern on managed projects.
 

@@ -20,6 +20,17 @@ EOF
 }
 
 migrate_die() { printf '%s\n' "apexyard migrate: $1" >&2; return 1; }
+migrate_is_local_copy() {
+  local cfg="$MIGRATE_ROOT/.claude/project-config.json" layout=""
+  [ -f "$cfg" ] || return 1
+  if command -v jq >/dev/null 2>&1; then
+    layout=$(jq -r '.install.layout // empty' "$cfg" 2>/dev/null || true)
+  fi
+  if [ -z "$layout" ] && grep -Eq '"layout"[[:space:]]*:[[:space:]]*"local-copy"' "$cfg"; then
+    layout=local-copy
+  fi
+  [ "$layout" = "local-copy" ]
+}
 migrate_say() { printf '%s\n' "$1"; }
 migrate_gh() { local b="${APEXYARD_GH:-gh}"; "$b" "$@"; }
 
@@ -236,6 +247,10 @@ apexyard_migrate() {
     shift
   done
   migrate_resolve_root || return 1
+  if [ -n "$path" ] && migrate_is_local_copy; then
+    migrate_die "refusing --path because install.layout is local-copy."
+    return 1
+  fi
   migrate_detect || return 1
   if [ -z "$path" ]; then
     migrate_print_paths

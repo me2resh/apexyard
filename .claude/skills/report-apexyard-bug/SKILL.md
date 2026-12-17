@@ -65,14 +65,26 @@ rm -f "$skill_marker"
 ### 1. Resolve the upstream repo
 
 This skill always files **upstream**, regardless of the adopter's fork origin.
-Resolve it (prefer the configured `upstream` remote; fall back to the canonical
-slug):
+When `install.layout` is `local-copy`, read the slug from `apexyard.source`.
+Otherwise prefer the configured `upstream` remote. Fall back to the canonical
+slug. Always pass `--repo`.
 
 ```bash
-UPSTREAM=$(git remote get-url upstream 2>/dev/null \
-  | sed -E 's#(git@github.com:|https://github.com/)##; s#\.git$##')
+layout=""
+if [ -f "$ops_root/.claude/project-config.json" ] && command -v jq >/dev/null 2>&1; then
+  layout=$(jq -r '.install.layout // empty' "$ops_root/.claude/project-config.json" 2>/dev/null || true)
+fi
+if [ "$layout" = "local-copy" ]; then
+  source_url=$(git -C "$ops_root" config --local --get apexyard.source 2>/dev/null || true)
+  UPSTREAM=$(printf '%s' "$source_url" | sed -nE 's|.*github\.com[:/]([^/]+/[^/]+)(\.git)?/?$|\1|p' | head -1 | sed 's/\.git$//')
+else
+  UPSTREAM=$(git remote get-url upstream 2>/dev/null \
+    | sed -E 's#(git@github.com:|https://github.com/)##; s#\.git$##')
+fi
 UPSTREAM="${UPSTREAM:-me2resh/apexyard}"
 ```
+
+When `install.layout` is `local-copy`, the slug comes from `apexyard.source`. Still pass `--repo "$UPSTREAM"`. Do not use ambient gh.
 
 A misconfigured `upstream` can select a fork owner.
 If `$UPSTREAM` does not look like `me2resh/apexyard`, confirm with the user before filing.

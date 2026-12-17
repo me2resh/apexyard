@@ -273,8 +273,9 @@ Usage: apexyard <command> [args]
 
 Commands:
   --version, version     Print the framework version.
-  init [options]         Create an ops repository. Use init --help for options.
-  update [--check]        Show upstream changes and start /update.
+  init [options]         Create or join a private portfolio. Use init --help for options.
+  update [options]       Follow the portfolio pin, or update an existing fork.
+                         Local copy: --to vX.Y.Z or --latest.
   doctor                 Environment checks with optional dependency installs (exit 0/1/2: pass/warn/fail).
   doctor --dependencies  Check tools before init; offer installs with consent.
   doctor --drift         Check the pinned framework (exit 0/1/2: none/drift/error).
@@ -333,7 +334,7 @@ source "$(dirname "$cli_path")/_lib-telemetry.sh"
 dry_run=0
 for arg in "$@"; do [ "$arg" != --dry-run ] || dry_run=1; done
 # A dry run must not write configuration.
-[ "$dry_run" = 1 ] || telemetry_notice_once || true
+if [ "$dry_run" != 1 ] && [ "${1:-}" != init ]; then telemetry_notice_once || true; fi
 
 cmd="${1:-}"
 shift || true
@@ -346,15 +347,20 @@ case "$cmd" in
   init|update)
     cli_path=$(resolve_cli_path) || exit 2
     if [ "$cmd" = update ]; then
-      APEXYARD_UPDATE_ROOT=$(resolve_ops_root_any) || {
+      APEXYARD_UPDATE_ROOT=$(resolve_ops_root_any skills) || {
         [ "$?" -ne 2 ] || exit 2
         echo "apexyard update: not inside an apexyard fork" >&2
         exit 2
       }
       export APEXYARD_UPDATE_ROOT
+      # shellcheck source=.claude/hooks/_lib-read-config.sh
+      source "$(dirname "$cli_path")/../.claude/hooks/_lib-read-config.sh"
+      if [ "$(cd "$APEXYARD_UPDATE_ROOT" && config_get '.install.layout')" = local-copy ]; then
+        exec "$BASH" "$(dirname "$cli_path")/apexyard-copy-update.sh" "$@"
+      fi
       exec "$BASH" "$(dirname "$cli_path")/../.claude/skills/update/scripts/update.sh" "$@"
     fi
-    exec "$BASH" "$(dirname "$cli_path")/apexyard-$cmd.sh" "$@"
+    exec "$BASH" "$(dirname "$cli_path")/apexyard-init-local.sh" "$@"
     ;;
   doctor)
     # Use the fork that contains the current directory.

@@ -10,7 +10,7 @@ Writing: read docs/skills/shared/writing-rule.md before you write a durable arti
 
 # /split-portfolio: Migrate to split-portfolio mode
 
-Automate recovery for the **trip-wire** in `docs/multi-project.md`. This occurs when adopters push private project names to a public fork, then discover that GitHub Free disallows fork-visibility changes.
+Automate recovery for the **trip-wire** in `docs/multi-project.md`. This occurs when adopters push private project names to a public fork, then discover that GitHub does not allow a private fork of a public repo.
 
 The skill is destructive: it force-pushes the public fork's main branch after rewriting history, redacts GitHub Issue / PR body content, and creates a new private repo. Every destructive step has an explicit operator-confirmation gate. None of those gates are skip-able.
 
@@ -41,7 +41,6 @@ The skill refuses with a clear redirect when:
 | Condition | Refusal message |
 |-----------|----------------|
 | Target fork's visibility is `PRIVATE` (`gh repo view --json visibility` returns `PRIVATE`) | "This fork is already private — split-portfolio mode is for public forks. If you meant something else, run `/split-portfolio --verify` for the state report." |
-| Adopter is on a paid GitHub plan (Pro / Team / Enterprise) | "Paid GitHub plans support changing a fork's visibility in-place — that's a simpler path than this skill's destructive flow. Visit your fork's GitHub settings → Danger Zone → Change Visibility, and you're done. If you specifically want the public-framework + private-portfolio split anyway, re-run this skill with `--force` (not implemented in v1; ask first)." |
 | Working tree has uncommitted changes | "Refusing to migrate with a dirty working tree — commit or stash first. Force-push + history rewrite would lose your in-flight work." |
 | Already migrated (config-block mode OR symlink mode detected) | "Looks like this fork is already in split-portfolio mode (detected via config block / symlink). Run `/split-portfolio --verify` for the state report, or `/split-portfolio --dry-run` to see what a re-run would do." |
 

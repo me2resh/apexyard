@@ -9,7 +9,7 @@ COCKPIT_CMD=${APEXYARD_COCKPIT_CMD:-}
 COCKPIT_TAG=${APEXYARD_COCKPIT_TAG:-v0.15.2}
 cockpit=0
 usage() {
-  echo 'Usage: apexyard init [--org X] [--name ops] [--private|--public] [--dir PATH] [--ref REF] [--agent NAME] [--dry-run] [-i|--interactive] [-y|--yes]'
+  echo 'Usage: apexyard init --one-repo [--org X] [--name ops] [--private|--public] [--dir PATH] [--ref REF] [--agent NAME] [--dry-run] [-i|--interactive] [-y|--yes]'
   if [ "$cockpit_enabled" = 1 ]; then
     echo '  --cockpit  Install the Cockpit after repository setup.'
   fi
@@ -28,6 +28,7 @@ gh_cmd=${APEXYARD_GH:-gh}
 pipx_cmd=${APEXYARD_PIPX:-pipx}
 while [ "$#" -gt 0 ]; do
   case "$1" in
+    --one-repo) shift ;;
     --org|--name|--dir|--ref|--agent)
       [ "$#" -ge 2 ] && [ -n "$2" ] || fail "$1 requires a value"
       case "$1" in

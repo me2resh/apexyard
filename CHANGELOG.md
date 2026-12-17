@@ -1,3 +1,43 @@
+## [v6.1.0] — 2026-12-11
+
+Minor release — 1 feature, 4 improvements.
+
+### Added (feat)
+
+- (#2291) install a local framework copy and one private portfolio repo — 47a37204
+
+### Changed (refactor / chore / docs)
+
+- (#2298) run the release smoke on the single-repo layout — bad8f12b
+- (#2294) remove the four deprecated skill aliases — 7768903b
+- (#2293) add the harness map — 25e57865
+- (#2290) correct the private-fork claim and read the repo first — 49fdbc5b
+
+### Upgrade notes
+
+- v6.1.0 removes `/approach`, `/tickets-batch`, `/spike-close` and `/prototype-close`. Use `/tech-design`, `/task --batch`, `/spike --close` and `/prototype --close`. The v6.0.1-to-v6.1.0 migration prints the file and line of each old name. See [Upgrading to v6.1.0](docs/upgrading.md#upgrading-to-v610).
+
+### Closes
+
+- Closes #2272
+- Closes #2297
+
+## [v6.0.1] — 2026-12-10
+
+Patch release — 3 fixes.
+
+### Fixed (fix)
+
+- (#2285) show the jq error when doctor cannot run jq — 0a6844a7
+- (#2283) show the git error when update --check cannot fetch upstream — be9cadfe
+- (#2282) start release-cli.yml as its own run so npm publish works — a7c712fa
+
+### Closes
+
+- Closes #2280
+- Closes #2281
+- Closes #2284
+
 ## [v6.0.0] — 2026-12-09
 
 Major release. Review the [upgrade guide](docs/upgrading.md#upgrading-to-v600) before you update.

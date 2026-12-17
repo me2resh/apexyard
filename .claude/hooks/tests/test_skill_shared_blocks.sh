@@ -49,16 +49,17 @@ run_line "$pt/fork/sub/dir" "" ""; check test "$(cat "$pt/out" 2>/dev/null)" = "
 run_line "$pt/fork/sub/dir" stale ""; check test "$(cat "$pt/out" 2>/dev/null)" = "$pt/fork"
 if run_line "$pt/empty" none ""; then FAIL=$((FAIL + 1)); printf 'FAIL: outside a fork must stop\n'; fi
 rm -rf "$pt"
-# This list records the 45 consumers before the sweep.
-for skill in compliance-check extract-features geo-audit split-portfolio tech-vision tasks tutorial decide seo-audit inbox audit-deps spike-close docs-audit validate-idea projects mutation-test approve-architecture setup codify-rule feature-diagram pdf approve-merge bug status onboard monitoring-audit journey start-ticket performance-audit fan-out accessibility-audit approve-design agdr task design-sync c4 feature analytics-audit write-spec challenge prototype-close eval-agents security-review process debug; do
+# This list records the consumers before the sweep. v6.1.0 removed two
+# alias stubs from it.
+for skill in compliance-check extract-features geo-audit split-portfolio tech-vision tasks tutorial decide seo-audit inbox audit-deps docs-audit validate-idea projects mutation-test approve-architecture setup codify-rule feature-diagram pdf approve-merge bug status onboard monitoring-audit journey start-ticket performance-audit fan-out accessibility-audit approve-design agdr task design-sync c4 feature analytics-audit write-spec challenge eval-agents security-review process debug; do
   file="$ROOT/.claude/skills/$skill/SKILL.md"
   count=$(grep -xc 'Writing: read docs/skills/shared/writing-rule.md before you write a durable artifact.' "$file" || true)
   check test "$count" -eq 1
   check test "$(head -n 1 "$file")" = '---'
   check test "$(awk '/^---$/{n++; if(n==2){print n;exit}}' "$file")" = 2
 done
-# The close bodies moved into mode files (me2resh/apexyard#2028). The alias
-# stubs above keep the line, and the mode files carry it too.
+# The close bodies moved into mode files (me2resh/apexyard#2028). The mode
+# files carry the line.
 for mode in _lib-modes/spike-close.md _lib-modes/prototype-close.md; do
   count=$(grep -xc 'Writing: read docs/skills/shared/writing-rule.md before you write a durable artifact.' "$ROOT/.claude/skills/$mode" || true)
   check test "$count" -eq 1

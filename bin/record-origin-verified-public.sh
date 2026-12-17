@@ -60,6 +60,20 @@ ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || {
 }
 cd "$ROOT" || exit 2
 
+layout=""
+if [ -f .claude/project-config.json ]; then
+  if command -v jq >/dev/null 2>&1; then
+    layout=$(jq -r '.install.layout // empty' .claude/project-config.json 2>/dev/null || true)
+  fi
+  if [ -z "$layout" ] && grep -Eq '"layout"[[:space:]]*:[[:space:]]*"local-copy"' .claude/project-config.json; then
+    layout=local-copy
+  fi
+fi
+if [ "$layout" = "local-copy" ]; then
+  echo "Skipped origin public proof because install.layout is local-copy."
+  exit 0
+fi
+
 origin_url=$(git remote get-url origin 2>/dev/null || true)
 slug=$(printf '%s' "$origin_url" | sed -nE 's|.*github\.com[:/]([^/]+/[^/]+)(\.git)?$|\1|p' | sed 's/\.git$//')
 if [ -z "$slug" ]; then

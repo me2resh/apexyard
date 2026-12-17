@@ -58,6 +58,7 @@ INPUT=$(cat)
 COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null)
 
 if [ -z "$COMMAND" ]; then
+  # shellcheck source=/dev/null
   . "$(dirname "$0")/_lib-fail-closed-json.sh"
   # #1206 H1: this degraded-path (jq-unavailable) check named four of the
   # seven gh shapes this hook covers. gh pr review and gh pr merge were
@@ -304,6 +305,12 @@ fi
 
 PUBLIC_REPOS="${CONFIG_REPOS:-me2resh/apexyard}"
 
+# Keep the framework public-class in a local copy.
+if command -v config_get >/dev/null 2>&1 && [ "$(config_get '.install.layout // empty')" = local-copy ]; then
+  source_slug=$(git config --local --get apexyard.source 2>/dev/null | sed -nE 's#^(https?://github\.com/|ssh://git@github\.com/|git@github\.com:)([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/?$#\2#p' | sed 's/\.git$//')
+  PUBLIC_REPOS=$(printf '%s\n%s\n' "$PUBLIC_REPOS" "${source_slug:-me2resh/apexyard}")
+fi
+
 if [ "${AUTO_DETECT_UPSTREAM:-true}" != "false" ]; then
   UPSTREAM_URL=$(git remote get-url upstream 2>/dev/null)
   if [ -n "$UPSTREAM_URL" ]; then
@@ -412,6 +419,20 @@ while [ -n "$r" ] && [ "$r" != "/" ]; do
   parent=$(dirname "$r"); [ "$parent" = "$r" ] && break; r="$parent"
 done
 
+if command -v config_get >/dev/null 2>&1 && [ "$(config_get '.install.layout // empty')" = local-copy ]; then
+  paths_lib="$REPO_ROOT_FOR_CONFIG/.claude/hooks/_lib-portfolio-paths.sh"
+  if [ ! -r "$paths_lib" ]; then
+    echo "BLOCKED: cannot read $paths_lib." >&2
+    exit 2
+  fi
+  # shellcheck source=/dev/null
+  . "$paths_lib"
+  REGISTRY=$(portfolio_registry)
+  if [ ! -r "$REGISTRY" ]; then
+    echo "BLOCKED: cannot read portfolio.registry at $REGISTRY." >&2
+    exit 2
+  fi
+fi
 if [ -z "$REGISTRY" ]; then
   exit 0
 fi
@@ -427,7 +448,7 @@ if [ ! -r "$flag_lib" ]; then
   echo "BLOCKED: _lib-flag-value.sh is missing. Cannot read tracker flags." >&2
   exit 2
 fi
-# shellcheck source=./_lib-flag-value.sh
+# shellcheck source=/dev/null
 . "$flag_lib"
 
 
@@ -1074,6 +1095,7 @@ LEAKS=""
 
 # Reusable matcher: given a pattern regex, if it fires against HAYSTACK,
 # append the token to LEAKS with a labelled prefix.
+# shellcheck disable=SC2329
 record_if_match() {
   local label="$1"
   local token="$2"

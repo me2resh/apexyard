@@ -1,6 +1,6 @@
 # /task --batch — Bulk-File Structured Tickets
 
-This file is the batch mode of `/task`. `/task --batch` reads it, and the deprecated `/tickets-batch` alias reads it too (me2resh/apexyard#2028). It lives in `.claude/skills/_lib-modes/` so that an override of `/task` does not move it.
+This file is the batch mode of `/task`. `/task --batch` reads it. It lives in `.claude/skills/_lib-modes/` so that an override of `/task` does not move it.
 `/task` without `--batch` does not read this file and does not change.
 
 Read `.claude/rules/writing-standard.md`. Use the **controlled technical writing profile** for every

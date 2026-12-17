@@ -25,8 +25,11 @@ for caller in .claude/skills/update/SKILL.md bin/apexyard bin/release-smoke.sh; 
   cp "$sb/mutated" "$tree/$caller"
   if check_wiring "$tree"; then echo "FAIL: bypass accepted: $caller"; exit 1; fi
 done
-mkdir -p "$sb/cli/bin" "$sb/cli/.claude/skills/update/scripts" "$sb/ops"
+mkdir -p "$sb/cli/bin" "$sb/cli/.claude/skills/update/scripts" "$sb/ops/.claude/skills"
 cp "$root/bin/apexyard" "$root/bin/_lib-telemetry.sh" "$sb/cli/bin/"
+mkdir -p "$sb/cli/.claude/hooks"
+cp "$root/.claude/hooks/"_lib-*.sh "$sb/cli/.claude/hooks/"
+cp "$root/.claude/project-config.defaults.json" "$sb/ops/.claude/"
 printf '#!/usr/bin/env bash\nprintf "shared:%%s\\n" "$*"\n' > "$sb/cli/.claude/skills/update/scripts/update.sh"
 touch "$sb/ops/.apexyard-fork"
 export APEXYARD_DISABLE_TELEMETRY=1 APEXYARD_TELEMETRY=off APEXYARD_OPS_DISABLE_PIN=1

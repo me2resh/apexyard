@@ -390,7 +390,7 @@ When the release PR is squash-merged to `main`, the `.github/workflows/auto-tag-
 3. Runs the ancestry guard: `git merge-base --is-ancestor <sha> main`.
 4. Creates an annotated tag and pushes it with `git push origin --tags`.
 5. Creates a GitHub Release entry from the CHANGELOG section in the PR body (in the same job: a tag pushed via GITHUB_TOKEN does not trigger a secondary release workflow).
-6. Calls `release-cli.yml` to attach the tested CLI archive `apexyard-<tag>.tar.gz` from `bin/build-release-assets.sh`.
+6. Starts `release-cli.yml` as its own run (`gh workflow run release-cli.yml --ref <tag> -f tag=<tag>`) to attach the tested CLI archive `apexyard-<tag>.tar.gz` from `bin/build-release-assets.sh`. The owner then approves the `npm-publish` environment in that run, and npm trusted publishing publishes `create-apexyard`. Never call `release-cli.yml` with `uses:` (#2280). See `docs/release-process.md` § "CLI assets and npm publish".
    A retry uploads only missing assets, so download counts survive (AgDR-0318).
    Retries preserve existing assets and their download counts.
 

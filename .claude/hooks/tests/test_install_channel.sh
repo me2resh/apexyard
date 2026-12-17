@@ -228,5 +228,38 @@ check 'cli help notice' grep -Fq 'The endpoint is http://test.invalid/help.' "$s
 check 'cli help names channel' grep -Fq 'install channel' "$sb/help.out"
 check 'cli help does not send' test ! -e "$CURL_LOG"
 
+# The release archive includes every local-copy entry point.
+tar -xzf "$rel/apexyard-v9.8.7.tar.gz" -C "$sb"
+for file in _lib-local-copy.sh apexyard-init-local.sh apexyard-copy-update.sh; do
+  check "archive $file" test -f "$sb/apexyard-v9.8.7/bin/$file"
+done
+# Exercise the npm launcher's nonterminal --join path without a download.
+if command -v node >/dev/null; then
+  mkdir -p "$sb/npm-assets"
+  cp "$rel/apexyard-v9.8.7.tar.gz" "$rel/apexyard-v9.8.7.tar.gz.sha256" "$sb/npm-assets/"
+  bash "$root/bin/stamp-packaging.sh" v9.8.7 "$sb/npm-assets" > "$sb/stamp.out"
+  cat > "$sb/tools/gh-join" <<'STUB'
+#!/usr/bin/env bash
+case "$1 $2" in
+  'auth status') exit 0 ;;
+  'api user') echo alice ;;
+  'repo view') echo '{"nameWithOwner":"acme/portfolio","isPrivate":true,"defaultBranchRef":{"name":"main"}}' ;;
+  'api repos/acme/portfolio/contents/apexyard-portfolio.yaml') printf 'schema: 1\nframework_version: v9.8.7\n' ;;
+  *) exit 2 ;;
+esac
+STUB
+  chmod +x "$sb/tools/gh-join"
+  status=0
+  APEXYARD_GH="$sb/tools/gh-join" APEXYARD_TELEMETRY=0 APEXYARD_PREFIX="$sb/npm-installed" node "$sb/npm-assets/create-apexyard/bin/create-apexyard.js" --join acme/portfolio --dir "$sb/npm-joined" --dry-run < /dev/null > "$sb/npm-join.out" 2>&1 || status=$?
+  check 'npm join nonterminal succeeds' test "$status" = 0
+  check 'npm join plan' grep -q 'private portfolio acme/portfolio' "$sb/npm-join.out"
+  check 'npm join dry run writes no user folder' test ! -e "$sb/npm-joined"
+  status=0
+  APEXYARD_GH=false APEXYARD_TELEMETRY=0 APEXYARD_PREFIX="$sb/npm-denied-prefix" node "$sb/npm-assets/create-apexyard/bin/create-apexyard.js" --join acme/portfolio --dir "$sb/npm-denied" < /dev/null > "$sb/npm-denied.out" 2>&1 || status=$?
+  check 'npm denied join fails' test "$status" = 2
+  check 'npm denied join writes no prefix' test ! -e "$sb/npm-denied-prefix"
+  check 'npm denied join writes no folders' test ! -e "$sb/npm-denied"
+fi
+
 printf '%s passed, %s failed\n' "$passed" "$failed"
 [ "$failed" -eq 0 ]

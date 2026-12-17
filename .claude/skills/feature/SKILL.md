@@ -68,6 +68,8 @@ Which project is this feature for?
 
 If no projects are registered, ask for the repo in `owner/repo` format.
 
+When `install.layout` is `local-copy` and this ticket is for the ops repo, resolve the slug with `ops_repo` from `.claude/hooks/_lib-ops-repo.sh`. Pass that slug to `tracker_create`. If `ops_repo` returns 1, stop and ask for `owner/repo`. Do not call ambient `gh`.
+
 ### 2. Parse or ask for the title
 
 Take the title from `$ARGUMENTS`. If empty, ask:

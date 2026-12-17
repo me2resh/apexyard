@@ -30,7 +30,7 @@ When the command and a gate do not agree, the item is `not verified` and shows t
 
 ## Steps
 
-1. Read the argument. It must be `<owner>/<repo>#<N>`. If the operator gives only a number, use the repository of the current clone (`gh repo view --json nameWithOwner -q .nameWithOwner`).
+1. Read the argument. It must be `<owner>/<repo>#<N>`. If the operator gives only a number and `install.layout` is `local-copy`, stop and ask for `owner/repo#N`. Do not call ambient `gh repo view`. In other layouts, use the repository of the current clone (`gh repo view --json nameWithOwner -q .nameWithOwner`).
 2. Run the command from the clone or worktree of that repository, so that the carry-over check can read the commits:
 
    ```bash

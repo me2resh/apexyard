@@ -2,6 +2,49 @@
 
 > **C4 Level 2** — the functional subsystems inside the ApexYard fork. Non-traditional: ApexYard has no runtime of its own. Each "container" is a folder-scoped set of files interpreted by an external system (Claude Code CLI, Cursor IDE, the user, or GitHub's rendering).
 
+## Local-copy layers
+
+The [local-copy decision](../agdr/AgDR-0342-local-framework-copy.md) preserves the five architecture layers across two sibling directories.
+The framework remains local, with no git remote.
+The portfolio repo holds shared configuration and project data.
+
+| Layer | Location | Contents |
+|-------|----------|----------|
+| Governance | `<parent>/apexyard` | Rules, hooks, review gates, and workflows |
+| Capability | `<parent>/apexyard` | Framework skills, agents, and roles |
+| Framework defaults | `<parent>/apexyard` | Default configuration and shipped templates |
+| Customisation overlay | `<parent>/apexyard-portfolio` | Custom skills, handbooks, templates, and agent routing |
+| Per-project data | `<parent>/apexyard-portfolio` | Registry, onboarding, and project documents |
+
+The portfolio folder follows the chosen repo name.
+Project clones remain separate repositories under the portfolio's ignored `workspace/` directory.
+Custom templates resolve from `custom-templates/` beside the portfolio registry.
+Init does not seed that directory.
+
+The agent opens in the local copy, where `.claude/settings.json` loads the hooks.
+The portfolio is an additional directory in `.claude/settings.local.json`.
+Opening only the portfolio does not load the framework hooks.
+The diagram below shows the existing functional containers.
+In the local-copy layout, registry, onboarding, and project documents resolve to the portfolio instead of the framework directory.
+
+### Per-machine state
+
+Per-machine files stay inside the local copy, outside the package-manager prefix.
+A CLI upgrade replaces the package prefix without replacing that local copy.
+
+- `.claude/project-config.json` selects `install.layout: local-copy` and records the portfolio paths and repo slug.
+- `.claude/settings.local.json` holds local settings and directory permissions.
+- `.claude/session/` holds session state.
+- `.git/info/exclude` excludes the version anchor, migration state, memory, and custom-skill links from commits.
+- Local git configuration stores the framework URL as `apexyard.source`.
+- The CLI stores the selected local-copy path through `apexyard use`.
+
+The portfolio marker, `apexyard-portfolio.yaml`, holds the shared version pin.
+Update fetches a release tag directly from the configured framework source.
+It preserves local edits and per-machine state.
+Shared rule and hook overrides remain a future addition.
+See [Upgrading](../upgrading.md#local-copy-updates) for repository guards and pin review.
+
 ## Diagram
 
 ```mermaid

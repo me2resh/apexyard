@@ -1,22 +1,14 @@
 name: Release CLI
-# The CLI carries the framework version. Reusable; called from
-# auto-tag-on-release-pr-merge.yml after the tag and GitHub Release exist
-# (AgDR-0276, AgDR-0076). A tag push made with
-# GITHUB_TOKEN starts no workflow, so this workflow has no tag trigger.
+# The CLI carries the framework version. auto-tag-on-release-pr-merge.yml
+# starts this workflow with workflow_dispatch after the tag and GitHub Release
+# exist (AgDR-0276, AgDR-0076, #2280). A tag push made with GITHUB_TOKEN starts
+# no workflow, so this workflow has no tag trigger. It must run as its own
+# run, not through `uses:`: npm trusted publishing checks that the OIDC token
+# names release-cli.yml and the npm-publish environment.
 # The npm-publish job publishes create-apexyard from the canonical repository
-# only. It reads NPM_TOKEN from the protected npm-publish environment, or uses
-# npm trusted publishing (OIDC). With neither, it skips with a notice (AgDR-0300).
+# only, through npm trusted publishing (OIDC), with no npm token. When the
+# NPM_TRUSTED_PUBLISHING variable is not true, it skips with a notice (AgDR-0300).
 on:
-  workflow_call:
-    inputs:
-      tag:
-        description: "Release tag, for example v5.11.0"
-        required: true
-        type: string
-    secrets:
-      NPM_TOKEN:
-        description: "Not passed by the caller. npm-publish reads NPM_TOKEN from its environment."
-        required: false
   workflow_dispatch:
     inputs:
       tag:
@@ -87,7 +79,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # The owner protects this environment with a required reviewer.
-    # NPM_TOKEN is an environment secret, so other workflows cannot read it.
+    # npm trusts this workflow file and this environment only (#2280).
     environment: npm-publish
     permissions:
       contents: read
@@ -99,11 +91,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ inputs.tag }}
           EXPECTED_SHA256: ${{ needs.release.outputs.npm-sha256 }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           TRUSTED_PUBLISHING: ${{ vars.NPM_TRUSTED_PUBLISHING }}
         run: |
-          if [ -z "$NODE_AUTH_TOKEN" ] && [ "$TRUSTED_PUBLISHING" != true ]; then
-            echo "::notice::No NPM_TOKEN and no trusted publishing. The npm publish was skipped."
+          if [ "$TRUSTED_PUBLISHING" != true ]; then
+            echo "::notice::NPM_TRUSTED_PUBLISHING is not true. The npm publish was skipped."
             exit 0
           fi
           # Publish a release tag only, never a branch name.
@@ -133,11 +124,8 @@ jobs:
             [ "$(printf '%s\n%s\n' "$current" "$version" | sort -V | tail -n 1)" != "$version" ]; then
             dist_tag=backport
           fi
+          # An empty user config: npm uses the OIDC token, never a stored token.
           : > "$work/.npmrc"
-          if [ -n "$NODE_AUTH_TOKEN" ]; then
-            # shellcheck disable=SC2016 # npm expands the variable, not the shell.
-            printf '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}\n' > "$work/.npmrc"
-          fi
           # npm 11.5.1 or later supports trusted publishing (OIDC). Pin the npm version.
           NPM_CONFIG_USERCONFIG="$work/.npmrc" npx --yes npm@11.6.2 publish "$tgz" \
             --provenance --access public --ignore-scripts --tag "$dist_tag"
