@@ -258,6 +258,10 @@ Owner: @octocat
 7. **Do not auto-create issues unless asked**. `--with-issues` is opt-in.
 8. **Preserve markdown formatting**. Do not reflow rows or change column widths unnecessarily.
 
+## ORBIT outcome progress
+
+Read the project's `orbit.default_planning` registry value. When it is not set, use `config_get '.orbit.default_planning'`. When ORBIT default planning is on, show the progress of each ORBIT outcome from the latest snapshot. When ORBIT default planning is off, this step does not apply and nothing changes.
+
 ## Related skills
 
 - `/write-spec`: after approval of a roadmap item, write its PRD

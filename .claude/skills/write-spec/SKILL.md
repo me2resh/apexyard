@@ -113,6 +113,10 @@ After generating the draft: ask if sections need adjustment, offer follow-ups.
 
 Offer to create an epic / feature ticket in the team's tracker with the PRD content.
 
+### 8. ORBIT next step
+
+Read the project's `orbit.default_planning` registry value. When it is not set, use `config_get '.orbit.default_planning'`. When ORBIT default planning is on, end by saying: link the spec to an ORBIT outcome, then run `/orbit slice` for the next slice. When ORBIT default planning is off, this step does not apply and nothing changes.
+
 ---
 
 *Part of [ApexYard](https://github.com/me2resh/apexyard): multi-project SDLC framework for Claude Code · MIT.*
