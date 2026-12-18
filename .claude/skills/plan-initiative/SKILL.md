@@ -587,6 +587,10 @@ Next:
 - **Mermaid renders and lints.** The skill outputs Mermaid `flowchart LR` blocks and validates each one via step 6.5's `lint.sh` (the shared `_lib-mermaid-lint.sh`) before confirming the doc as written. Pass `--skip-lint` to bypass when `mmdc` is misbehaving.
 - **PDF export via `/pdf`.** The initiative doc is markdown. For stakeholder-share work, `/pdf projects/<name>/initiatives/<slug>.md` converts to PDF via the framework's standard converter dispatch.
 
+## ORBIT next step
+
+Read the project's `orbit.default_planning` registry value. When it is not set, use `config_get '.orbit.default_planning'`. When ORBIT default planning is on, end by saying: record the milestones as ORBIT outcomes with `/orbit plan`, not as a separate plan. When ORBIT default planning is off, this step does not apply and nothing changes.
+
 ## Related
 
 - [AgDR-0051](../../../docs/agdr/AgDR-0051-plan-initiative-skill.md): design rationale for this skill (Socratic vs LLM-decompose, single template, two-pass filing, filed-marker idempotence)

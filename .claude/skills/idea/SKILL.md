@@ -275,6 +275,10 @@ Next: triage with the team, then `/write-spec` if it survives.
 9. **Don't create the issue silently**: always ask first.
 10. **Never delete**: superseded ideas get status `SUPERSEDED`, not removal.
 
+## ORBIT next step
+
+Read the project's `orbit.default_planning` registry value. When it is not set, use `config_get '.orbit.default_planning'`. When ORBIT default planning is on, end by saying: keep the idea in the backlog. When it becomes an initiative, run `/orbit plan`. When ORBIT default planning is off, this step does not apply and nothing changes.
+
 ## Status values
 
 | Status | Meaning |
