@@ -70,6 +70,8 @@ The lib emits normalised JSON: `{state, title, url, labels}`. Each tracker adapt
 
 If the lib exits non-zero with empty stdout, the issue does not exist (or the CLI is not installed / authenticated). Stop and report the error. Do not write the marker.
 
+If the issue has the label `request` and does not have the label `ready`, stop. Do not write the marker. Tell the user that the request is not ready yet. Print the https link from the first body line that starts with `Request page:`. If the body has no such line, say that the issue names no request page. Compare label names without regard to letter case. If the tracker returns no labels, skip this check. `bin/apexyard-start-ticket` enforces the same rule and exits non-zero.
+
 If `state` indicates the ticket is closed (gh: `CLOSED`; linear/jira/asana: `Done` / `Closed` / `Resolved` / `Cancelled` / `Canceled`), warn the user and confirm before continuing (sometimes you do want to resume work on a re-opened issue).
 
 When the resolved project has `orbit.default_planning: true`, check `body`
