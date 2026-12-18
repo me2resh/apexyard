@@ -66,11 +66,11 @@ url=$(echo "$issue_json" | jq -r '.url // empty')
 body=$(echo "$issue_json" | jq -r '.body // empty')
 ```
 
-The lib emits normalised JSON: `{state, title, url, labels}`. Each tracker adapter parses the underlying CLI's JSON into this common shape, so the skill needs no per-CLI branch.
+The lib emits JSON: `{state, title, url, labels}`.
 
-If the lib exits non-zero with empty stdout, the issue does not exist (or the CLI is not installed / authenticated). Stop and report the error. Do not write the marker.
+If the lib exits non-zero with empty stdout, stop and report the error. Do not write the marker.
 
-If the issue has the label `request` and does not have the label `ready`, stop. Do not write the marker. Tell the user that the request is not ready yet. Print the https link from the first body line that starts with `Request page:`. If the body has no such line, say that the issue names no request page. Compare label names without regard to letter case. If the tracker returns no labels, skip this check. `bin/apexyard-start-ticket` enforces the same rule and exits non-zero.
+Stop if the issue has the label `request` and not `ready`. See `docs/skills/start-ticket-rationale.md`.
 
 If `state` indicates the ticket is closed (gh: `CLOSED`; linear/jira/asana: `Done` / `Closed` / `Resolved` / `Cancelled` / `Canceled`), warn the user and confirm before continuing (sometimes you do want to resume work on a re-opened issue).
 
