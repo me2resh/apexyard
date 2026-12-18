@@ -260,7 +260,7 @@ Owner: @octocat
 
 ## ORBIT outcome progress
 
-Read the project's `orbit.default_planning` registry value. When it is not set, use `config_get '.orbit.default_planning'`. When ORBIT default planning is on, show the progress of each ORBIT outcome from the latest snapshot. When ORBIT default planning is off, this step does not apply and nothing changes.
+Read the project's `orbit.default_planning` registry value. When it is not set, use `config_get '.orbit.default_planning'`. When ORBIT default planning is on, run `/orbit status --project <name> --plan <plan-id>` for each ORBIT Plan of the project. Show the outcome progress from its output. A snapshot holds no progress data. When ORBIT default planning is off, this step does not apply and nothing changes.
 
 ## Related skills
 
