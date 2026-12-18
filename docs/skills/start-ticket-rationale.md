@@ -54,6 +54,16 @@ The helper fetches tracker fields and writes markers without a Write tool call.
 The dispatcher grants only the exact literal command grammar (AgDR-0282).
 Interactive sessions retain the pending-file Write fallback.
 
+## Request issues that are not ready
+
+Some teams collect sign-off before build. They mark such an issue with the label `request`. They add the label `ready` when the sign-off is complete.
+
+`bin/apexyard-start-ticket` refuses an issue that has `request` and does not have `ready`. It refuses before it writes any marker. It exits non-zero. The message says that the request is not ready. It prints the https link from the first body line that starts with `Request page:`. If the body has no such line, the message says that the issue names no request page. The refusal is the same in both cases.
+
+Label names compare without regard to letter case. An issue with both labels starts as today. An issue without `request` starts as today. A tracker kind that returns no labels keeps today's behaviour. A failed tracker read stops as before.
+
+The label names are fixed. Who sets `ready` is outside this rule.
+
 ## Interactive writer details
 
 `active_ticket_write` writes `repo`, `number`, `title`, `url`, `suggested_branch`, `session_id`, `branch`, and `started_at` with `printf '%s\n'` (reject `\n`/`\r`; title one line; first-match reads; AgDR-0257). `APEXYARD_START_TICKET_TAKEOVER=1` is a cooperative signal: set it inline on the single write after take over -- never export or inherit. Headless and `/fan-out` must not set it. Residual: an agent can still set it, spoof session id, or edit the marker (as before this PR). Legacy writer writes the same keys.

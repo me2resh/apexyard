@@ -40,6 +40,19 @@ title=$(printf '%s' "$json" | jq -er '.title | select(type == "string" and lengt
 url=$(printf '%s' "$json" | jq -er '.url | select(type == "string" and length > 0)') || fail 'missing issue URL'
 state=$(printf '%s' "$json" | jq -er '.state | select(type == "string" and length > 0)') || fail 'missing issue state'
 case "$state" in CLOSED|Closed|Done|Resolved|Cancelled|Canceled|closed|done|resolved|cancelled|canceled) fail 'issue is closed' ;; esac
+# A request issue that is not ready stops here, before any marker write.
+# Labels are {name} objects (gh) or plain strings (glab). A tracker with no labels skips this.
+has_label() {
+  printf '%s' "$json" | jq -e --arg l "$1" '[(.labels // [])[] | (if type == "object" then (.name // "") else tostring end) | ascii_downcase] | index($l) != null' >/dev/null 2>&1
+}
+if has_label request && ! has_label ready; then
+  page=$(printf '%s' "$json" | jq -r '.body // empty' | tr -d '\r' | sed -nE 's/^Request page:[[:space:]]*(https:\/\/[^[:space:]]+).*$/\1/p' | head -n 1 || true)
+  if [ -n "$page" ]; then
+    fail "this request is not ready yet. Wait for the ready label. Request page: $page"
+  else
+    fail 'this request is not ready yet, and the issue names no request page. Wait for the ready label.'
+  fi
+fi
 title=${title//$'\n'/ }; title=${title//$'\r'/ }
 case "$url" in *$'\n'*|*$'\r'*) fail 'invalid issue URL' ;; esac
 # The validated tree identifies the registry project. Honor its ticket prefix
