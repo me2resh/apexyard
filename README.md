@@ -19,7 +19,7 @@ ApexYard gives your agents a team's process: tickets, plans, reviews, and your
 rules. Then it checks every pull request, and merge stays closed until a named
 person approves the exact commit.
 
-ApexYard is created and maintained by me2resh.
+me2resh created ApexYard and maintains it.
 
 - **Before the code:** a ticket, a plan, and the rules guide the agent.
 - **After the code:** an independent review runs, and merge stays closed until a
