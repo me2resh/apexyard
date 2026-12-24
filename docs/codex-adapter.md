@@ -78,17 +78,23 @@ removes or replaces only a listed file that you did not change. See
 | Output line | Meaning | What you can do |
 |-------------|---------|-----------------|
 | `KEPT:` | You changed a generated file, or your file sat where a new generated file must go. The script moved your copy to `.codex/apexyard-kept/`. | Compare the copy with the new file. Delete the copy when you do not need it. |
-| `YOURS:` | The script left your version at a generated path. The drift check does not report it. | To take the generated file, move or delete your file, then run the script again. |
+| `YOURS:` | The script left a skill file that it cannot identify at a generated path. The drift check does not report it. | To take the generated file, move or delete the file, then run the script again. |
 | `LEFT IN PLACE:` | An older adapter holds a file that the script cannot identify. | Keep it, or delete it. |
 
-Codex does not load skills, agents or hooks from `.codex/apexyard-kept/`. Git
-treats this folder like the rest of `.codex/`.
+The generated `.codex/hooks.json` and the generated agents are always the ones
+in force. The script moves another version to the kept folder. If you added a
+hook entry to `hooks.json`, copy it again from the kept file. An agent that
+ApexYard does not ship now can stay. Codex can still load it, so delete it if
+you did not write it.
+
+Codex does not load skills, agents or hooks from `.codex/apexyard-kept/`. The
+framework repository ignores this folder in git.
 
 When an adapter comes from a release without the list, the script compares it
 with earlier framework versions in git. A framework copy without git history cannot do this. In that
-case each changed generated file gets a `YOURS:` line. Delete those files, or
-use `--clean`, to take the generated files. Until then, a `.codex/hooks.json`
-that you keep can leave ApexYard gates out of date.
+case each changed skill file gets a `YOURS:` line. Delete those files, or use
+`--clean`, to take the generated files. The gates and the generated agents are
+current in both cases.
 
 `/update` runs this reconciliation automatically before every successful exit,
 including the already-current path. Use `--skip-adapter-sync` only as a

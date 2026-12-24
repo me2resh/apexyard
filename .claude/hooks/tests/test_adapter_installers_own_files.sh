@@ -54,6 +54,11 @@ check "opencode: own file in the old folder stays" grep -qx own "$OC/plugins/ape
 check "opencode: old entry is gone" test ! -e "$OC/plugins/apexyard/index.ts"
 check "opencode: a later run still works" install_oc
 
+echo "== opencode installer: a stopped install repairs itself"
+rm -f "$OC/apexyard/mine.ts" "$OC/apexyard/index.ts" "$OC/apexyard/derive-gates-core.ts"
+check "opencode: partial folder without index.ts is repaired" install_oc
+check "opencode: entry is back" test -f "$OC/apexyard/index.ts"
+
 echo "== Cursor overlay"
 CU="$TMPROOT/cursor"
 mkdir -p "$CU/.claude/hooks"

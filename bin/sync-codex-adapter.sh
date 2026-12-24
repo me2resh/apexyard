@@ -45,7 +45,8 @@ Options:
 Your own files stay. .codex/apexyard-adapter.json lists the generated files
 with a hash each. A generated file that you changed, or an own file where a new
 generated file must go, moves to .codex/apexyard-kept/ and is named. For an
-adapter from an older release, a file that the script cannot identify stays.
+adapter from an older release, a skill file that the script cannot identify
+stays. The generated .codex/hooks.json and agents are always the ones in force.
 USAGE
 }
 
@@ -329,8 +330,22 @@ HAVE_OLD_LIST=0
 if [ -f "$MANIFEST" ] && jq -e '.adapter == "apexyard-codex" and (.files | type) == "object"' "$MANIFEST" >/dev/null 2>&1; then
   HAVE_OLD_LIST=1
   jq -r '.files | to_entries[] | select(.value | type == "string") | "\(.key)\t\(.value)"' "$MANIFEST" > "$TMPDIR/old-list"
-  jq -r '(.yours // [])[] | strings' "$MANIFEST" > "$TMPDIR/old-yours"
+  if jq -e '(.yours // []) | type == "array" and all(.[]; type == "string")' "$MANIFEST" >/dev/null 2>&1; then
+    jq -r '(.yours // [])[]' "$MANIFEST" > "$TMPDIR/old-yours"
+  else
+    echo "WARNING: \"yours\" in .codex/apexyard-adapter.json is not a list of paths. It is treated as empty." >&2
+  fi
 fi
+
+# Gate files. The generated version is always the one in force: the hook wiring,
+# and the agents, which include the reviewers. A version that differs is moved
+# to the kept folder, never left in place.
+is_gate_file() {
+  case "$1" in
+    .codex/hooks.json|.codex/agents/*) return 0 ;;
+  esac
+  return 1
+}
 
 # True when each folder above $1 is a real folder or absent, never a symlink.
 parents_are_plain() {
@@ -370,11 +385,12 @@ is_unedited() {
 }
 
 # For an adapter with no list: find which files in the target an earlier version
-# generated. Generate from earlier framework revisions in git, and keep the
-# target files that match one of them. Without git history, only files equal to
-# the present output are identified.
+# generated. Run the generator of earlier framework revisions in git on their
+# own sources, and keep the target files that match one of the outputs. An older
+# generator writes other content, so the present one is not enough. Without git
+# history, only files equal to the present output are identified.
 identify_older_files() {
-  local rev sha done_shas=" " n=0 tags
+  local rev sha done_shas=" " n=0 tags old
   tags=$(git -C "$ROOT" tag --list 'v*' --sort=-v:refname 2>/dev/null | head -n 4 || true)
   list_files "$TARGET_ROOT" .agents/skills .codex/agents .codex/hooks.json \
     | hash_paths "$TARGET_ROOT" > "$TMPDIR/target-list"
@@ -389,11 +405,15 @@ identify_older_files() {
     case "$done_shas" in *" $sha "*) continue ;; esac
     done_shas="$done_shas$sha "
     n=$((n + 1))
-    mkdir -p "$TMPDIR/rev$n/source" "$TMPDIR/rev$n/output"
-    git -C "$ROOT" archive "$sha" .claude 2>/dev/null | tar -x -C "$TMPDIR/rev$n/source" 2>/dev/null || continue
-    "$BASH" "$SELF" --root "$TMPDIR/rev$n/source" --target-root "$TMPDIR/rev$n/output" >/dev/null 2>&1 || continue
-    list_files "$TMPDIR/rev$n/output" .agents/skills .codex/agents .codex/hooks.json \
-      | hash_paths "$TMPDIR/rev$n/output" >> "$TMPDIR/known"
+    # The generator writes into the throwaway copy that holds it.
+    old="$TMPDIR/rev$n"
+    mkdir -p "$old/bin"
+    git -C "$ROOT" archive "$sha" .claude 2>/dev/null | tar -x -C "$old" 2>/dev/null || continue
+    git -C "$ROOT" show "$sha:bin/sync-codex-adapter.sh" > "$old/bin/sync-codex-adapter.sh" 2>/dev/null \
+      || cp "$SELF" "$old/bin/sync-codex-adapter.sh"
+    "$BASH" "$old/bin/sync-codex-adapter.sh" --root "$old" >/dev/null 2>&1 || continue
+    list_files "$old" .agents/skills .codex/agents .codex/hooks.json \
+      | hash_paths "$old" >> "$TMPDIR/known"
   done
   grep -xF -f "$TMPDIR/known" "$TMPDIR/target-list" > "$TMPDIR/old-list" || true
 }
@@ -404,12 +424,14 @@ find_held() {
   : > "$TMPDIR/held"
   while IFS= read -r rel; do
     grep -qxF -- "$rel" "$TMPDIR/new-paths" || continue
+    is_gate_file "$rel" && continue
     if is_taken "$rel" && ! is_current "$rel"; then
       printf '%s\n' "$rel" >> "$TMPDIR/held"
     fi
   done < "$TMPDIR/old-yours"
   [ "$HAVE_OLD_LIST" = "0" ] && [ "$1" = "write" ] || return 0
   while IFS= read -r rel; do
+    is_gate_file "$rel" && continue
     if is_taken "$rel" && ! is_current "$rel" && ! is_unedited "$rel"; then
       printf '%s\n' "$rel" >> "$TMPDIR/held"
     fi
@@ -423,10 +445,7 @@ is_held() {
 report_held() {
   local rel
   while IFS= read -r rel; do
-    echo "YOURS: $rel is not the generated file and was left in place. To take the generated file, move or delete it, then run bin/sync-codex-adapter.sh" >&2
-    if [ "$rel" = ".codex/hooks.json" ]; then
-      echo "WARNING: Codex runs your .codex/hooks.json, so ApexYard gates can be out of date or missing." >&2
-    fi
+    echo "YOURS: $rel is not a version that the script can identify. It was left in place and can be out of date. To take the generated file, move or delete it, then run bin/sync-codex-adapter.sh" >&2
   done < "$TMPDIR/held"
 }
 
@@ -532,7 +551,7 @@ write_generated() {
     target="$TARGET_ROOT/$rel"
     parents_are_plain "$rel" || continue
     if [ -L "$target" ] || { [ -e "$target" ] && [ ! -d "$target" ]; }; then
-      if [ "$HAVE_OLD_LIST" = "0" ] || grep -q "^$rel/" "$TMPDIR/held"; then
+      if grep -q "^$rel/" "$TMPDIR/held"; then
         continue
       fi
       keep_aside "$rel" "was where a generated folder must go"
@@ -546,20 +565,27 @@ write_generated() {
     if is_held "$rel" || is_current "$rel"; then
       continue
     fi
-    if [ -e "$target" ] || [ -L "$target" ]; then
-      if is_unedited "$rel"; then
-        rm -f "$target"
-      else
-        keep_aside "$rel" "differs from the generated file and is not a known generated copy"
-      fi
+    if { [ -e "$target" ] || [ -L "$target" ]; } && ! is_unedited "$rel"; then
+      keep_aside "$rel" "differs from the generated file and is not a known generated copy. The generated file takes its place"
     fi
-    cp -R "$TMPDIR/$rel" "$target"
+    put_in_place "$TMPDIR/$rel" "$target"
   done < "$TMPDIR/new-paths"
 
   if ! is_current ".codex/apexyard-adapter.json"; then
-    rm -f "$MANIFEST"
-    cp "$OUT_CODEX/apexyard-adapter.json" "$MANIFEST"
+    put_in_place "$OUT_CODEX/apexyard-adapter.json" "$MANIFEST"
   fi
+}
+
+# Copy under a temporary name, then rename. A stopped copy must not leave a
+# half-written file that a later run would take for a person's own.
+put_in_place() {
+  local source="$1" target="$2" partial
+  partial="$target.apexyard-tmp.$$"
+  rm -f "$partial"
+  cp -R "$source" "$partial"
+  # mv would move into a link that points at a folder.
+  [ ! -L "$target" ] || rm -f "$target"
+  mv -f "$partial" "$target"
 }
 
 # Name each file of an older adapter that the script cannot identify. The held
@@ -572,7 +598,14 @@ name_unidentified() {
     | while IFS= read -r rel; do
       grep -qxF -- "$rel" "$TMPDIR/new-paths" && continue
       grep -qxF -- "$rel" "$TMPDIR/identified" && continue
-      echo "LEFT IN PLACE: $rel (not identified as generated)" >&2
+      case "$rel" in
+        .agents/skills/*)
+          echo "LEFT IN PLACE: $rel (not identified as generated)" >&2 ;;
+        .codex/agents/*)
+          echo "LEFT IN PLACE: $rel (not identified as generated. Codex can still load this agent. Delete it if you did not write it)" >&2 ;;
+        *)
+          echo "LEFT IN PLACE: $rel (ApexYard does not generate it now, and the generated hooks do not use it)" >&2 ;;
+      esac
     done
 }
 

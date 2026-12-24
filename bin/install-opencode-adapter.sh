@@ -230,7 +230,22 @@ fi
 # single-segment --target-dir reaches the project root, where an `apexyard/` of
 # the operator's own is a plausible neighbour.
 INSTALLED_FILES="index.ts gate-dispatcher.ts derive-gates.ts resolve-ops-root.ts derive-gates-core.ts"
-if [ -e "$DEST" ] && [ ! -f "$DEST/index.ts" ]; then
+
+# True when the folder holds a file that is not from this installer. A folder
+# from a stopped install holds none, so the next run repairs it.
+holds_foreign_files() {
+  local path name
+  [ -d "$1" ] || return 0
+  for path in "$1"/* "$1"/.[!.]*; do
+    [ -e "$path" ] || [ -L "$path" ] || continue
+    name="${path##*/}"
+    case "$name" in *.apexyard-tmp.*) continue ;; esac
+    case " $INSTALLED_FILES " in *" $name "*) ;; *) return 0 ;; esac
+  done
+  return 1
+}
+
+if [ -e "$DEST" ] && [ ! -f "$DEST/index.ts" ] && holds_foreign_files "$DEST"; then
   echo "ERROR: refusing to install into $DEST: it exists and is not an apexyard adapter install." >&2
   echo "       Move it aside, or pass a different --name." >&2
   exit 1
@@ -243,13 +258,19 @@ done
 
 DEST="$CODE_PARENT/$NAME"
 mkdir -p "$DEST" "$TARGET_DIR"
-for f in $INSTALLED_FILES; do rm -f "$DEST/$f"; done
 
-cp "$ADAPTER_SRC/index.ts" "$DEST/index.ts"
-cp "$ADAPTER_SRC/gate-dispatcher.ts" "$DEST/gate-dispatcher.ts"
-cp "$ADAPTER_SRC/resolve-ops-root.ts" "$DEST/resolve-ops-root.ts"
-cp "$ADAPTER_SRC/derive-gates.ts" "$DEST/derive-gates.ts"
-cp "$SHARED_CORE" "$DEST/derive-gates-core.ts"
+# Copy under a temporary name, then rename. A stopped run leaves each file whole.
+put_in_place() {
+  cp "$1" "$2.apexyard-tmp.$$"
+  [ ! -L "$2" ] || rm -f "$2"
+  mv -f "$2.apexyard-tmp.$$" "$2"
+}
+
+put_in_place "$ADAPTER_SRC/index.ts" "$DEST/index.ts"
+put_in_place "$ADAPTER_SRC/gate-dispatcher.ts" "$DEST/gate-dispatcher.ts"
+put_in_place "$ADAPTER_SRC/resolve-ops-root.ts" "$DEST/resolve-ops-root.ts"
+put_in_place "$ADAPTER_SRC/derive-gates.ts" "$DEST/derive-gates.ts"
+put_in_place "$SHARED_CORE" "$DEST/derive-gates-core.ts"
 
 # Rewrite the one import in the installed derive-gates.ts copy that pointed
 # two directories up at the shared core in this repo's own tree — inside

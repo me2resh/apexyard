@@ -146,6 +146,105 @@ rm "$R/.agents/skills/edited/SKILL.md"
 check "s4b: deleting it takes the generated file" reconcile "$R"
 check "s4b: generated file is in place" grep -q 'edited version two' "$R/.agents/skills/edited/SKILL.md"
 
+echo "== Gate files: a real v5.10.1 adapter"
+# The v5 generator wrote other hooks.json and agent content than the present
+# one. CI can use a shallow clone, so fetch the tag when it is absent.
+V5=v5.10.1
+git -C "$ROOT" rev-parse -q --verify "$V5^{commit}" >/dev/null 2>&1 \
+  || git -C "$ROOT" fetch -q --depth=1 origin "refs/tags/$V5:refs/tags/$V5" >/dev/null 2>&1
+OLD="$TMPROOT/v5-source"
+mkdir -p "$OLD"
+git -C "$ROOT" archive "$V5" .claude bin/sync-codex-adapter.sh 2>/dev/null | tar -x -C "$OLD"
+check "v5: the v5.10.1 sources are available" test -f "$OLD/bin/sync-codex-adapter.sh"
+
+# A framework folder with the present sources, with or without the v5 history.
+framework() {
+  local dir="$TMPROOT/$1"
+  mkdir -p "$dir"
+  if [ "$2" = history ]; then
+    cp -R "$OLD/.claude" "$OLD/bin" "$dir/"
+    git -C "$dir" init -q
+    git -C "$dir" add .claude bin
+    git -C "$dir" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -qm v5
+    git -C "$dir" tag "$V5"
+    rm -rf "${dir:?}/.claude" "${dir:?}/bin"
+  fi
+  git -C "$ROOT" ls-files -z .claude | (cd "$ROOT" && xargs -0 tar -cf -) | tar -x -C "$dir"
+  printf '%s\n' "$dir"
+}
+
+v5_target() {
+  local target="$TMPROOT/$1"
+  mkdir -p "$target"
+  rm -rf "$OLD/.agents" "$OLD/.codex"
+  bash "$OLD/bin/sync-codex-adapter.sh" --root "$OLD" >/dev/null 2>&1
+  cp -R "$OLD/.agents" "$OLD/.codex" "$target/"
+  printf '%s\n' "$target"
+}
+
+# The generated PreToolUse gates for the present sources.
+REF="$TMPROOT/reference"
+mkdir -p "$REF"
+bash "$SCRIPT" --root "$ROOT" --target-root "$REF" >/dev/null 2>&1
+gates_in_force() {
+  [ -f "$1/.codex/hooks.json" ] \
+    && [ "$(jq -S .hooks.PreToolUse "$1/.codex/hooks.json")" = "$(jq -S .hooks.PreToolUse "$REF/.codex/hooks.json")" ]
+}
+agents_in_force() {
+  local agent
+  for agent in "$REF/.codex/agents"/*.toml; do
+    cmp -s "$agent" "$1/.codex/agents/${agent##*/}" || return 1
+  done
+}
+# An agent that the present version does not ship is gone, or the output names it.
+old_agents_reported() {
+  local agent name
+  for agent in "$1/.codex/agents"/*.toml; do
+    name="${agent##*/}"
+    [ -f "$REF/.codex/agents/$name" ] && continue
+    grep -q "^LEFT IN PLACE: .codex/agents/$name .*Codex can still load" "$1/out" || return 1
+  done
+}
+update_from() {
+  bash "$SCRIPT" --root "$1" --target-root "$2" --reconcile-installed >"$2/out" 2>&1
+}
+
+for history in history nohistory; do
+  F=$(framework "fw-$history" "$history")
+  T=$(v5_target "t-$history")
+  check "v5 $history: the old adapter has other gates" test ! "$(jq -S . "$T/.codex/hooks.json")" = "$(jq -S . "$REF/.codex/hooks.json")"
+  check "v5 $history: update succeeds" update_from "$F" "$T"
+  check "v5 $history: generated PreToolUse gates are in force" gates_in_force "$T"
+  check "v5 $history: generated agents are in force" agents_in_force "$T"
+  check "v5 $history: each retired agent is gone or named" old_agents_reported "$T"
+  check "v5 $history: the check passes" bash "$SCRIPT" --root "$F" --target-root "$T" --check-installed
+  if [ "$history" = history ]; then
+    check "v5 history: an unedited adapter names no file" test ! -e "$T/.codex/apexyard-kept"
+    check "v5 history: nothing is held" test "$(grep -c '^YOURS:' "$T/out")" = 0
+  else
+    check "v5 nohistory: the old hooks.json is kept and named" grep -q '^KEPT: .codex/hooks.json ' "$T/out"
+  fi
+done
+
+T=$(v5_target t-ownhook)
+jq '.hooks.PreToolUse += [{matcher: "Bash", hooks: [{type: "command", command: "my-own-hook"}]}]' \
+  "$T/.codex/hooks.json" > "$T/hooks.tmp" && mv "$T/hooks.tmp" "$T/.codex/hooks.json"
+check "v5 own hook: update succeeds" update_from "$TMPROOT/fw-history" "$T"
+check "v5 own hook: generated PreToolUse gates are in force" gates_in_force "$T"
+check "v5 own hook: the own entry is kept" grep -rq my-own-hook "$T/.codex/apexyard-kept"
+check "v5 own hook: output names it" grep -q '^KEPT: .codex/hooks.json ' "$T/out"
+
+echo "== A bad yours value and a stale one"
+R=$(build_root badyours)
+jq '.yours = 5' "$R/.codex/apexyard-adapter.json" > "$R/m" && mv "$R/m" "$R/.codex/apexyard-adapter.json"
+check "yours: a number does not stop the script" reconcile "$R"
+check "yours: output says so" grep -q '^WARNING: "yours"' "$R/out"
+jq '.yours = [".codex/hooks.json"]' "$R/.codex/apexyard-adapter.json" > "$R/m" && mv "$R/m" "$R/.codex/apexyard-adapter.json"
+printf '{}\n' > "$R/.codex/hooks.json"
+check "yours: reconcile succeeds" reconcile "$R"
+check "yours: hooks.json is never held" jq -e .hooks "$R/.codex/hooks.json"
+check "kept folder is ignored by git" git -C "$ROOT" check-ignore -q .codex/apexyard-kept/x
+
 echo "== A new generated file where an own file sits, and --clean"
 R=$(build_root collide)
 mkdir -p "$R/.agents/skills/added" "$R/.claude/skills/added" "$TMPROOT/outside"

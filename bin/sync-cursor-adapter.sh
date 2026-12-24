@@ -402,7 +402,7 @@ else
   if [ -f "$ROOT/.cursor/hooks.json" ] && ! cmp -s "$OUT_OVERLAY/hooks.json" "$ROOT/.cursor/hooks.json"; then
     backup=$(mktemp "$ROOT/.cursor/hooks.json.bak-$(date +%Y%m%d%H%M%S).XXXXXX")
     cat "$ROOT/.cursor/hooks.json" > "$backup"
-    echo "KEPT: .cursor/hooks.json differed from the generated file. Your copy is now ${backup#"$ROOT"/}" >&2
+    echo "KEPT: .cursor/hooks.json differed from the generated file. The previous file is now ${backup#"$ROOT"/}" >&2
   fi
   rm -f "$ROOT/.cursor/hooks.json"
   cp "$OUT_OVERLAY/hooks.json" "$ROOT/.cursor/hooks.json"

@@ -38,8 +38,24 @@ Chosen: **a list with hashes**, because it meets each acceptance criterion and k
   The new name has no leading dot and ends in `.kept`, so Codex does not load it.
 - The drift check ignores own files.
 
-For an adapter with no list, the script generates the adapter from earlier framework revisions in git.
-It uses the present generator on the older `.claude/` sources.
+### Gate files
+
+A gate file must not stay in force in an old or edited version.
+
+| File | Rule |
+|------|------|
+| `.codex/hooks.json` | The generated file is always installed. The script moves an unidentified version to the kept folder. It ignores a `yours` entry for the file |
+| `.codex/agents/*.toml` at a generated path, which includes the review agents | The same rule as `hooks.json` |
+| `.codex/agents/*.toml` that the framework does not ship now | Removed when identified. Otherwise it stays, and the output says that Codex can still load it |
+| `.codex/hooks/*` and `.codex/rules/*` | No present release generates them, and the generated `hooks.json` does not use them. They stay, and the output says so |
+| `.codex/config.toml` | No release generates it. The script does not touch it |
+| `.agents/skills/*` | Scenario 4 applies: an unidentified file stays, and the output names it |
+
+### Older adapters
+
+For an adapter with no list, the script runs the generator of earlier framework revisions in git.
+Each revision's generator runs on that revision's sources, in a temporary folder.
+An older generator writes other content, so the present generator cannot identify an older `hooks.json`.
 The revisions are the pre-update commit from `/update`, recent release tags and recent commits.
 A target file that matches one of these outputs is a generated file.
 Each other file stays.
@@ -48,8 +64,10 @@ The manifest names a kept generated path under `yours`, so the drift check does 
 ## Consequences
 
 - A framework copy without git history cannot identify older files. They stay, and the output names them.
-- A change in the generator logic between versions can make an older file unidentifiable. It then stays.
-- A kept `.codex/hooks.json` can leave gates out of date. The script prints a warning on each run.
+- The script runs generator code from the framework's own git history.
+- A person who added a hook entry to `hooks.json` must add it again from the kept copy.
+- A kept skill file can be out of date. The output names it on each run.
+- Git ignores `.codex/apexyard-kept/` in the framework repository.
 - The first update of an older adapter runs the generator several times. One measured upgrade from v6.1.0 took 12 seconds.
 - The script does not remove `.codex/apexyard-kept/`. `--clean` removes it with the rest of `.codex/`.
 
