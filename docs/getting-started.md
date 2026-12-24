@@ -89,6 +89,7 @@ Continue? (y/n) [y]:
 Press Enter to use the value in brackets.
 For a yes, no or choice question, init explains an unclear answer and asks again.
 It stops after three unclear answers.
+Init also asks again for an invalid organisation or repository name.
 
 Init then does the setup for the agent that you selected:
 

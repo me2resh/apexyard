@@ -46,15 +46,39 @@ ask() {
 }
 # Ask until the answer is one of the words in $3. $4 names them for a person.
 ask_choice() {
-  local try=0 reply
+  local try=0 reply word
   while [ "$try" -lt "$ASK_TRIES" ]; do
     ask "$1" "$2"
     reply=$(ask_lower "$answer")
-    case " $3 " in *" $reply "*) answer=$reply; return 0 ;; esac
+    # One whole word. A part of the list, such as two words, is no answer.
+    for word in $3; do
+      [ "$reply" != "$word" ] || { answer=$word; return 0; }
+    done
     try=$((try + 1))
     echo "Please answer $4." >&2
   done
   fail "no clear answer for $1. Nothing created."
+}
+valid_org() {
+  case "$1" in ''|*[!a-zA-Z0-9_-]*) echo 'invalid organisation name'; return 1 ;; esac
+}
+valid_name() {
+  case "$1" in ''|.|..|apexyard|*[!a-zA-Z0-9_.-]*) echo 'invalid repository name'; return 1 ;; esac
+}
+valid_slug() {
+  case "$1" in */*) ;; *) echo 'Use owner/repo.'; return 1 ;; esac
+  valid_org "${1%%/*}" && valid_name "${1#*/}"
+}
+# Ask a name until valid_$1 accepts it, so that a typo does not end init.
+ask_name() {
+  local try=0 reason
+  while [ "$try" -lt "$ASK_TRIES" ]; do
+    ask "$2" "$3"
+    if reason=$("valid_$1" "$answer"); then return 0; fi
+    try=$((try + 1))
+    echo "$reason" >&2
+  done
+  fail "no valid answer for $2. Nothing created."
 }
 # Return 1 for a clear no. Stop at end of input or with no clear answer.
 confirm() {
@@ -162,12 +186,38 @@ start_agent() {
   [ "$agent" != opencode ] || exec "$command_name" --prompt "$1"
   exec "$command_name" "$1"
 }
+agent_label() {
+  case "$agent" in
+    claude) echo Claude ;; codex) echo Codex ;; cursor) echo Cursor ;; *) echo "$agent" ;;
+  esac
+}
+# Ask to start the agent. The default is no while its setup is not done.
+confirm_start() {
+  local label default=y rc=0
+  label=$(agent_label)
+  [ "$setup_pending" -eq 0 ] || default=n
+  ask_yes "Open $label now? (y/n) [$default]:" "$default" || rc=$?
+  [ "$rc" -ne 2 ] || fail "no answer for Open $label now?"
+  [ "$rc" -eq 0 ]
+}
 open_existing() {
   [ "$agent_set" -eq 1 ] || ask_agent
   agent_setup existing
-  if agent_installed "$agent"; then start_agent ''; fi
+  # An agent screen hides the setup message, so ask before a start without it.
+  if agent_installed "$agent" && { [ "$setup_pending" -eq 0 ] || confirm_start; }; then
+    start_agent ''
+  fi
   printf 'Open %s in your agent.\n' "$copy"
   exit 0
+}
+# The update changes the skills, so an installed Codex adapter is then old.
+resync_codex() {
+  [ -f "$copy/.codex/apexyard-adapter.json" ] || return 0
+  if bash "$copy/bin/sync-codex-adapter.sh" --root "$copy" --reconcile-installed >/dev/null; then
+    echo 'Codex adapter synced with the new version. Codex can ask you to trust the hooks again.'
+  else
+    printf 'The Codex adapter is old. Run:\n  cd %q && bash bin/sync-codex-adapter.sh\n' "$copy"
+  fi
 }
 # A copy is already in the target folder. Change nothing before a clear choice.
 # Returns only when the person chose another folder.
@@ -184,6 +234,12 @@ existing_copy() {
   [ "$newer" -eq 0 ] || command="$command --to $ref"
   printf 'ApexYard is already installed in %s\n  Version: %s\n  Portfolio: %s in %s%s\n' \
     "$copy" "$version" "${slug_now:-not set}" "${portfolio_dir:-not set}" "$broken" >&2
+  # The npm launcher checks a --join with --dry-run first. Let the real run,
+  # which offers the choices, start.
+  if [ "$interactive" -eq 1 ] && [ "$dry_run" -eq 1 ] && [ -n "$join" ]; then
+    echo 'Dry run. Without --dry-run, init offers to open this copy or use another folder.' >&2
+    exit 0
+  fi
   if [ "$interactive" -eq 0 ] || [ "$dry_run" -eq 1 ]; then
     printf 'To update it, run: %s\n' "$command" >&2
     fail "an ApexYard copy ($version) is already at $copy. Nothing was changed."
@@ -211,6 +267,7 @@ existing_copy() {
         printf 'apexyard init: the update did not finish. Read the messages above. To try again, run: %s\n' "$command" >&2
         exit "$rc"
       fi
+      resync_codex
       if confirm 'Open the copy now? (y/n) [y]:' y 'Open the copy now?'; then open_existing; fi
       exit 0 ;;
   esac
@@ -234,7 +291,7 @@ while :; do
 done
 if [ "$interactive" -eq 1 ] && [ -z "$join" ]; then
   ask_choice 'Create a new private portfolio repo, or join one that your company already has? (new/join)' new 'new join' 'new or join'
-  if [ "$answer" = join ]; then ask 'Portfolio repo (owner/repo)' ''; join=$answer; fi
+  if [ "$answer" = join ]; then ask_name slug 'Portfolio repo (owner/repo)' ''; join=$answer; fi
 fi
 "$gh_cmd" auth status >/dev/null 2>&1 || fail 'Sign in with gh auth login, then run the same command again.'
 login=$("$gh_cmd" api user --jq .login)
@@ -242,9 +299,9 @@ if [ -z "$join" ]; then
   if [ "$interactive" -eq 1 ]; then
     if [ -z "$org" ]; then
       echo "gh is signed in as $login. Press Enter to use that account." >&2
-      ask 'GitHub account or organisation' "$login"; org=$answer
+      ask_name org 'GitHub account or organisation' "$login"; org=$answer
     fi
-    ask 'Repository name' "$name"; name=$answer
+    ask_name name 'Repository name' "$name"; name=$answer
   fi
   [ -n "$org" ] || { [ "$yes" -eq 1 ] && org=$login; } || fail 'no terminal, so it cannot ask. Missing flags: --org. Pass --org, --join or --yes.'
   slug="$org/$name"
@@ -253,8 +310,8 @@ else
 fi
 case "$slug" in */*) ;; *) fail 'Use owner/repo.' ;; esac
 org=${slug%%/*}; name=${slug#*/}
-case "$org" in ''|*[!a-zA-Z0-9_-]*) fail 'invalid organisation name' ;; esac
-case "$name" in ''|.|..|apexyard|*[!a-zA-Z0-9_.-]*) fail 'invalid repository name' ;; esac
+reason=$(valid_org "$org") || fail "$reason"
+reason=$(valid_name "$name") || fail "$reason"
 if [ "$wizard" -eq 1 ] && [ "$agent_set" -eq 0 ]; then ask_agent; fi
 [ ! -e "$parent" ] || [ -d "$parent" ] || fail "Use --dir with a parent directory: $parent"
 copy="$parent/apexyard"; portfolio="$parent/$name"
@@ -402,16 +459,7 @@ if [ -z "$join" ]; then
 fi
 # The --join flag offers Claude only, as before.
 if [ "$interactive" -eq 1 ] && { [ "$agent" = claude ] || [ "$wizard" -eq 1 ]; } && agent_installed "$agent"; then
-  case "$agent" in
-    claude) label=Claude ;; codex) label=Codex ;; cursor) label=Cursor ;; *) label=$agent ;;
-  esac
-  # Do not suggest a start before the gates are set up.
-  default=y
-  [ "$setup_pending" -eq 0 ] || default=n
-  rc=0
-  ask_yes "Open $label now? (y/n) [$default]:" "$default" || rc=$?
-  [ "$rc" -ne 2 ] || fail "no answer for Open $label now?"
-  if [ "$rc" -eq 0 ]; then
+  if confirm_start; then
     [ -z "$join" ] || onboard_prompt=''
     start_agent "$onboard_prompt"
   fi

@@ -147,6 +147,43 @@ check 'bad tag fails' test "$rc" -ne 0
 check 'bad tag shows the git error' grep -Eq 'fatal: .*v6\.9\.9' "$out"
 check 'bad tag stops init' has 'Init stopped at step 8.'
 
+# A choice is one whole word. Two words or a glob are not an answer.
+creates=$(grep -c '^repo create' "$FAKE_GH_LOG")
+touch "$sb/cwd/claude"
+run "$sb/e1\n\nacme\ne1\nclaude codex\n*\nother\nn\n" -i
+check 'two agents are no answer' test "$(grep -c 'Please answer claude, codex' "$out")" = 2
+run "$sb/e1b\n\nacme\ne1b\nclaude codex\ny\n" -i
+check 'two agents install nothing' test ! -e "$sb/e1b"
+run "$sb/e2\nnew join\nacme\ne2\nother\ny\n" -i
+check 'two words for new or join' test "$rc" = 2
+check 'two words create no repo' test "$(grep -c '^repo create' "$FAKE_GH_LOG")" = "$creates"
+run "$sb/e3\n*\n\nacme\ne3\n\nn\n" -i
+check 'glob is no answer for new or join' has 'Please answer new or join.'
+check 'empty answers take the defaults' has 'Nothing created.'
+run "$sb/d6\nopen other\n*\nopen other\n" -i
+check 'two copy choices are no answer' test "$rc" = 2
+check 'two copy choices explained' has 'Please answer one of: open other.'
+for value in 'claude codex' '*'; do
+  run '' --yes --org acme --name e4 --dir "$sb/e4" --agent "$value"
+  check "flag refuses $value" has "invalid agent: $value"
+  run '' --one-repo --yes --org acme --name e4 --dir "$sb/e4" --agent "$value"
+  check "one-repo flag refuses $value" has "invalid agent: $value"
+done
+rm "$sb/cwd/claude"
+
+# A typo in a name is asked again. A flag value still stops init.
+run "$sb/e5\n\nac me\nacme\nbad name\ne5\nother\nn\n" -i
+check 'organisation asked again' has 'invalid organisation name'
+check 'repository asked again' has 'invalid repository name'
+check 'corrected names are used' has 'Private repository: acme/e5'
+run "$sb/e6\njoin\nacme\nacme/p1\nother\nn\n" -i
+check 'portfolio slug asked again' has 'Private repository: acme/p1'
+run "$sb/e7\n\nac me\nac me\nac me\n" -i
+check 'name limit' test "$rc" = 2
+run '' --yes --org 'ac me' --dir "$sb/e8"
+check 'script name typo stops' has 'invalid organisation name'
+check 'script name typo asks nothing' lacks 'GitHub account'
+
 # A copy that is already there.
 copy="$sb/d6/apexyard" portfolio="$sb/d6/p6"
 creates=$(grep -c '^repo create' "$FAKE_GH_LOG")
@@ -192,6 +229,20 @@ check 'no terminal stops' test "$rc" = 2
 check 'no terminal names the command' has "cd $copy && apexyard update"
 check 'no create for an existing copy' test "$(grep -c '^repo create' "$FAKE_GH_LOG")" = "$creates"
 
+# A copy with no adapter does not start the agent without a clear yes.
+: > "$FAKE_AGENT_LOG"
+run "$sb/d14\n\ncodex\n\n" -i
+check 'pending setup is asked' has 'Open Codex now? (y/n) [n]:'
+check 'pending setup starts nothing' test ! -s "$FAKE_AGENT_LOG"
+run "$sb/d14\n\ncodex\ny\n" -i
+check 'pending setup opens on yes' grep -Fxq "codex|$sb/d14/apexyard|" "$FAKE_AGENT_LOG"
+
+# The npm launcher checks a join with --dry-run before the real run.
+run '' --join acme/p6 -i --dir "$sb/d6" --dry-run
+check 'join check passes with a copy' test "$rc" = 0
+run '' --join acme/p6 --dir "$sb/d6" --dry-run
+check 'join check without terminal stops' test "$rc" = 2
+
 # The portfolio is gone.
 mv "$sb/d7/p7" "$sb/p7.off"
 run "$sb/d7\nupdate\nopen\n\n" -i --ref v6.1.1
@@ -235,6 +286,12 @@ check 'local edit survives' grep -q '^local$' "$copy/$local_file"
 check 'upstream edit applied' grep -q '^upstream$' "$copy/$local_file"
 check 'version moved' grep -Fxq v6.1.1 "$copy/.claude/framework-version"
 check 'update has no tag noise' lacks 'is not a commit|detached HEAD'
+
+# A Codex copy gets a new adapter after an update.
+run "$sb/d1\nupdate\nn\n" -i --ref v6.1.1
+check 'codex update succeeds' test "$rc" = 0
+check 'codex sync is said' has 'Codex adapter synced'
+check 'codex adapter is current' bash "$sb/d1/apexyard/bin/sync-codex-adapter.sh" --root "$sb/d1/apexyard" --check-installed
 
 # An older installer offers no update.
 run "$sb/d6\nopen\n\n" -i --ref v6.1.0
