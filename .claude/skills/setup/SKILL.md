@@ -39,6 +39,8 @@ The prose menus below are fallbacks only when the harness lacks `AskUserQuestion
 
 > **Tip for the agent driving setup**: `docs/multi-project.md` is the canonical reference for portfolio modes, v1→v2 migration, custom-templates path-mirroring, the FAQ, and trade-offs. As of #372 it is **not** auto-imported into the session context (the 70k-char file was loading ~18k tokens into every session, even for adopters who never re-run setup). The steps below are self-contained for the mechanical setup. If a first-timer asks a question mid-setup that this SKILL does not answer directly, `Read docs/multi-project.md` on demand rather than guessing.
 
+**Checks are quiet.** A check that passes is silent. Do not report that `jq` is present, that the git hooks or rule excludes are in order, or which install layout you read. A check that fails shows its error and what the user must do. Steps −1 to 1 need no narration, so the first thing the user reads is the Step 2 question. Do not add checks of your own.
+
 ### Step −1: Pre-flight: refuse if `jq` is missing (REQUIRED)
 
 `/setup` (and every framework hook that reads `.claude/project-config.json` overrides) depends on `jq`. Without it, override reads silently use defaults. The adopter's `.ui_paths`, `.tracker.*`, `.migration_paths`, and similar keys have zero effect. No error identifies the problem. Refuse to proceed until jq is on PATH so the operator never sees the silently-degraded state.
@@ -81,6 +83,18 @@ The marker is cleared in Step 8 below (and on the next SessionStart by `clear-bo
 
 See AgDR-0011 + me2resh/apexyard#150 for the design rationale.
 
+### Step 0.4: Read the install layout (REQUIRED, before any gh command)
+
+```bash
+jq -r '.install.layout // "fork"' "$(git rev-parse --show-toplevel)/.claude/project-config.json" 2>/dev/null || echo fork
+```
+
+When the result is `local-copy`, the framework folder has no GitHub repository of its own:
+
+- Run no gh command that guesses a repository, also not as an extra check.
+- Skip Step 2a, Step 2b and Step 7c.
+- To read or change GitHub, name the portfolio repository (`portfolio.repo` in `.claude/project-config.json`) in the api path: `repos/<owner>/<name>`. A framework hook accepts that form in a local copy.
+
 ### Step 0.5: Install the tracked git hooks (REQUIRED)
 
 `core.hooksPath` is a **per-clone** git config value. It lives in `.git/config`, never committed, so every fresh clone of the ops fork starts unset regardless of how many sibling clones already have it configured. Left unset, `.githooks/pre-push` (tracked, but inert without this) never runs: not on a terminal `git push`, and not on a Claude Code-driven one either, since git invokes the same hook the same way regardless of which process ran the push. There is no equivalent Claude Code path anymore: `pre-push-gate.sh` only reminds a session to install this hook when a clone has not (#1366, AgDR-0173). It does not run this repo's configured `.pre_push.commands` itself. Run the installer once per fork, here, so a fresh `/setup` always leaves the clone actually protected:
@@ -122,9 +136,7 @@ Ask a single open-ended question:
 
 ```
 Tell me about your company and tech stack in a few sentences.
-For example: "We're a 3-person startup building a property management
-SaaS. TypeScript + React frontend, AWS SAM backend with DynamoDB.
-GitHub Issues for tracking, 1-week sprints."
+For example: "We are a small team that builds a booking app for local shops."
 ```
 
 **Do NOT ask sequential questions.** The whole point of this skill is to collapse the discovery into one natural-language exchange. The user describes their world; you parse it.
@@ -194,7 +206,7 @@ Before item 4, run `git rev-parse --show-toplevel` in the ops fork. Record the p
    When the sibling directory already exists, run `git -C "<abs-path>" remote get-url origin`. Skip the clone when `origin` names `<owner>/<name>`. Stop when the directory is not a repo. Stop when `origin` names another repo.
 
 5. **Initialise the portfolio (v2 layout).** Create these files under `<abs-path>`:
-   - `apexyard.projects.yaml` with `version: 1`, `projects: []`, `defaults: {status: active, ticket_prefix: GH}`
+   - `apexyard.projects.yaml` with `version: 1`, `defaults: {status: active, ticket_prefix: GH}`, and `projects: []` as the last key
    - empty `projects/` dir (with a `.gitkeep` so the dir survives the initial commit)
    - empty `workspace/` dir (with a `.gitkeep`): managed-project clones land here
    - **`onboarding.yaml`** seeded from the framework template: split-portfolio v2 (#242) moves company/team/stack config to the private repo too, so the public fork stays slim
@@ -832,9 +844,33 @@ No file writes here: purely informational. Added in #351 PR 3.
 
 GitHub disables **Issues on forks by default**, so a fresh fork that tracks via GitHub Issues will fail every issue-creating skill (`/feature`, `/bug`, `/task`, `/idea`, `/migration`, …) with a cryptic `the '<owner>/<repo>' repository has disabled issues` error. Catch it here, at first-run, instead.
 
-This step is **gated on `tracker.kind`**: for `linear` / `jira` / `none` adopters, GitHub Issues being off is correct, so the probe is a silent no-op. Source the tracker lib and probe the ops fork's repo:
+This step is **gated on `tracker.kind`**: for `linear` / `jira` / `none` adopters, GitHub Issues being off is correct, so the probe is a silent no-op. Which repository to probe depends on the layout from Step 0.4. A passed probe is silent.
+
+**When the layout is `local-copy`**, the issues live in the portfolio repository. Name it from config:
 
 ```bash
+# layout: local-copy
+source "$(git rev-parse --show-toplevel)/.claude/hooks/_lib-read-config.sh"
+source "$(git rev-parse --show-toplevel)/.claude/hooks/_lib-tracker.sh"
+PORTFOLIO_REPO=$(config_get '.portfolio.repo // empty')
+if [ -z "$PORTFOLIO_REPO" ]; then
+  echo 'portfolio.repo is not set in .claude/project-config.json. Set it to owner/name, then run /setup again.' >&2
+elif ! tracker_check_issues "$PORTFOLIO_REPO"; then
+  : # warning already shown; offer to enable below
+fi
+```
+
+To enable issues there after a **y** to the offer below, run this command with the portfolio repository filled in:
+
+```bash
+# layout: local-copy
+gh api -X PATCH "repos/<owner>/<name>" -F has_issues=true
+```
+
+**In every other layout**, probe the ops fork's repo:
+
+```bash
+# layout: not local-copy
 source "$(git rev-parse --show-toplevel)/.claude/hooks/_lib-read-config.sh"
 source "$(git rev-parse --show-toplevel)/.claude/hooks/_lib-tracker.sh"
 FORK_REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null)
@@ -850,11 +886,11 @@ If `tracker_check_issues` reported disabled, **offer** (do not auto-run) to enab
 ```
 GitHub Issues is off on <owner/repo> and your tracker is GitHub Issues.
 Enable it now? (needs admin on the repo)
-  [y] run: gh repo edit <owner/repo> --enable-issues
+  [y] enable it now
   [n] skip — I'll print the command for later
 ```
 
-On **y**, run `gh repo edit <FORK_REPO> --enable-issues` and confirm. On **n**, print the one-liner and move on. Never enable silently. It is an externally-visible repo-settings change requiring admin scope, and the adopter may intend to track elsewhere. (In split-portfolio mode, the issue-hosting repo is the **public fork**, not the private portfolio: probe the fork, which is what `gh repo view` returns here.)
+On **y**, run the command for the layout and confirm: the `repos/` API command above in a local copy, or `gh repo edit <FORK_REPO> --enable-issues` otherwise. On **n**, print the one-liner and move on. Never enable silently. It is an externally-visible repo-settings change requiring admin scope, and the adopter may intend to track elsewhere. (In a split-portfolio **fork**, the issue-hosting repo is the public fork: probe the fork, which is what `gh repo view` returns. A local copy has no fork, so it probes the portfolio repository.)
 
 ### Step 7c: Record origin public proof for leak-hook exemption (#1477)
 

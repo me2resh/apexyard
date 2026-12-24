@@ -1,7 +1,7 @@
 # ApexYard Capability Tour
 
 A 60-second introduction to the three ideas that organize ApexYard:
-**roles**, **skills**, and **gates**. `/onboard` shows this content during
+**roles**, **skills**, and **gates**. `/onboard` offers this content during
 first use, and `/tutorial` shows it again whenever someone needs a refresher.
 Both commands read this one shared file. See
 `docs/technical-designs/onboarding-increment-1.md` § D3.
@@ -46,4 +46,4 @@ repeatable steps, and gates stop work from skipping a required check.
 
 ---
 
-*Part of [ApexYard](https://github.com/me2resh/apexyard): multi-project SDLC framework for Claude Code · MIT.*
+*Part of [ApexYard](https://github.com/me2resh/apexyard): multi-project SDLC framework for coding agents · MIT.*

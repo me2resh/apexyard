@@ -403,7 +403,13 @@ step=8
 local_copy_create "$copy" "$ref" "$source_url"
 if [ -z "$join" ]; then
   mkdir -p "$portfolio/projects" "$portfolio/workspace" "$portfolio/custom-skills" "$portfolio/custom-handbooks"
-  cp "$copy/apexyard.projects.yaml.example" "$portfolio/apexyard.projects.yaml"
+  # A new portfolio has no project. The .example file keeps the examples.
+  # Keep the projects key last, so a plain text append stays valid.
+  printf '%s\n' '# ApexYard portfolio registry. No project is registered yet.' \
+    '# Run /handover <repo> to add your first one.' \
+    '# apexyard.projects.yaml.example in your local copy shows all fields.' \
+    'version: 1' 'defaults:' '  status: active' '  ticket_prefix: GH' \
+    'projects: []' > "$portfolio/apexyard.projects.yaml"
   cp "$copy/onboarding.example.yaml" "$portfolio/onboarding.yaml"
   cp "$copy/agent-routing.yaml.example" "$portfolio/agent-routing.yaml"
   touch "$portfolio/projects/.gitkeep" "$portfolio/workspace/.gitkeep"

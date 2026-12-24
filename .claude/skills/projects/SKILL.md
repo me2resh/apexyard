@@ -106,6 +106,7 @@ And, if relevant, flag rows that need attention:
 | Condition | Behaviour |
 |-----------|-----------|
 | No `apexyard.projects.yaml` at the ops-repo root | Print a clear error and a sample registry to copy |
+| The registry has no project | Print `No project is registered yet. Run /handover <repo> to add your first one.` and stop. This is normal for a new portfolio. |
 | Project listed but workspace path missing | Show the row with `(not cloned)`. Do not fail |
 | `gh` not authenticated | Show the row with `?` for PRs/issues. Do not fail |
 | `repo` field looks invalid | Skip with a warning, continue with the rest |
