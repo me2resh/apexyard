@@ -68,13 +68,40 @@ Use `gh auth login` when init asks you to sign in.
 Interactive init asks:
 
 ```text
-Create a new private portfolio repo, or join one that your company already has? (new/join)
+Parent folder. Init puts apexyard and the portfolio folder in it [/home/you/work]:
+Create a new private portfolio repo, or join one that your company already has? (new/join) [new]:
+gh is signed in as your-login. Press Enter to use that account.
+GitHub account or organisation [your-login]:
+Repository name [apexyard-portfolio]:
+Coding agents. "installed" means that this computer has the command.
+  claude    (installed)
+  codex     (installed)
+  cursor
+  opencode
+  pi
+  other
+Coding agent (claude, codex, cursor, opencode, pi, other) [claude]:
+Use v6.2.0 at /home/you/work/apexyard with private portfolio your-org/apexyard-portfolio at /home/you/work/apexyard-portfolio.
+Private repository: your-org/apexyard-portfolio (new, on GitHub)
+Continue? (y/n) [y]:
 ```
 
-1. Select `new`.
-2. Enter the GitHub owner for the portfolio.
-3. Accept `apexyard-portfolio` or enter another repository name.
-4. Confirm the displayed plan.
+Press Enter to use the value in brackets.
+For a yes, no or choice question, init explains an unclear answer and asks again.
+It stops after three unclear answers.
+
+Init then does the setup for the agent that you selected:
+
+| Agent | What init does | Open offer default |
+|-------|----------------|--------------------|
+| Claude Code | No setup is necessary. | yes |
+| Codex | Generates the adapter in the local copy. You must trust the project hooks in Codex. | yes |
+| Cursor | Prints the install command. That command changes `~/.cursor`. | no |
+| opencode | Prints the install commands. They download npm packages. | no |
+| pi | Prints the install commands. They download npm packages. | no |
+| other | States that no adapter exists and no gate is enforced. | no offer |
+
+Init offers to open the agent only when the computer has its command.
 
 Init creates these default folders:
 
@@ -100,11 +127,26 @@ For a terminal-free install, pass an owner explicitly:
 apexyard init --org OWNER --name apexyard-portfolio --dir ./team --yes
 ```
 
+A command without a terminal, or with `--yes`, runs no agent setup. It prints the command instead.
 Use `--agent NAME` to select your agent.
 Use `--ref vX.Y.Z` to select a release at v6.1.0 or later.
 Use `--dry-run` to display the plan without creating folders.
 The default layout always uses a private portfolio.
 `--public` requires the separate `--one-repo` layout.
+
+### When a copy is already there
+
+Init first looks for a local copy in `<parent>/apexyard`.
+When it finds one, it shows the version and the portfolio before any account question.
+Interactive init then offers these choices:
+
+- `open`: open the copy. This is the default.
+- `update`: run `apexyard update --to` with the installer release. Init offers it only when that release is newer. The update keeps local edits and writes nothing on a conflict. It also writes the version pin in the portfolio for you to review and commit.
+- `other`: install in another folder.
+
+Init offers no update when it cannot read the portfolio of the copy.
+With `--yes` or without a terminal, init prints the version, the folder and the update command.
+It then stops and changes nothing.
 
 ### Join an existing portfolio
 

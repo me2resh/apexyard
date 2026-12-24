@@ -1,0 +1,48 @@
+---
+id: AgDR-0343
+timestamp: 2026-12-24T00:00:00Z
+agent: platform-engineer
+model: claude-sonnet-5-6
+session: GH-2319
+trigger: user-prompt
+status: executed
+category: patterns
+---
+
+<!-- When this template creates an artifact, use the controlled technical writing profile in .claude/rules/writing-standard.md. -->
+
+# Init agent setup and existing local copy
+
+> In the context of the first run of `apexyard init`, facing agent setups with different effects and a copy that can already exist, I decided to run only the setup that stays inside the new copy and to update through `apexyard update --to`, to achieve a truthful first run, accepting that some agents need one more command.
+
+## Context
+
+Claude Code needs no setup. The other agents need an adapter.
+The Codex adapter writes only inside the local copy.
+The Cursor adapter writes in the home folder. The opencode and pi adapters need npm packages from the network.
+A plain `apexyard update` follows the portfolio pin. It does not move a copy to the installer release.
+
+## Options Considered
+
+| Option | Pros | Cons |
+|--------|------|------|
+| Run every adapter installer | No extra command | Init changes the home folder and downloads packages without consent |
+| Print every command | Init changes nothing extra | Codex needs a command that init can run safely |
+| Run Codex only, print the others | No change outside the new copy | Agents behave differently |
+| Update with plain `apexyard update` | No pin change | A copy at its pin does not move |
+| Update with `apexyard update --to` | Uses the one updater and reaches the installer release | The portfolio pin changes in the working tree |
+
+## Decision
+
+Chosen: **run Codex only, print the others**, because init then changes nothing outside the new copy.
+Chosen: **`apexyard update --to`**, because the ticket offers the update only for a newer installer release.
+
+## Consequences
+
+- A terminal-free run does no adapter setup. It prints the command.
+- The person reviews and commits the pin change in the portfolio.
+- A new adapter needs a new case in `agent_setup`.
+
+## Artifacts
+
+- me2resh/apexyard#2319

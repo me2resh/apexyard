@@ -56,6 +56,13 @@ export FAKE_REMOTE="$sb/defaults.git"
 printf '\n\n\n\n\n' | /bin/bash "$CLI" init --one-repo -i --dir "$sb/defaults" > "$sb/defaults.out" 2> "$sb/defaults.err"
 check 'wizard defaults create' grep -q 'repo create example-org/ops --private' "$FAKE_GH_LOG"
 check 'wizard defaults folder' test -d "$sb/defaults/.git"
+git -C "$sb/fixture" tag -a v1.0.1 -m release v1.0.0
+check 'annotated tag init' env FAKE_REMOTE="$sb/annotated.git" /bin/bash "$CLI" init --one-repo --org other --name tag-ops --ref v1.0.1 --dir "$sb/annotated" > "$sb/annotated.out" 2>&1
+check 'no tag noise' test "$(grep -Ec 'detached HEAD|is not a commit' "$sb/annotated.out" || true)" = 0
+if printf '\n\n\n\ny]\nq\nq\ny\n' | /bin/bash "$CLI" init --one-repo -i --dir "$sb/unclear" > "$sb/unclear.out" 2>&1; then rc=0; else rc=$?; fi
+check 'unclear confirm limit exit' test "$rc" = 2
+check 'unclear confirm explained' grep -q 'Please answer y or n' "$sb/unclear.out"
+check 'unclear confirm creates nothing' test ! -e "$sb/unclear"
 check 'org choices' grep -q 'Your account: example-org. Your organisations: acme, beta.' "$sb/defaults.err"
 check 'wizard question default' grep -Fq 'Repository name [ops]' "$sb/defaults.err"
 export FAKE_REMOTE="$sb/answers.git"

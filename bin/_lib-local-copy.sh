@@ -3,10 +3,24 @@
 # shellcheck disable=SC1091
 _local_copy_bin=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$_local_copy_bin/_lib-version.sh"
+source "$_local_copy_bin/_lib-init.sh"
 source "$_local_copy_bin/../.claude/hooks/_lib-read-config.sh"
 
 local_copy_source() {
   printf '%s\n' "${APEXYARD_FRAMEWORK_URL:-https://github.com/me2resh/apexyard.git}"
+}
+# Read one config value of the copy in $1. Pin the config root to that folder.
+local_copy_config() (
+  cd "$1" 2>/dev/null || exit 1
+  _CONFIG_ROOT_CACHE=$PWD _CONFIG_ROOT_CACHE_SET=1 _CONFIG_CACHE=''
+  config_get "$2" 2>/dev/null
+)
+# A local framework copy has the fork anchor, the skills and the local-copy
+# layout in its config. The folder name proves nothing.
+local_copy_detect() {
+  [ ! -L "$1" ] && [ -d "$1/.claude/skills" ] && [ -e "$1/.apexyard-fork" ] &&
+    [ -f "$1/.claude/project-config.json" ] &&
+    [ "$(local_copy_config "$1" '.install.layout')" = local-copy ]
 }
 local_copy_version_check() {
   if ! version_valid "$1" || version_gt v6.1.0 "$1"; then
@@ -43,7 +57,7 @@ local_copy_pin_write() {
 local_copy_create() {
   local dest=$1 tag=$2 source_url=$3 exclude
   local_copy_version_check "$tag" || return 2
-  git clone -q --depth 1 --branch "$tag" -- "$source_url" "$dest" || return 2
+  clone_tag --depth 1 --branch "$tag" -- "$source_url" "$dest" || return 2
   git -C "$dest" remote remove origin || return 2
   git -C "$dest" config apexyard.source "$source_url" || return 2
   exclude="$dest/.git/info/exclude"

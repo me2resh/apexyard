@@ -109,7 +109,9 @@ Init asks whether to create a new private portfolio repo or join an existing one
 The default folders are `<parent>/apexyard` and `<parent>/apexyard-portfolio`.
 The first holds the local framework copy with no git remote.
 The second holds the team configuration and project documents in one private repo.
-Use `--dir <parent>` to select their parent directory.
+In a terminal, init asks for the parent directory and your coding agent.
+Use `--dir <parent>` to select the directory without a question.
+When the directory already holds a copy, init offers to open it, update it, or use another directory.
 
 To join directly, use the portfolio slug from a repository administrator:
 
