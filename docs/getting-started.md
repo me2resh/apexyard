@@ -99,7 +99,7 @@ Init then does the setup for the agent that you selected:
 | Cursor | Prints the install command. That command changes `~/.cursor`. | no |
 | opencode | Prints the install commands. They download npm packages. | no |
 | pi | Prints the install commands. They download npm packages. | no |
-| other | States that no adapter exists and no gate is enforced. | no offer |
+| other | States that ApexYard has no adapter for this agent and enforces no gate. | no offer |
 
 Init offers to open the agent only when the computer has its command.
 
