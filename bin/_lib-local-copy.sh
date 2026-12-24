@@ -18,7 +18,11 @@ local_copy_config() (
 # A local framework copy has the fork anchor, the skills and the local-copy
 # layout in its config. The folder name proves nothing.
 local_copy_detect() {
-  [ ! -L "$1" ] && [ -d "$1/.claude/skills" ] && [ -e "$1/.apexyard-fork" ] &&
+  # A repository can commit every marker file below. It cannot carry its own
+  # .git directory or a local git value, and init writes apexyard.source there.
+  [ ! -L "$1" ] && [ -d "$1/.git" ] && [ ! -L "$1/.git" ] &&
+    [ -n "$(git --git-dir="$1/.git" config --local --get apexyard.source 2>/dev/null)" ] &&
+    [ -d "$1/.claude/skills" ] && [ -e "$1/.apexyard-fork" ] &&
     [ -f "$1/.claude/project-config.json" ] &&
     [ "$(local_copy_config "$1" '.install.layout')" = local-copy ]
 }

@@ -44,6 +44,8 @@ Chosen: **`apexyard update --to`**, because the ticket offers the update only fo
 
 - A terminal-free run does no adapter setup. It prints the command.
 - Init never runs the Codex generator over an existing copy. Init prints the command with this warning: "First copy your own files in .agents/skills and .codex to another folder. Some versions of this command delete them."
+- Init treats a folder as a copy only when it has its own `.git` folder and the local git value `apexyard.source`. A repository can commit every other marker file, and init starts an agent in a copy. Every release that makes local copies writes this value (v6.1.0).
+- For an existing Codex adapter, init runs the read-only `--check-installed` of the copy. When it fails, init prints the sync command and asks before the start, with "no" as the default.
 - The person reviews and commits the pin change in the portfolio.
 - A new adapter needs a new case in `agent_setup`.
 

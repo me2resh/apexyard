@@ -138,14 +138,16 @@ The default layout always uses a private portfolio.
 ### When a copy is already there
 
 Init first looks for a local copy in `<parent>/apexyard`.
+A local copy has its own `.git` folder with the local git value `apexyard.source`, which init writes.
+Init treats a folder without them as occupied, because a repository can commit all the other files.
 When it finds one, it shows the version and the portfolio before any account question.
 Interactive init then offers these choices:
 
-- `open`: open the copy. This is the default.
+- `open`: open the copy. This is the default. For Codex, init checks the adapter against the framework files. When they differ, it prints the sync command and asks before it starts Codex.
 - `update`: run `apexyard update --to` with the installer release. Init offers it only when that release is newer. The update keeps local edits and writes nothing on a conflict. It also writes the version pin in the portfolio for you to review and commit. Init does not run the Codex sync. For a Codex copy, it prints the command. First copy your own files in `.agents/skills` and `.codex` to another folder. Some versions of this command delete them.
 - `other`: install in another folder.
 
-Init offers no update when it cannot read the portfolio of the copy.
+Init offers no update when it cannot read the portfolio or the version of the copy.
 With `--yes` or without a terminal, init prints the version, the folder and the update command.
 It then stops and changes nothing.
 

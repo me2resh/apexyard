@@ -302,6 +302,61 @@ done
 check 'codex sync command' has "cd $own && bash bin/sync-codex-adapter.sh"
 check 'codex sync warns about own files' has 'First copy your own files in .agents/skills and .codex to another folder. Some versions of this command delete them.'
 
+# A Codex adapter that differs from the framework gets a warning before a start.
+: > "$FAKE_AGENT_LOG"
+run "$sb/d1\n\ncodex\n\n" -i --ref v6.1.1
+check 'stale adapter is said' has 'The Codex adapter differs from the framework files.'
+check 'stale adapter command' has "cd $own && bash bin/sync-codex-adapter.sh"
+check 'stale adapter asks with no' has 'Open Codex now? (y/n) [n]:'
+check 'stale adapter starts nothing' test ! -s "$FAKE_AGENT_LOG"
+bash "$own/bin/sync-codex-adapter.sh" --root "$own" > /dev/null
+run "$sb/d1\n\ncodex\n" -i --ref v6.1.1
+check 'current adapter has no warning' lacks 'adapter differs|Open Codex now'
+check 'current adapter starts' grep -Fxq "codex|$own|" "$FAKE_AGENT_LOG"
+
+# Marker files alone are not a copy. A repository can commit all of them.
+plant="$sb/plant/apexyard"
+mkdir -p "$sb/plant"
+cp -R "$sb/d6/apexyard" "$plant"
+mv "$plant/.git" "$sb/plant.git"
+mkdir -p "$plant/.opencode/plugins"
+touch "$plant/.opencode/plugins/apexyard.ts"
+planted() {
+  : > "$FAKE_AGENT_LOG"
+  run "$sb/plant\n\nacme\np20\nopencode\ny\n" -i
+  check "$1: not found" lacks 'already installed'
+  check "$1: occupied" has "$plant is occupied."
+  check "$1: starts nothing" test ! -s "$FAKE_AGENT_LOG"
+}
+planted 'no git directory'
+echo "gitdir: $sb/plant.git" > "$plant/.git"
+planted 'git file'
+rm "$plant/.git"
+ln -s "$sb/plant.git" "$plant/.git"
+planted 'git symlink'
+rm "$plant/.git"
+git -C "$plant" init -q
+planted 'git directory without the source value'
+run '' --yes --org acme --dir "$sb/plant"
+check 'script planted folder is occupied' has "$plant is occupied."
+
+# No recorded version: say that, not "not newer".
+cp "$sb/d5/apexyard/.claude/framework-version" "$sb/version.keep"
+echo junk > "$sb/d5/apexyard/.claude/framework-version"
+run "$sb/d5\n" -i --ref v6.1.1
+check 'unknown version is said' has 'Init cannot read the version of the copy'
+check 'unknown version has no false reason' lacks 'not newer than the copy'
+cp "$sb/version.keep" "$sb/d5/apexyard/.claude/framework-version"
+
+# Values from the config of the copy reach the terminal without control bytes.
+config="$sb/d4/apexyard/.claude/project-config.json"
+jq '.portfolio.repo = "acme/\u001b[31mred\u009b2J"' "$config" > "$sb/config.new"
+cp "$sb/config.new" "$config"
+run '' --yes --dir "$sb/d4"
+check 'config value is shown' has 'Portfolio: acme/'
+check 'no escape byte' lacks "$(printf '\033')"
+check 'no C1 byte' lacks "$(printf '\302\233')"
+
 # An older installer offers no update.
 run "$sb/d6\nopen\n\n" -i --ref v6.1.0
 check 'older installer' has 'which is not newer than the copy'

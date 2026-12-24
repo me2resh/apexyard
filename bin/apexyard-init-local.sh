@@ -138,7 +138,14 @@ agent_setup() {
   quoted=$(printf '%q' "$copy")
   if [ "$mode" = existing ]; then
     case "$agent" in
-      codex) [ ! -f "$copy/.codex/apexyard-adapter.json" ] || return 0 ;;
+      codex)
+        if [ -f "$copy/.codex/apexyard-adapter.json" ]; then
+          if ! bash "$copy/bin/sync-codex-adapter.sh" --root "$copy" --check-installed >/dev/null 2>&1; then
+            setup_pending=1
+            printf 'The Codex adapter differs from the framework files. To update it, run:\n  cd %s && bash bin/sync-codex-adapter.sh\n%s\n' "$quoted" "$codex_warning"
+          fi
+          return 0
+        fi ;;
       opencode) [ ! -f "$copy/.opencode/plugins/apexyard.ts" ] || return 0 ;;
       pi) [ ! -f "$copy/.pi/extensions/apexyard/index.ts" ] || return 0 ;;
       cursor)
@@ -228,6 +235,9 @@ existing_copy() {
   registry=$(local_copy_config "$copy" '.portfolio.registry') || registry=''
   portfolio_dir=${registry%/*}
   [ -f "$registry" ] && [ -r "$registry" ] || broken=' (missing or unreadable)'
+  # A control character from the config could rewrite the terminal.
+  slug_now=$(printf '%s' "$slug_now" | jq -Rrs 'gsub("\\p{Cc}"; "")')
+  portfolio_dir=$(printf '%s' "$portfolio_dir" | jq -Rrs 'gsub("\\p{Cc}"; "")')
   if [ -z "$broken" ] && version_gt "$ref" "$version" 2>/dev/null; then newer=1; fi
   command="cd $(printf '%q' "$copy") && apexyard update"
   [ "$newer" -eq 0 ] || command="$command --to $ref"
@@ -251,6 +261,8 @@ existing_copy() {
   echo '  other   Install in another folder.' >&2
   if [ -n "$broken" ]; then
     echo 'Init cannot read the portfolio, so it offers no update.' >&2
+  elif [ "$version" = 'unknown version' ]; then
+    echo 'Init cannot read the version of the copy, so it offers no update.' >&2
   elif [ "$version" = "$ref" ]; then
     echo "The copy already has the version of this installer ($ref), so there is no update." >&2
   elif [ "$newer" -eq 0 ] && [ -n "$ref" ]; then
