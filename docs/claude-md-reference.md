@@ -85,7 +85,7 @@ Each row gives one line for a skill. The full text for each skill is in `.claude
 | `/idea` | Captures a new product idea in the shared backlog. |
 | `/handover` | Onboards an external repo. Scores harnessability across 5 dimensions, picks the docs to generate, and offers to file Next Steps as tickets. |
 | `/harness-map` | Writes and refreshes the repo map that agents read: `AGENTS.md` and `docs/harness-map/`. `scan` finds missing and stale maps. |
-| `/onboard` | Guided first-run onboarding: capability tour, handover or new project, and a guided first win. |
+| `/onboard` | Guided first-run onboarding: a short welcome, an optional capability tour, handover or new project, and a guided first win. |
 | `/tutorial` | Replays the capability tour and the full glossary at any time. Respects the depth mode. |
 | `/extract-features` | Six-axis feature inventory for rewrites: routes, models, jobs, tests, UI, and docs. |
 | `/feature-diagram` | Mermaid flowchart for one feature: the routes, models, jobs, and screens that it uses. |

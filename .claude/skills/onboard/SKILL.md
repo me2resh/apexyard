@@ -17,7 +17,7 @@ now layered with increment 2's **depth adaptivity** (technical design:
 `docs/technical-designs/onboarding-increment-2.md` § D2/D7, ticket #914).
 `/onboard` is a **thin orchestrator + router**, not a replacement for
 `/setup` or `/handover`. It sequences those two skills (plus `/feature`)
-behind a capability tour and an explicit branch. It never edits `/setup`,
+behind a short welcome and an explicit branch. It never edits `/setup`,
 `/handover`, or `/feature`; their direct and scripted behaviour stays
 byte-for-byte unchanged (see AgDR-0097).
 
@@ -60,6 +60,8 @@ registry=$(portfolio_registry)
 ```
 
 ## Process
+
+**Checks are quiet.** A check that passes is silent: do not report `jq`, git hooks, rule excludes, the bootstrap marker, the fork state or the install layout. A check that fails shows its error and what the user must do. Do not add checks of your own before the first question.
 
 Use `AskUserQuestion` for every operator option menu in this skill. Follow `.claude/rules/reporting-style.md § Operator choices`.
 Preserve multiple selections where the menu permits them. Split menus with more than four options into sequential wizard questions.
@@ -123,7 +125,7 @@ Branch on `$state`:
   (1/2/3)
   ```
 
-  - **1** → render the tour (Step 2 below), then exit.
+  - **1** → render `docs/onboarding/capability-tour.md` verbatim, then exit.
   - **2** → invoke the `Skill` tool with `skill: setup` and hand off entirely.
   - **3** → exit.
 
@@ -131,22 +133,24 @@ Branch on `$state`:
 
 - **`fresh`**: proceed to Step 2, the full guided flow.
 
-### 2. Capability tour
+### 2. Welcome, then the first question
 
-Read `docs/onboarding/capability-tour.md` and render it verbatim (it is
-already terse and scannable. Do not summarize or re-word it). Tell the
-adopter up front they can skip:
+Print this welcome. Then go straight to Step 3, so the first `/setup`
+question follows in the same reply:
 
 ```
-Before we configure anything, a 60-second tour of the three ideas that make
-ApexYard different — say "skip" any time to jump straight to setup.
+Welcome to ApexYard. I will set up your company, then help you with your
+first project. Say "tour" at any time for a 60-second tour of roles,
+skills and gates.
 ```
 
-Then render the file's content. If the adopter says "skip" at any point
-(before or during), stop rendering and move to Step 3 immediately.
+The tour is an offer. Do not ask a yes/no question about it, and do not
+render it unless the adopter asks. When the adopter says "tour", read
+`docs/onboarding/capability-tour.md`, render it verbatim, then repeat the
+question that is open.
 
-This is the **same** content `/tutorial` (#911) will render later. Never
-paraphrase or fork the prose here; both skills read the one shared file.
+This is the **same** content `/tutorial` (#911) renders. Never paraphrase
+or fork the prose here; both skills read the one shared file.
 
 ### 3. Phase 2: config bootstrap via `/setup`
 
@@ -221,7 +225,7 @@ From this point on, render the rest of `/onboard` **in `$mode`**:
 - **`terse`**: render every remaining step exactly as increment 1 did.
   No framing sentences, no "why this matters" narration. Output is
   byte-for-byte identical to increment 1 (NFR Backward-compat).
-- **`guided`**: after each major step (capability tour, the `/setup`
+- **`guided`**: after each major step (the `/setup`
   handoff, the handover/new-project branch, the guided first win), add
   ONE short plain-language "why this matters" sentence before moving on.
   Keep it to a single sentence. This is generic narration, not a
@@ -373,8 +377,8 @@ Does this project already have a GitHub repo?
 ```
 
 - **1** → record `repo: {owner/repo}` as given.
-- **2** → confirm the exact `gh repo create` invocation (name, visibility)
-  before running it; on success record the created `owner/repo`.
+- **2** → confirm the exact `gh repo create <owner>/<name>` invocation (full
+  name, visibility) before running it; on success record the created `owner/repo`.
 - **3** → no `repo` field: record this project as repo-less for now. This
   is the greenfield-no-repo edge case D6 calls out; Step 5 below handles it
   honestly.
@@ -390,6 +394,10 @@ REGISTRY=$(portfolio_registry)
 if command -v yq >/dev/null 2>&1; then
   yq eval -i '.projects += [{"name": "{name}", "repo": "{owner/repo or omit}", "workspace": "workspace/{name}", "docs": "projects/{name}", "status": "active"}]' "$REGISTRY"
 else
+  # Open an empty inline list first, so the text append stays valid.
+  tmp=$(mktemp)
+  sed 's/^projects:[[:space:]]*\[\][[:space:]]*$/projects:/' "$REGISTRY" > "$tmp" && cat "$tmp" > "$REGISTRY"
+  rm -f "$tmp"
   cat >> "$REGISTRY" <<'YAML'
   - name: {name}
     repo: {owner/repo or omit}
@@ -469,7 +477,7 @@ re-run-offer exits, and on any decline/cancel path. Never leave it set.
 
 1. **Never re-implement `/setup`, `/handover`, or `/feature`.** Invoke them
    via the `Skill` tool and let their own flows run. This orchestrator adds
-   a tour, a branch, and a first-win prompt around them: nothing more.
+   a welcome with a tour offer, a branch, and a first-win prompt around them: nothing more.
 2. **Never fabricate a ticket number.** The guided first win only reports a
    real `#N` returned by `/feature`'s `tracker_create` call. If there is no
    real repo target, decline honestly (Step 5).

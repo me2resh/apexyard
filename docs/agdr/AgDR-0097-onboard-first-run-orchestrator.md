@@ -42,3 +42,10 @@ Downstream design (detection library D2, shared tour asset D3, `/tutorial` D4, t
 - Ticket: [me2resh/apexyard#909](https://github.com/me2resh/apexyard/issues/909) · PR [#917](https://github.com/me2resh/apexyard/pull/917)
 - Build tickets: [#910](https://github.com/me2resh/apexyard/issues/910) (first-run flow), [#911](https://github.com/me2resh/apexyard/issues/911) (`/tutorial`)
 - Related: AgDR-0098 (`_lib-fresh-fork.sh` shared detector)
+
+## Evolution (2026-12-24, me2resh/apexyard#2320)
+
+The first run now shows a short welcome and then the first `/setup` question.
+`/onboard` offers the capability tour in the welcome. It no longer renders the tour first.
+The tour made the user read before the first question.
+Passed setup checks are silent. The router design and the other parts of this decision do not change.

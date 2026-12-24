@@ -1113,7 +1113,7 @@ Ready to add {name} to apexyard.projects.yaml? (y/n)
 
 If yes:
 
-1. **Locate the registry**: `apexyard.projects.yaml` at the root of the ops repo. If missing, first copy from `apexyard.projects.yaml.example` and show the user a warning: `⚠ Registry didn't exist: created from .example. You may need to fill in other projects.`
+1. **Locate the registry**: `apexyard.projects.yaml` at the root of the ops repo. If missing, first create it with `version: 1` and `projects: []` as the last key, and show the user a warning: `⚠ Registry didn't exist: created empty. You may need to add other projects.` `apexyard.projects.yaml.example` shows all fields. Do not copy it, because its projects are invented.
 
 2. **Append the entry**. Use `yq` if available for a safe YAML edit, otherwise append as plain text with careful indentation. Resolve the registry path via the helper (single-fork or split-portfolio, same code path):
 
@@ -1126,7 +1126,10 @@ If yes:
    if command -v yq >/dev/null 2>&1; then
      yq eval -i '.projects += [{"name": "{name}", "repo": "{owner/name}", "workspace": "workspace/{name}", "docs": "projects/{name}", "status": "handover", "roles": [{roles}]}]' "$REGISTRY"
    else
-     # Fallback: plain text append
+     # Fallback: plain text append. Open an empty inline list first.
+     tmp=$(mktemp)
+     sed 's/^projects:[[:space:]]*\[\][[:space:]]*$/projects:/' "$REGISTRY" > "$tmp" && cat "$tmp" > "$REGISTRY"
+     rm -f "$tmp"
      cat >> "$REGISTRY" <<'YAML'
      - name: {name}
        repo: {owner/name}
