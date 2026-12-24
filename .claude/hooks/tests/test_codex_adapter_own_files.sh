@@ -219,7 +219,8 @@ for history in history nohistory; do
   check "v5 $history: each retired agent is gone or named" old_agents_reported "$T"
   check "v5 $history: the check passes" bash "$SCRIPT" --root "$F" --target-root "$T" --check-installed
   if [ "$history" = history ]; then
-    check "v5 history: an unedited adapter names no file" test ! -e "$T/.codex/apexyard-kept"
+    check "v5 history: only the old hooks.json is named" \
+      test "$(grep -E '^(KEPT|LEFT IN PLACE):' "$T/out" | awk '{print $2}')" = ".codex/hooks.json"
     check "v5 history: nothing is held" test "$(grep -c '^YOURS:' "$T/out")" = 0
   else
     check "v5 nohistory: the old hooks.json is kept and named" grep -q '^KEPT: .codex/hooks.json ' "$T/out"
@@ -233,6 +234,29 @@ check "v5 own hook: update succeeds" update_from "$TMPROOT/fw-history" "$T"
 check "v5 own hook: generated PreToolUse gates are in force" gates_in_force "$T"
 check "v5 own hook: the own entry is kept" grep -rq my-own-hook "$T/.codex/apexyard-kept"
 check "v5 own hook: output names it" grep -q '^KEPT: .codex/hooks.json ' "$T/out"
+
+echo "== History supplies data, never code"
+R=$(build_root nocode)
+mkdir -p "$R/bin"
+printf '#!/usr/bin/env bash\ntouch "%s/history-code-ran"\n' "$TMPROOT" > "$R/bin/sync-codex-adapter.sh"
+git -C "$R" add bin
+git -C "$R" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -qm code
+printf '%s\n' '{"adapter":"apexyard-codex","schema":1}' > "$R/.codex/apexyard-adapter.json"
+printf '# status version two\n' > "$R/.claude/skills/status/SKILL.md"
+check "nocode: reconcile succeeds" reconcile "$R"
+check "nocode: no code from history ran" test ! -e "$TMPROOT/history-code-ran"
+check "nocode: older skill is still identified" grep -q 'version two' "$R/.agents/skills/status/SKILL.md"
+
+# A framework folder with no git, inside another repository.
+OUTER=$(build_root outer)
+INNER="$OUTER/inner"
+mkdir -p "$INNER"
+cp -R "$OUTER/.claude" "$INNER/"
+bash "$SCRIPT" --root "$INNER" >/dev/null 2>&1
+printf '%s\n' '{"adapter":"apexyard-codex","schema":1}' > "$INNER/.codex/apexyard-adapter.json"
+printf '# status version two\n' > "$INNER/.claude/skills/status/SKILL.md"
+check "nested: reconcile succeeds" reconcile "$INNER"
+check "nested: the outer history is not read" grep -q '^YOURS: .agents/skills/status/SKILL.md' "$INNER/out"
 
 echo "== A bad yours value and a stale one"
 R=$(build_root badyours)

@@ -53,9 +53,22 @@ A gate file must not stay in force in an old or edited version.
 
 ### Older adapters
 
-For an adapter with no list, the script runs the generator of earlier framework revisions in git.
-Each revision's generator runs on that revision's sources, in a temporary folder.
-An older generator writes other content, so the present generator cannot identify an older `hooks.json`.
+For an adapter with no list, the script runs itself on the `.claude/` sources of earlier framework revisions.
+
+| Question | Answer |
+|----------|--------|
+| Where does the code come from | Only the present script runs. Git history supplies data, never code |
+| Which history | Only the history of the framework copy, when that copy is the top of its own repository. The script ignores `GIT_DIR` and `GIT_WORK_TREE` |
+| Folder | Sources and output are inside the temporary folder of the run |
+| Environment | The inner run inherits the environment of the update |
+| Writes | Only to temporary folders. The script removes its folder on exit |
+| Failure | The script skips that revision without a message. A file that stays unidentified follows the rules above |
+| Duration | No time limit. At most eight revisions, one generation each |
+
+The present generator reproduces the skills and agents of v5.0.0, v5.6.0, v5.10.1, v6.0.0 and v6.1.0.
+The `hooks.json` of v5 differs, so an update names it and keeps a copy.
+Running older generators would remove that one line, but nothing can confine their code to a temporary folder.
+
 The revisions are the pre-update commit from `/update`, recent release tags and recent commits.
 A target file that matches one of these outputs is a generated file.
 Each other file stays.
@@ -64,7 +77,7 @@ The manifest names a kept generated path under `yours`, so the drift check does 
 ## Consequences
 
 - A framework copy without git history cannot identify older files. They stay, and the output names them.
-- The script runs generator code from the framework's own git history.
+- An unedited v5 `hooks.json` is replaced, named, and copied to the kept folder.
 - A person who added a hook entry to `hooks.json` must add it again from the kept copy.
 - A kept skill file can be out of date. The output names it on each run.
 - Git ignores `.codex/apexyard-kept/` in the framework repository.

@@ -385,16 +385,25 @@ is_unedited() {
 }
 
 # For an adapter with no list: find which files in the target an earlier version
-# generated. Run the generator of earlier framework revisions in git on their
-# own sources, and keep the target files that match one of the outputs. An older
-# generator writes other content, so the present one is not enough. Without git
-# history, only files equal to the present output are identified.
+# generated. Run this script on the .claude sources of earlier revisions from the
+# framework's own git history, and keep the target files that match an output.
+# Only this script runs: the history supplies data, never code. An older
+# hooks.json does not match, and as a gate file it is replaced anyway. Without
+# git history, only files equal to the present output are identified.
 identify_older_files() {
-  local rev sha done_shas=" " n=0 tags old
+  local rev sha done_shas=" " n=0 tags old prefix
+  # Use history only when $ROOT is the top of its own repository. Never read the
+  # history of a repository around it, or of one that the environment names.
+  unset GIT_DIR GIT_WORK_TREE
   tags=$(git -C "$ROOT" tag --list 'v*' --sort=-v:refname 2>/dev/null | head -n 4 || true)
   list_files "$TARGET_ROOT" .agents/skills .codex/agents .codex/hooks.json \
     | hash_paths "$TARGET_ROOT" > "$TMPDIR/target-list"
   cp "$TMPDIR/new-list" "$TMPDIR/known"
+  : > "$TMPDIR/old-list"
+  if ! { prefix=$(git -C "$ROOT" rev-parse --show-prefix 2>/dev/null) && [ -z "$prefix" ]; }; then
+    grep -xF -f "$TMPDIR/known" "$TMPDIR/target-list" > "$TMPDIR/old-list" || true
+    return 0
+  fi
   # The likely installed versions come first: the loop stops when each file in
   # the target is identified. An own file keeps the loop running to the end.
   for rev in "${APEXYARD_ADAPTER_PREVIOUS_REV:-}" "${tags%%$'\n'*}" ORIG_HEAD 'HEAD^1' $tags HEAD; do
@@ -405,15 +414,13 @@ identify_older_files() {
     case "$done_shas" in *" $sha "*) continue ;; esac
     done_shas="$done_shas$sha "
     n=$((n + 1))
-    # The generator writes into the throwaway copy that holds it.
+    # Sources and output both stay inside this run's temporary folder.
     old="$TMPDIR/rev$n"
-    mkdir -p "$old/bin"
-    git -C "$ROOT" archive "$sha" .claude 2>/dev/null | tar -x -C "$old" 2>/dev/null || continue
-    git -C "$ROOT" show "$sha:bin/sync-codex-adapter.sh" > "$old/bin/sync-codex-adapter.sh" 2>/dev/null \
-      || cp "$SELF" "$old/bin/sync-codex-adapter.sh"
-    "$BASH" "$old/bin/sync-codex-adapter.sh" --root "$old" >/dev/null 2>&1 || continue
-    list_files "$old" .agents/skills .codex/agents .codex/hooks.json \
-      | hash_paths "$old" >> "$TMPDIR/known"
+    mkdir -p "$old/source" "$old/output"
+    git -C "$ROOT" archive "$sha" .claude 2>/dev/null | tar -x -C "$old/source" 2>/dev/null || continue
+    "$BASH" "$SELF" --root "$old/source" --target-root "$old/output" >/dev/null 2>&1 || continue
+    list_files "$old/output" .agents/skills .codex/agents .codex/hooks.json \
+      | hash_paths "$old/output" >> "$TMPDIR/known"
   done
   grep -xF -f "$TMPDIR/known" "$TMPDIR/target-list" > "$TMPDIR/old-list" || true
 }
