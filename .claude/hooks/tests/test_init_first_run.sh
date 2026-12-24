@@ -287,7 +287,7 @@ check 'upstream edit applied' grep -q '^upstream$' "$copy/$local_file"
 check 'version moved' grep -Fxq v6.1.1 "$copy/.claude/framework-version"
 check 'update has no tag noise' lacks 'is not a commit|detached HEAD'
 
-# The Codex generator deletes own files, so init never runs it over a copy.
+# Some versions of the generator delete own files, so init never runs it over a copy.
 own="$sb/d1/apexyard"
 own_files=(.agents/skills/my-skill/SKILL.md .codex/agents/my-agent.toml .codex/rules/my.rules)
 for file in "${own_files[@]}"; do
@@ -300,7 +300,7 @@ for file in "${own_files[@]}"; do
   check "own file stays: $file" grep -qx mine "$own/$file"
 done
 check 'codex sync command' has "cd $own && bash bin/sync-codex-adapter.sh"
-check 'codex sync warns about own files' has 'deletes your own files in them'
+check 'codex sync warns about own files' has 'First copy your own files in .agents/skills and .codex to another folder. Some versions of this command delete them.'
 
 # An older installer offers no update.
 run "$sb/d6\nopen\n\n" -i --ref v6.1.0

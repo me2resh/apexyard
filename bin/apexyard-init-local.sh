@@ -131,8 +131,8 @@ absolute_parent() {
 # may run a setup that writes inside a new copy. It is "new" for a new copy with
 # no run, and "existing" for a copy that was already there.
 setup_pending=0
-# The generator replaces whole folders, so init never runs it over a copy.
-codex_warning='The command replaces .agents/skills, .codex/agents and .codex/rules, and deletes your own files in them.'
+# Some versions of the generator delete own files, so init never runs it over a copy.
+codex_warning='First copy your own files in .agents/skills and .codex to another folder. Some versions of this command delete them.'
 agent_setup() {
   local mode=$1 quoted
   quoted=$(printf '%q' "$copy")

@@ -43,7 +43,7 @@ Chosen: **`apexyard update --to`**, because the ticket offers the update only fo
 ## Consequences
 
 - A terminal-free run does no adapter setup. It prints the command.
-- Init never runs the Codex generator over an existing copy. The generator replaces whole folders and deletes files of the person. Init prints the command and states this.
+- Init never runs the Codex generator over an existing copy. Init prints the command with this warning: "First copy your own files in .agents/skills and .codex to another folder. Some versions of this command delete them."
 - The person reviews and commits the pin change in the portfolio.
 - A new adapter needs a new case in `agent_setup`.
 
