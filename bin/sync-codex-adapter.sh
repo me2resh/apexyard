@@ -4,9 +4,13 @@
 # .claude remains the source of truth. This script emits Codex-facing skills,
 # agents, and hook wiring while delegating every gate to the unmodified
 # .claude/hooks/*.sh scripts.
+#
+# The adapter folders can also hold a person's own files. The script therefore
+# owns single files, not folders: see AgDR-0344.
 
 set -euo pipefail
 
+SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CHECK=0
 CLEAN=0
@@ -25,7 +29,8 @@ Generate Codex adapter files from .claude:
 
 Options:
   --check       Do not write files; fail if generated output would differ.
-  --clean       Remove generated .agents/skills and .codex before writing.
+  --clean       Remove .agents/skills and .codex before writing, including
+                your own files there. Each file is named before removal.
                 Other files under .agents/ stay in place.
   --reconcile-installed
                 Refresh and verify an existing ApexYard Codex adapter. Silently
@@ -33,9 +38,14 @@ Options:
   --check-installed
                 Read-only staleness check for an existing ApexYard Codex
                 adapter. Never writes; exits non-zero when the installed
-                adapter's owned paths drift from what .claude would generate.
+                adapter's generated files drift from what .claude would generate.
                 Silently exits 0 when no adapter is installed.
   --root PATH   Repository root to use instead of this script's parent.
+
+Your own files stay. .codex/apexyard-adapter.json lists the generated files
+with a hash each. A generated file that you changed, or an own file where a new
+generated file must go, moves to .codex/apexyard-kept/ and is named. For an
+adapter from an older release, a file that the script cannot identify stays.
 USAGE
 }
 
@@ -75,17 +85,16 @@ CLAUDE_DIR="$ROOT/.claude"
 [ -d "$CLAUDE_DIR" ] || { echo "ERROR: .claude not found under $ROOT" >&2; exit 1; }
 [ -f "$CLAUDE_DIR/settings.json" ] || { echo "ERROR: .claude/settings.json not found" >&2; exit 1; }
 
-# Adapter-owned generated subpaths, relative to $ROOT. Every drift/reconcile
-# comparison in this script (symlink guard, --check, --check-installed,
-# --reconcile-installed) walks only these paths — anything else living under
-# .agents/ or .codex/ (a hand-authored Codex config.toml, a runtime cache, a
-# user-owned file) is left alone and never flagged as drift or mutated. This
-# mirrors exactly what the generator writes and removes further below.
-ADAPTER_OWNED_PATHS=(
+# Paths where the script writes, relative to $TARGET_ROOT. None can be a symlink.
+# KEPT_DIR holds the copy of each file that the script must replace. Codex does
+# not load skills, agents or hooks from it.
+KEPT_DIR=".codex/apexyard-kept"
+ADAPTER_OUTPUT_PATHS=(
   ".agents/skills"
   ".codex/agents"
   ".codex/hooks.json"
   ".codex/apexyard-adapter.json"
+  "$KEPT_DIR"
 )
 
 assert_safe_output_paths() {
@@ -96,7 +105,7 @@ assert_safe_output_paths() {
       return 1
     fi
   done
-  for rel in "${ADAPTER_OWNED_PATHS[@]}"; do
+  for rel in "${ADAPTER_OUTPUT_PATHS[@]}"; do
     if [ -L "$TARGET_ROOT/$rel" ]; then
       echo "ERROR: refusing Codex adapter output through symlink: $ROOT/$rel" >&2
       return 1
@@ -104,7 +113,7 @@ assert_safe_output_paths() {
   done
 }
 
-# The generator deletes and replaces owned output paths. Reject symlinks before
+# The generator deletes and replaces generated files. Reject symlinks before
 # installation detection reads a manifest and before any mutation can escape
 # the repository through an adapter root or critical child path.
 assert_safe_output_paths || exit 1
@@ -217,12 +226,8 @@ generate_hooks_json() {
 }
 
 copy_tree "$CLAUDE_DIR/skills" "$OUT_AGENTS/skills"
+mkdir -p "$OUT_AGENTS/skills"
 generate_hooks_json > "$OUT_CODEX/hooks.json"
-jq -n '{
-  adapter: "apexyard-codex",
-  schema: 1,
-  generated_from: ".claude"
-}' > "$OUT_CODEX/apexyard-adapter.json"
 
 # Fail loud on a silent gate-hole (Rex, #838/#840): generate_hooks_json's jq
 # filter is written to be matcher-agnostic (it walks every event/matcher
@@ -287,79 +292,332 @@ if grep -R "$(printf '%s' "$ROOT" | sed 's/[.[\*^$()+?{}|]/\\&/g')" "$OUT_AGENTS
   exit 1
 fi
 
-# Compares one generated root (.agents or .codex) against its on-disk
-# counterpart, but ONLY across the owned relative paths listed in
-# ADAPTER_OWNED_PATHS that fall under $label — never a whole-tree `diff -qr`.
-# This keeps drift detection scoped to what the adapter actually generates:
-# a hand-authored Codex file living alongside the generated output (a native
-# config.toml, a runtime cache) is invisible to this check and never flagged.
-check_drift() {
-  local actual_root="$1" expected_root="$2" label="$3"
-  local rc=0 rel child_rel actual expected
-  for rel in "${ADAPTER_OWNED_PATHS[@]}"; do
+# Print "<path><TAB><sha256>" for each path on stdin, relative to $1. A symlink
+# hashes its target text, so the script never reads through a link.
+hash_paths() {
+  perl -MDigest::SHA -e '
+    use strict; use warnings;
+    chdir $ARGV[0] or die "$ARGV[0]: $!\n";
+    while (my $p = <STDIN>) {
+      chomp $p;
+      my $sha = Digest::SHA->new(256);
+      if (-l $p) { $sha->add("link:" . readlink($p)); }
+      elsif (-f $p) { $sha->addfile($p, "b"); }
+      else { next; }
+      print "$p\t", $sha->hexdigest, "\n";
+    }
+  ' "$1"
+}
+
+# Files and links under the given paths of folder $1, relative to it.
+list_files() {
+  (cd "$1" && shift && for path in "$@"; do
+    if [ -e "$path" ]; then find "$path" \( -type f -o -type l \); fi
+  done) | LC_ALL=C sort
+}
+
+list_files "$TMPDIR" .agents/skills .codex/agents .codex/hooks.json > "$TMPDIR/new-paths"
+hash_paths "$TMPDIR" < "$TMPDIR/new-paths" > "$TMPDIR/new-list"
+
+# The list from the last run. It stays empty for an older adapter. "yours" names
+# the generated paths where a person's version stays.
+MANIFEST="$TARGET_ROOT/.codex/apexyard-adapter.json"
+: > "$TMPDIR/old-list"
+: > "$TMPDIR/old-yours"
+: > "$TMPDIR/held"
+HAVE_OLD_LIST=0
+if [ -f "$MANIFEST" ] && jq -e '.adapter == "apexyard-codex" and (.files | type) == "object"' "$MANIFEST" >/dev/null 2>&1; then
+  HAVE_OLD_LIST=1
+  jq -r '.files | to_entries[] | select(.value | type == "string") | "\(.key)\t\(.value)"' "$MANIFEST" > "$TMPDIR/old-list"
+  jq -r '(.yours // [])[] | strings' "$MANIFEST" > "$TMPDIR/old-yours"
+fi
+
+# True when each folder above $1 is a real folder or absent, never a symlink.
+parents_are_plain() {
+  local rest="$1" path="$TARGET_ROOT"
+  while [[ "$rest" == */* ]]; do
+    path="$path/${rest%%/*}"
+    rest="${rest#*/}"
+    [ ! -L "$path" ] || return 1
+    [ ! -e "$path" ] || [ -d "$path" ] || return 1
+  done
+}
+
+# True when something is at the path, or a link or file blocks the way to it.
+is_taken() {
+  ! parents_are_plain "$1" || [ -e "$TARGET_ROOT/$1" ] || [ -L "$TARGET_ROOT/$1" ]
+}
+
+# True when the target already holds the generated file or link.
+is_current() {
+  local actual="$TARGET_ROOT/$1" expected="$TMPDIR/$1"
+  parents_are_plain "$1" || return 1
+  if [ -L "$expected" ]; then
+    [ -L "$actual" ] && [ "$(readlink "$actual")" = "$(readlink "$expected")" ]
+  else
+    [ -f "$actual" ] && [ ! -L "$actual" ] && cmp -s "$expected" "$actual"
+  fi
+}
+
+# True when the target still has the content that an earlier run generated.
+is_unedited() {
+  local listed now
+  parents_are_plain "$1" || return 1
+  listed=$(P="$1" awk -F'\t' '$1 == ENVIRON["P"] { print $2; exit }' "$TMPDIR/old-list")
+  [ -n "$listed" ] || return 1
+  now=$(printf '%s\n' "$1" | hash_paths "$TARGET_ROOT" | cut -f2)
+  [ "$now" = "$listed" ]
+}
+
+# For an adapter with no list: find which files in the target an earlier version
+# generated. Generate from earlier framework revisions in git, and keep the
+# target files that match one of them. Without git history, only files equal to
+# the present output are identified.
+identify_older_files() {
+  local rev sha done_shas=" " n=0 tags
+  tags=$(git -C "$ROOT" tag --list 'v*' --sort=-v:refname 2>/dev/null | head -n 4 || true)
+  list_files "$TARGET_ROOT" .agents/skills .codex/agents .codex/hooks.json \
+    | hash_paths "$TARGET_ROOT" > "$TMPDIR/target-list"
+  cp "$TMPDIR/new-list" "$TMPDIR/known"
+  # The likely installed versions come first: the loop stops when each file in
+  # the target is identified. An own file keeps the loop running to the end.
+  for rev in "${APEXYARD_ADAPTER_PREVIOUS_REV:-}" "${tags%%$'\n'*}" ORIG_HEAD 'HEAD^1' $tags HEAD; do
+    # Stop when each file in the target is identified.
+    grep -qvxF -f "$TMPDIR/known" "$TMPDIR/target-list" || break
+    [ -n "$rev" ] || continue
+    sha=$(git -C "$ROOT" rev-parse --verify -q "$rev^{commit}" 2>/dev/null) || continue
+    case "$done_shas" in *" $sha "*) continue ;; esac
+    done_shas="$done_shas$sha "
+    n=$((n + 1))
+    mkdir -p "$TMPDIR/rev$n/source" "$TMPDIR/rev$n/output"
+    git -C "$ROOT" archive "$sha" .claude 2>/dev/null | tar -x -C "$TMPDIR/rev$n/source" 2>/dev/null || continue
+    "$BASH" "$SELF" --root "$TMPDIR/rev$n/source" --target-root "$TMPDIR/rev$n/output" >/dev/null 2>&1 || continue
+    list_files "$TMPDIR/rev$n/output" .agents/skills .codex/agents .codex/hooks.json \
+      | hash_paths "$TMPDIR/rev$n/output" >> "$TMPDIR/known"
+  done
+  grep -xF -f "$TMPDIR/known" "$TMPDIR/target-list" > "$TMPDIR/old-list" || true
+}
+
+# Generated paths that the script must leave as they are.
+find_held() {
+  local rel
+  : > "$TMPDIR/held"
+  while IFS= read -r rel; do
+    grep -qxF -- "$rel" "$TMPDIR/new-paths" || continue
+    if is_taken "$rel" && ! is_current "$rel"; then
+      printf '%s\n' "$rel" >> "$TMPDIR/held"
+    fi
+  done < "$TMPDIR/old-yours"
+  [ "$HAVE_OLD_LIST" = "0" ] && [ "$1" = "write" ] || return 0
+  while IFS= read -r rel; do
+    if is_taken "$rel" && ! is_current "$rel" && ! is_unedited "$rel"; then
+      printf '%s\n' "$rel" >> "$TMPDIR/held"
+    fi
+  done < "$TMPDIR/new-paths"
+}
+
+is_held() {
+  grep -qxF -- "$1" "$TMPDIR/held"
+}
+
+report_held() {
+  local rel
+  while IFS= read -r rel; do
+    echo "YOURS: $rel is not the generated file and was left in place. To take the generated file, move or delete it, then run bin/sync-codex-adapter.sh" >&2
+    if [ "$rel" = ".codex/hooks.json" ]; then
+      echo "WARNING: Codex runs your .codex/hooks.json, so ApexYard gates can be out of date or missing." >&2
+    fi
+  done < "$TMPDIR/held"
+}
+
+# The manifest: each generated file that the script owns, and the held paths.
+build_manifest() {
+  local yours
+  yours=$(jq -R . < "$TMPDIR/held" | jq -s .)
+  awk -F'\t' -v f="$TMPDIR/held" 'BEGIN { while ((getline line < f) > 0) held[line] = 1 } !($1 in held)' "$TMPDIR/new-list" \
+    | jq -Rn --argjson yours "$yours" '{
+        adapter: "apexyard-codex",
+        schema: 1,
+        generated_from: ".claude",
+        files: ([inputs | split("\t") | {(.[0]): .[1]}] | add // {})
+      } + (if ($yours | length) > 0 then {yours: $yours} else {} end)' \
+    > "$OUT_CODEX/apexyard-adapter.json"
+}
+
+# Listed paths that the new version no longer ships. The manifest is a file in
+# the target, so accept only paths that the generator can write.
+retired_paths() {
+  cut -f1 "$TMPDIR/old-list" | while IFS= read -r rel; do
+    case "/$rel/" in *//*|*/./*|*/../*) continue ;; esac
     case "$rel" in
-      "$label"/*) child_rel="${rel#"$label"/}" ;;
+      .agents/skills/*|.codex/agents/*|.codex/hooks.json) ;;
       *) continue ;;
     esac
-    actual="$actual_root/$child_rel"
-    expected="$expected_root/$child_rel"
-    if [ ! -e "$actual" ]; then
-      echo "DRIFT: $label/$child_rel is missing; run bin/sync-codex-adapter.sh" >&2
-      rc=1
+    grep -qxF -- "$rel" "$TMPDIR/new-paths" || printf '%s\n' "$rel"
+  done
+}
+
+# Fail when a generated file is missing or stale, or a retired one remains.
+# A person's own files are not drift.
+check_drift() {
+  local rc=0 rel
+  # Hash the target in one pass, then look closely at the differences only. This
+  # check runs at SessionStart under a short time limit.
+  hash_paths "$TARGET_ROOT" < "$TMPDIR/new-paths" > "$TMPDIR/target-new"
+  {
+    grep -vxF -f "$TMPDIR/target-new" "$TMPDIR/new-list" | cut -f1 || true
+    while IFS= read -r rel; do
+      parents_are_plain "$rel" || printf '%s\n' "$rel"
+    done < "$TMPDIR/new-paths"
+    echo ".codex/apexyard-adapter.json"
+  } > "$TMPDIR/suspects"
+  while IFS= read -r rel; do
+    if is_held "$rel" || is_current "$rel"; then
       continue
     fi
-    if ! diff -qr "$expected" "$actual" >/dev/null 2>&1; then
-      echo "DRIFT: $label/$child_rel differs from generated output; run bin/sync-codex-adapter.sh" >&2
-      diff -qr "$expected" "$actual" >&2 2>&1 || true
+    if [ -e "$TARGET_ROOT/$rel" ]; then
+      echo "DRIFT: $rel differs from generated output; run bin/sync-codex-adapter.sh" >&2
+    else
+      echo "DRIFT: $rel is missing; run bin/sync-codex-adapter.sh" >&2
+    fi
+    rc=1
+  done < "$TMPDIR/suspects"
+  while IFS= read -r rel; do
+    if parents_are_plain "$rel" && is_taken "$rel"; then
+      echo "DRIFT: $rel is no longer generated; run bin/sync-codex-adapter.sh" >&2
       rc=1
     fi
-  done
+  done < <(retired_paths)
   return "$rc"
 }
 
-if [ "$CHECK" = "1" ]; then
+# Move a file, link or folder out of the way and say where it went. The new name
+# has no leading dot and ends in ".kept", so Codex does not load it.
+KEPT_RUN=""
+keep_aside() {
+  local rel="$1" why="$2" kept
+  if [ -z "$KEPT_RUN" ]; then
+    mkdir -p "$TARGET_ROOT/$KEPT_DIR"
+    KEPT_RUN=$(mktemp -d "$TARGET_ROOT/$KEPT_DIR/$(date +%Y%m%d-%H%M%S).XXXXXX")
+  fi
+  kept="$KEPT_RUN/${rel#.}.kept"
+  mkdir -p "$(dirname "$kept")"
+  mv "$TARGET_ROOT/$rel" "$kept"
+  echo "KEPT: $rel $why. Your copy is now ${kept#"$TARGET_ROOT"/}" >&2
+}
+
+remove_retired() {
+  local rel dir
+  retired_paths > "$TMPDIR/retired"
+  while IFS= read -r rel; do
+    parents_are_plain "$rel" && is_taken "$rel" || continue
+    if is_unedited "$rel"; then
+      rm -f "$TARGET_ROOT/$rel"
+    else
+      keep_aside "$rel" "was changed after generation and is no longer shipped"
+    fi
+    # Drop folders that are now empty. A folder with other files stays.
+    dir=$(dirname "$rel")
+    while [ "$dir" != ".agents/skills" ] && [ "$dir" != ".codex/agents" ] && [ "$dir" != ".codex" ]; do
+      rmdir "$TARGET_ROOT/$dir" 2>/dev/null || break
+      dir=$(dirname "$dir")
+    done
+  done < "$TMPDIR/retired"
+}
+
+write_generated() {
+  local rel target
+  # Folders first, parents before children, so no write goes through a link.
+  while IFS= read -r rel; do
+    target="$TARGET_ROOT/$rel"
+    parents_are_plain "$rel" || continue
+    if [ -L "$target" ] || { [ -e "$target" ] && [ ! -d "$target" ]; }; then
+      if [ "$HAVE_OLD_LIST" = "0" ] || grep -q "^$rel/" "$TMPDIR/held"; then
+        continue
+      fi
+      keep_aside "$rel" "was where a generated folder must go"
+    fi
+    mkdir -p "$target"
+  done < <(cd "$TMPDIR" && find .agents .codex -type d | LC_ALL=C sort)
+
+  # The manifest goes last: after a failed run, the old list still applies.
+  while IFS= read -r rel; do
+    target="$TARGET_ROOT/$rel"
+    if is_held "$rel" || is_current "$rel"; then
+      continue
+    fi
+    if [ -e "$target" ] || [ -L "$target" ]; then
+      if is_unedited "$rel"; then
+        rm -f "$target"
+      else
+        keep_aside "$rel" "differs from the generated file and is not a known generated copy"
+      fi
+    fi
+    cp -R "$TMPDIR/$rel" "$target"
+  done < "$TMPDIR/new-paths"
+
+  if ! is_current ".codex/apexyard-adapter.json"; then
+    rm -f "$MANIFEST"
+    cp "$OUT_CODEX/apexyard-adapter.json" "$MANIFEST"
+  fi
+}
+
+# Name each file of an older adapter that the script cannot identify. The held
+# paths have their own message.
+name_unidentified() {
+  local rel
+  cut -f1 "$TMPDIR/old-list" > "$TMPDIR/identified"
+  list_files "$TARGET_ROOT" .agents/skills .codex/agents .codex/hooks .codex/rules \
+    .codex/migrations .codex/registries .codex/project-config.defaults.json .codex/framework-version \
+    | while IFS= read -r rel; do
+      grep -qxF -- "$rel" "$TMPDIR/new-paths" && continue
+      grep -qxF -- "$rel" "$TMPDIR/identified" && continue
+      echo "LEFT IN PLACE: $rel (not identified as generated)" >&2
+    done
+}
+
+find_held read
+build_manifest
+
+if [ "$CHECK" = "1" ] || [ "$CHECK_INSTALLED" = "1" ]; then
+  report_held
   rc=0
-  check_drift "$TARGET_ROOT/.agents" "$OUT_AGENTS" ".agents" || rc=1
-  check_drift "$TARGET_ROOT/.codex" "$OUT_CODEX" ".codex" || rc=1
+  check_drift || rc=1
   exit "$rc"
 fi
 
-if [ "$CHECK_INSTALLED" = "1" ]; then
-  rc=0
-  check_drift "$TARGET_ROOT/.agents" "$OUT_AGENTS" ".agents" || rc=1
-  check_drift "$TARGET_ROOT/.codex" "$OUT_CODEX" ".codex" || rc=1
-  exit "$rc"
-fi
-
-if [ "$RECONCILE_INSTALLED" = "1" ] \
-  && [ -e "$TARGET_ROOT/.agents" ] \
-  && [ -e "$TARGET_ROOT/.codex" ] \
-  && check_drift "$TARGET_ROOT/.agents" "$OUT_AGENTS" ".agents" 2>/dev/null \
-  && check_drift "$TARGET_ROOT/.codex" "$OUT_CODEX" ".codex" 2>/dev/null; then
+if [ "$RECONCILE_INSTALLED" = "1" ] && check_drift 2>/dev/null; then
+  report_held
   exit 0
 fi
 
 if [ "$CLEAN" = "1" ]; then
   # Remove only the Codex-owned path under .agents/. Other harnesses keep
   # files there, for example agy's .agents/hooks.json (AgDR-0325).
+  list_files "$TARGET_ROOT" .agents/skills .codex | while IFS= read -r rel; do
+    echo "REMOVING (--clean): $rel" >&2
+  done
   rm -rf "$TARGET_ROOT/.agents/skills" "$TARGET_ROOT/.codex"
+  : > "$TMPDIR/old-list"
+  : > "$TMPDIR/old-yours"
+  HAVE_OLD_LIST=1
 fi
 
 mkdir -p "$TARGET_ROOT/.agents" "$TARGET_ROOT/.codex"
-rm -rf "$TARGET_ROOT/.agents/skills" "$TARGET_ROOT/.codex/agents" "$TARGET_ROOT/.codex/hooks" "$TARGET_ROOT/.codex/rules" \
-  "$TARGET_ROOT/.codex/migrations" "$TARGET_ROOT/.codex/registries" "$TARGET_ROOT/.codex/hooks.json" \
-  "$TARGET_ROOT/.codex/project-config.defaults.json" "$TARGET_ROOT/.codex/framework-version" \
-  "$TARGET_ROOT/.codex/apexyard-adapter.json"
-cp -R "$OUT_AGENTS/skills" "$TARGET_ROOT/.agents/skills"
-cp -R "$OUT_CODEX/agents" "$TARGET_ROOT/.codex/agents"
-cp "$OUT_CODEX/hooks.json" "$TARGET_ROOT/.codex/hooks.json"
-cp "$OUT_CODEX/apexyard-adapter.json" "$TARGET_ROOT/.codex/apexyard-adapter.json"
+if [ "$HAVE_OLD_LIST" = "0" ]; then
+  identify_older_files
+  name_unidentified
+fi
+find_held write
+build_manifest
+report_held
+remove_retired
+write_generated
 
 if [ "$RECONCILE_INSTALLED" = "1" ]; then
-  rc=0
-  check_drift "$TARGET_ROOT/.agents" "$OUT_AGENTS" ".agents" || rc=1
-  check_drift "$TARGET_ROOT/.codex" "$OUT_CODEX" ".codex" || rc=1
-  [ "$rc" = "0" ] || exit "$rc"
+  # The list now matches the new manifest, so check against it.
+  : > "$TMPDIR/old-list"
+  check_drift || exit 1
   echo "Reconciled installed Codex adapter from .claude."
   exit 0
 fi

@@ -174,6 +174,8 @@ reconcile_installed_codex_adapter() {
     echo "Codex adapter reconciliation failed: missing $script" >&2
     return 1
   fi
+  # An adapter with no file list is compared with the version before this sync.
+  export APEXYARD_ADAPTER_PREVIOUS_REV="${SYNC_HEAD:-}"
   bash "$script" --reconcile-installed
 }
 
