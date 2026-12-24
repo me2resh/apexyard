@@ -244,7 +244,26 @@ if [ -n "$LOCAL_OPS_ROOT" ] && [ -r "$HOOK_DIR/_lib-read-config.sh" ]; then
       done < <(printf '%s\n' "$local_command" | tr ';|&()' '\n')
       if [ "$local_block" -eq 1 ]; then
         target=$(config_get '.portfolio.repo // empty')
-        echo "BLOCKED: local copy needs --repo ${target:-<portfolio.repo>}. Remove git remotes from $LOCAL_OPS_ROOT, or unset GH_REPO. Fix $LOCAL_OPS_ROOT/.claude/project-config.json if unreadable." >&2
+        target=${target:-<portfolio.repo>}
+        name_repo="name the repository in the command: --repo $target, or gh api repos/$target."
+        # Message only. The decision to block is already made above. Report
+        # the first cause that applies, with one action.
+        if ! jq -e 'type == "object"' "$LOCAL_OPS_ROOT/.claude/project-config.json" >/dev/null 2>&1 \
+          || [ "$local_layout" != local-copy ]; then
+          cause="$LOCAL_OPS_ROOT/.claude/project-config.json cannot be read as a JSON object"
+          name_repo="repair that file (portfolio repository: $target)."
+        elif ! git -C "$LOCAL_OPS_ROOT" remote >/dev/null 2>&1; then
+          cause="git cannot read the local copy at $LOCAL_OPS_ROOT"
+          name_repo="repair that git repository (portfolio repository: $target)."
+        elif [ "$unknown" -eq 1 ] || [ "$JOIN_UNMODELLED" -eq 1 ]; then
+          cause="the hook cannot read this command"
+          name_repo="run gh alone on one line, without cd, with --repo $target."
+        elif [ "$gh_env" -eq 1 ]; then
+          cause="GH_REPO is set"
+        else
+          cause="the local copy at $LOCAL_OPS_ROOT has a git remote"
+        fi
+        echo "BLOCKED: this gh command could reach the wrong repository: $cause. Action: $name_repo" >&2
         exit 2
       fi
     fi
