@@ -84,8 +84,8 @@ removes or replaces only a listed file that you did not change. See
 Codex does not load skills, agents or hooks from `.codex/apexyard-kept/`. Git
 treats this folder like the rest of `.codex/`.
 
-An adapter from a release without the list is compared with earlier framework
-versions in git. A framework copy without git history cannot do this. In that
+When an adapter comes from a release without the list, the script compares it
+with earlier framework versions in git. A framework copy without git history cannot do this. In that
 case each changed generated file gets a `YOURS:` line. Delete those files, or
 use `--clean`, to take the generated files. Until then, a `.codex/hooks.json`
 that you keep can leave ApexYard gates out of date.
