@@ -13,7 +13,10 @@ category: patterns
 
 # Init agent setup and existing local copy
 
-> In the context of the first run of `apexyard init`, facing agent setups with different effects and a copy that can already exist, I decided to run only the setup that stays inside the new copy and to update through `apexyard update --to`, to achieve a truthful first run, accepting that some agents need one more command.
+> In the context of the first run of `apexyard init`,
+> facing agent setups with different effects and an existing copy,
+> I decided to run only the setup inside the new copy and to update with `apexyard update --to`,
+> to achieve a truthful first run, accepting one more command for some agents.
 
 ## Context
 
