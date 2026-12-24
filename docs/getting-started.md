@@ -309,7 +309,7 @@ These commands start one review skill for a pull request:
 | `apexyard qa <PR>` | `/works-check` |
 | `apexyard design <PR>` | `/design-review` |
 
-If the repo is not registered, the command asks to run `/handover`.
+If the project list does not hold the repo, the command asks to run `/handover`.
 Close the agent after the handover. The command then goes on with your first request.
 
 The command resolves the repository in this order:
