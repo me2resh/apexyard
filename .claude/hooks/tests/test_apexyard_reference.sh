@@ -261,10 +261,7 @@ org/app#8" 'fix the "login" title'; do
   for word in start why review security qa design; do
     run "$word" "$bad"
     if [ "$rc" != 2 ] || ! no_agent; then check "$word refuses $bad" false; fi
-    case "$bad" in
-      --*) ;;
-      *) if ! says "apexyard $word: " || ! says 'Accepted forms:' || ! says "Example: apexyard $word "; then check "$word explains $bad" false; fi ;;
-    esac
+    if ! says "apexyard $word: " || ! says 'Accepted forms:' || ! says "Example: apexyard $word "; then check "$word explains $bad" false; fi
   done
 done
 check 'no refused text reaches the forge' test ! -s "$FAKE_GH_LOG"

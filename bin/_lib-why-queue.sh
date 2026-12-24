@@ -58,7 +58,9 @@ why_queue() {
     case "$arg" in
       --json) json=1 ;;
       --repo) [ "$#" -gt 0 ] || { echo '--repo requires a value.' >&2; return 2; }; selector=$1; shift ;;
-      -*) echo "Unknown option: $arg" >&2; return 2 ;;
+      -*)
+        if [ "$cmd" = why ]; then ref_refuse 'unknown option.'; else echo "Unknown option: $arg" >&2; fi
+        return 2 ;;
       *)
         if [ -n "$target" ] && [ "$cmd" = why ]; then ref_refuse 'give one pull request.'; return 2; fi
         target=${target:+$target }$arg ;;

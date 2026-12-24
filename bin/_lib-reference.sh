@@ -286,7 +286,7 @@ review_command() {
     arg=$1; shift
     case "$arg" in
       --repo|--agent)
-        [ "$#" -gt 0 ] && [ -n "$1" ] || { echo "$arg requires a value." >&2; return 2; }
+        [ "$#" -gt 0 ] && [ -n "$1" ] || { ref_refuse "$arg requires a value."; return 2; }
         if [ "$arg" = --repo ]; then selector=$1; else agent=$1; fi
         shift ;;
       --dry-run) dry=1 ;;
