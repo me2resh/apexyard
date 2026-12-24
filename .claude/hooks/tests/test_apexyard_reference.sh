@@ -65,8 +65,11 @@ case "$1 $2" in
     kind=issues
     case "$3" in 7|8|9|10|11|13) kind=pull ;; esac
     case "$*" in
-      *title*) printf '[Feature] Small "change" $(touch pwned); `touch pwned`\nhttps://github.com/org/app/%s/%s\n' "$kind" "$3" ;;
-      *) printf 'https://github.com/org/app/%s/%s\n' "$kind" "$3" ;;
+      *title*) echo '[Feature] Small "change" $(touch pwned); `touch pwned`' ;;
+    esac
+    # The command of v6.1.0 asks for the title only.
+    case "$*" in
+      *url*) printf 'https://github.com/org/app/%s/%s\n' "$kind" "$3" ;;
     esac ;;
   *) exit 2 ;;
 esac
