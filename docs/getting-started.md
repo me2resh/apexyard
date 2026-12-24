@@ -142,7 +142,7 @@ When it finds one, it shows the version and the portfolio before any account que
 Interactive init then offers these choices:
 
 - `open`: open the copy. This is the default.
-- `update`: run `apexyard update --to` with the installer release. Init offers it only when that release is newer. The update keeps local edits and writes nothing on a conflict. It also writes the version pin in the portfolio for you to review and commit.
+- `update`: run `apexyard update --to` with the installer release. Init offers it only when that release is newer. The update keeps local edits and writes nothing on a conflict. It also writes the version pin in the portfolio for you to review and commit. Init does not run the Codex sync. For a Codex copy, it prints the command. That command deletes your own files in `.agents/skills`, `.codex/agents` and `.codex/rules`.
 - `other`: install in another folder.
 
 Init offers no update when it cannot read the portfolio of the copy.

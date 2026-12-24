@@ -131,6 +131,8 @@ absolute_parent() {
 # may run a setup that writes inside a new copy. It is "new" for a new copy with
 # no run, and "existing" for a copy that was already there.
 setup_pending=0
+# The generator replaces whole folders, so init never runs it over a copy.
+codex_warning='The command replaces .agents/skills, .codex/agents and .codex/rules, and deletes your own files in them.'
 agent_setup() {
   local mode=$1 quoted
   quoted=$(printf '%q' "$copy")
@@ -157,6 +159,7 @@ agent_setup() {
         echo 'Codex adapter generated in the local copy. Codex asks you to trust the project hooks. No ApexYard gate runs until you trust them.'
       else
         setup_not_done Codex '' 'bash bin/sync-codex-adapter.sh'
+        [ "$mode" != existing ] || echo "$codex_warning"
         echo 'Then trust the project hooks in Codex. Until then, no ApexYard gate runs in Codex.'
       fi ;;
     cursor)
@@ -211,13 +214,9 @@ open_existing() {
   exit 0
 }
 # The update changes the skills, so an installed Codex adapter is then old.
-resync_codex() {
+codex_next_step() {
   [ -f "$copy/.codex/apexyard-adapter.json" ] || return 0
-  if bash "$copy/bin/sync-codex-adapter.sh" --root "$copy" --reconcile-installed >/dev/null; then
-    echo 'Codex adapter synced with the new version. Codex can ask you to trust the hooks again.'
-  else
-    printf 'The Codex adapter is old. Run:\n  cd %q && bash bin/sync-codex-adapter.sh\n' "$copy"
-  fi
+  printf 'The Codex adapter is from the old version. To update it, run:\n  cd %q && bash bin/sync-codex-adapter.sh\n%s\n' "$copy" "$codex_warning"
 }
 # A copy is already in the target folder. Change nothing before a clear choice.
 # Returns only when the person chose another folder.
@@ -267,7 +266,7 @@ existing_copy() {
         printf 'apexyard init: the update did not finish. Read the messages above. To try again, run: %s\n' "$command" >&2
         exit "$rc"
       fi
-      resync_codex
+      codex_next_step
       if confirm 'Open the copy now? (y/n) [y]:' y 'Open the copy now?'; then open_existing; fi
       exit 0 ;;
   esac

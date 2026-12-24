@@ -287,11 +287,20 @@ check 'upstream edit applied' grep -q '^upstream$' "$copy/$local_file"
 check 'version moved' grep -Fxq v6.1.1 "$copy/.claude/framework-version"
 check 'update has no tag noise' lacks 'is not a commit|detached HEAD'
 
-# A Codex copy gets a new adapter after an update.
+# The Codex generator deletes own files, so init never runs it over a copy.
+own="$sb/d1/apexyard"
+own_files=(.agents/skills/my-skill/SKILL.md .codex/agents/my-agent.toml .codex/rules/my.rules)
+for file in "${own_files[@]}"; do
+  mkdir -p "$own/${file%/*}"
+  echo mine > "$own/$file"
+done
 run "$sb/d1\nupdate\nn\n" -i --ref v6.1.1
 check 'codex update succeeds' test "$rc" = 0
-check 'codex sync is said' has 'Codex adapter synced'
-check 'codex adapter is current' bash "$sb/d1/apexyard/bin/sync-codex-adapter.sh" --root "$sb/d1/apexyard" --check-installed
+for file in "${own_files[@]}"; do
+  check "own file stays: $file" grep -qx mine "$own/$file"
+done
+check 'codex sync command' has "cd $own && bash bin/sync-codex-adapter.sh"
+check 'codex sync warns about own files' has 'deletes your own files in them'
 
 # An older installer offers no update.
 run "$sb/d6\nopen\n\n" -i --ref v6.1.0
