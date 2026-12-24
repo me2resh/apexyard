@@ -294,8 +294,23 @@ apexyard check --repo project   # Run local advisory gate checks on the branch.
 ```
 
 Use `apexyard start <ticket>` to open a ticket worktree and start an agent.
-Use `N`, `repo#N`, or `owner/repo#N` for the ticket.
+Use `N`, `repo#N`, `owner/repo#N`, or a GitHub link for the ticket.
 The `ticket` command remains an alias.
+
+`apexyard start <pull request link>` shows the linked ticket, the gates and the next action.
+Then it opens your agent in the worktree of the pull request. A pull request from a fork gets no worktree.
+
+These commands start one review skill for a pull request:
+
+| Command | Skill |
+|---|---|
+| `apexyard review <PR>` | `/code-review` |
+| `apexyard security <PR>` | `/security-review` |
+| `apexyard qa <PR>` | `/works-check` |
+| `apexyard design <PR>` | `/design-review` |
+
+If the repo is not registered, the command asks to run `/handover`.
+Close the agent after the handover. The command then goes on with your first request.
 
 The command resolves the repository in this order:
 
@@ -738,7 +753,7 @@ workflows:
 ## Inspect PR Gates
 
 Run `apexyard why N` from a registered clone or worktree.
-Use `repo#N`, `owner/repo#N`, or `--repo <name|owner/name>` to select a repository.
+Use a pull request link, `repo#N`, `owner/repo#N`, or `--repo <name|owner/name>` to select a repository.
 From the ops repo, select a numbered project or use `--repo`.
 The first line gives the next action. The full gate item table follows.
 
@@ -760,6 +775,9 @@ Use `--json` for these JSON shapes:
   It excludes unverified PRs.
 - `status`: `{workspace, ticket, branch, role_set}`.
   Values match the briefing text, including placeholders and the role queue suffix.
+
+An older portfolio can still list the example projects that came with ApexYard. The commands ignore them.
+Run `apexyard clean-examples` in a terminal to remove them. It keeps each entry that you changed or added.
 
 ---
 

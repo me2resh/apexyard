@@ -134,7 +134,8 @@ See [Multi-project setup](docs/multi-project.md) for layouts and daily work.
 Run `apexyard skills` to list skills. Run `apexyard inbox` to start `/inbox`.
 
 The CLI works from any folder and remembers the last ops repo you used. Run `apexyard use <dir>` to change it.
-Use `apexyard ticket owner/repo#N` to create or reuse a ticket worktree.
+Use `apexyard start <link>` with a GitHub issue or pull request link to open its worktree. `owner/repo#N` also works.
+Use `apexyard review <link>` to start `/code-review` for a pull request.
 Human approval skills must run inside your agent.
 
 ## Using another AI coding tool?

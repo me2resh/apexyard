@@ -23,6 +23,7 @@ CLI entry points and repository maintenance tools.
 
 - `bin/apexyard` dispatches commands. `apexyard-init.sh`, `apexyard-start-ticket`, and `apexyard-update.sh` own fixed operations.
 - Reuse `_lib-version.sh`, `_lib-repo-resolve.sh`, `_lib-ownership.sh`, and `_lib-update-chain.sh`.
+- `_lib-reference.sh` is the only reader of links and `owner/repo#N` text. It also opens pull requests and review skills (AgDR-0350).
 - `update-files.sh` updates files by ownership class. Do not replace it with an unrestricted copy.
 - `run-hook-tests.sh` discovers suites and supports file lists and weighted shards. New slow suites need measured weights.
 - `run-pre-push-checks.sh` runs framework checks. `release-smoke.sh` checks release artifacts.

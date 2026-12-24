@@ -105,7 +105,8 @@ run ticket invalid
 check shape test "$rc" = 2
 run ticket org/app#12
 check unregistered test "$rc" = 2
-check registration grep -Fq 'org/app is not in the registry. Register it with /handover first.' "$sb/out"
+check registration grep -Fq 'org/app is not registered in this portfolio.' "$sb/out"
+check 'registration command' grep -Fxq 'To register it: apexyard handover app https://github.com/org/app' "$sb/out"
 printf 'projects:\n  - name: app\n    repo: org/app\n' > "$sb/ops/apexyard.projects.yaml"
 run ticket org/app#12
 check 'missing clone' test "$rc" = 2

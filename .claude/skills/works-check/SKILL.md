@@ -6,7 +6,7 @@ argument-hint: <pr>
 
 # Works check
 
-Run `/works-check <pr>` after Rex approves the same head SHA.
+Run `/works-check <pr> [owner/repo]` after Rex approves the same head SHA.
 This check never grants merge approval.
 Read `.claude/rules/writing-standard.md` before writing the report.
 Use its controlled technical writing profile.

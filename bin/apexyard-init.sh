@@ -229,12 +229,18 @@ printf '[3/4] Creating %s/%s on GitHub...\n' "$org" "$name"
 repo_created=1
 step=4
 echo '[4/4] Creating local setup files...'
-for pair in 'onboarding.example.yaml onboarding.yaml' 'apexyard.projects.yaml.example apexyard.projects.yaml'; do
-  read -r example local_file <<< "$pair"
-  if [ ! -e "$target/$local_file" ]; then
-    cp "$target/$example" "$target/$local_file"
-  fi
-done
+if [ ! -e "$target/onboarding.yaml" ]; then
+  cp "$target/onboarding.example.yaml" "$target/onboarding.yaml"
+fi
+if [ ! -e "$target/apexyard.projects.yaml" ]; then
+  # The example file holds invented projects, so never copy it (#2325).
+  # Keep the projects key last, so a plain text append stays valid.
+  printf '%s\n' \
+    '# ApexYard project list. /handover adds your repos here.' \
+    '# apexyard.projects.yaml.example shows all fields.' \
+    'version: 1' 'defaults:' '  status: active' '  ticket_prefix: GH' \
+    'projects: []' > "$target/apexyard.projects.yaml"
+fi
 # Write only facts that init knows. The company name stays a placeholder,
 # so the agent's first session still starts onboarding.
 owner_name=$(git -C "$target" config user.name 2>/dev/null || true)

@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Resolve a registered repository without changing it.
 # Sets resolved_repo and resolved_clone in the caller.
-# shellcheck disable=SC2034
-repo_resolve() {
-  local root=$1 selector=$2 current=$3 json=$4 parsed name repo ws rest origin top
-  local choice index=0 selected=""
+# shellcheck source=.claude/hooks/_lib-registry-examples.sh
+# shellcheck disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/../.claude/hooks/_lib-registry-examples.sh"
+
+# Load the registry libraries of the ops repo.
+repo_load() {
+  local root=$1
   # shellcheck source=/dev/null
   source "$root/.claude/hooks/_lib-read-config.sh"
   # shellcheck source=/dev/null
@@ -15,7 +18,26 @@ repo_resolve() {
   fi
   # shellcheck source=/dev/null
   source "$root/.claude/hooks/_lib-multi-repo-trace.sh"
-  parsed=$(cd "$root" && _mrt_parse_registry) || return 2
+}
+
+repo_registry() { (cd "$1" && portfolio_registry); }
+
+# Print the registered projects without the shipped examples. Call repo_load first.
+repo_projects() {
+  (cd "$1" && registry_projects) && return 0
+  printf 'apexyard: cannot read the project list %s. Check that it is valid YAML.\n' "$(repo_registry "$1")" >&2
+  return 2
+}
+
+# Return 3 when the repo is not registered, and 2 for each other refusal.
+# ref_command is the command that the person typed.
+# shellcheck disable=SC2034
+repo_resolve() {
+  local root=$1 selector=$2 current=$3 json=$4 parsed name repo ws rest origin top
+  local choice index=0 selected="" wanted command=${ref_command:-apexyard}
+  unregistered_repo=""
+  repo_load "$root"
+  parsed=$(repo_projects "$root") || return 2
   origin=$(git -C "$current" remote get-url origin 2>/dev/null) || origin=""
   origin=${origin%.git}
   case "$origin" in
@@ -32,6 +54,7 @@ repo_resolve() {
     # Compare physical paths. The ops root may come from a symlinked path.
     [ -z "$top" ] || top=$(cd "$top" && pwd -P)
     if [ -n "$top" ] && [ "$top" = "$(cd "$root" && pwd -P)" ]; then
+      [ -n "$parsed" ] || { registry_no_project_text "$(repo_registry "$root")" >&2; return 2; }
       echo 'Select a registered project:' >&2
       while IFS='|' read -r name repo ws rest; do
         [ -n "$repo" ] || continue
@@ -50,10 +73,28 @@ repo_resolve() {
       [ -n "$selected" ] || { echo 'Invalid project number.' >&2; return 2; }
       selector=$selected
     else
-      echo 'apexyard: no repo found. Use --repo <name|owner/name>.' >&2
+      if [ "$command" = apexyard ]; then
+        echo 'apexyard: no repo found. Use --repo <name|owner/name>.' >&2
+      else
+        printf '%s: no repo found for this number. Use --repo <name|owner/name>, owner/repo#N, or a GitHub link. Example: %s your-org/example-app#12\n' "$command" "$command" >&2
+      fi
       return 2
     fi
   fi
+  # GitHub ignores case in a repo name. A link can use another case than the list.
+  wanted=$(printf '%s\n' "$parsed" | LC_ALL=C awk -F'|' -v want="$selector" '
+    $2 == "" { next }
+    $1 == want || $2 == want { exact = $2; exit }
+    tolower($2) == tolower(want) { near = $2 }
+    index("," tolower($6) ",", "," tolower(want) ",") { part = $1 "|" $2 }
+    END { if (exact == "" && near != "") print "repo|" near; else if (exact == "" && part != "") print "part|" part }')
+  case "$wanted" in
+    repo\|*) selector=${wanted#repo|} ;;
+    part\|*)
+      wanted=${wanted#part|}
+      printf '%s: this repo belongs to the project %s. The command reads only its primary repo, %s.\n' "$command" "${wanted%%|*}" "${wanted#*|}" >&2
+      return 2 ;;
+  esac
   while IFS='|' read -r name repo ws rest; do
     [ -n "$repo" ] || continue
     if [ "$selector" = "$name" ] || [ "$selector" = "$repo" ]; then
@@ -66,8 +107,50 @@ repo_resolve() {
       return 0
     fi
   done <<< "$parsed"
-  printf '%s is not in the registry. Register it with /handover first.\n' "$selector" >&2
-  return 2
+  if ! [[ "$selector" =~ ^([A-Za-z0-9_.-]+/)?[A-Za-z0-9_.-]+$ ]]; then
+    printf '%s: --repo needs a registered project name or owner/name.\n' "$command" >&2
+    return 2
+  fi
+  unregistered_repo=$selector
+  printf '%s: %s is not registered in this portfolio.\nProject list: %s\n' "$command" "$selector" "$(repo_registry "$root")" >&2
+  case "$selector" in
+    */*) printf 'To register it: %s\n' "$(repo_handover_command "$selector")" >&2 ;;
+    *) printf 'To register it: apexyard handover %s https://github.com/<owner>/%s\n' "$selector" "$selector" >&2 ;;
+  esac
+  return 3
+}
+
+repo_handover_command() { printf 'apexyard handover %s https://github.com/%s' "${1#*/}" "$1"; }
+
+# Shipped example projects are not real. Name them, and offer to remove them.
+# Ask only with <ask>=1 in a terminal. In each other case, change nothing.
+repo_offer_cleanup() {
+  local root=$1 ask=$2 registry names count answer dir
+  registry=$(repo_registry "$root") || return 0
+  names=$(registry_example_names "$registry")
+  [ -n "$names" ] || return 0
+  count=$(printf '%s\n' "$names" | wc -l | tr -d ' ')
+  names=$(printf '%s\n' "$names" | paste -s -d ',' - | sed 's/,/, /g')
+  if [ "$ask" != 1 ] || [ ! -t 0 ] || [ ! -t 2 ]; then
+    printf 'The project list holds %s example projects that came with ApexYard. This command ignores them.\nTo remove them, run in a terminal: apexyard clean-examples\n' "$count" >&2
+    return 0
+  fi
+  printf 'The project list holds %s example projects that came with ApexYard: %s.\n' "$count" "$names" >&2
+  printf 'Remove them from %s? Your other entries and comments stay. [y/N] ' "$registry" >&2
+  IFS= read -r answer || answer=""
+  case "$answer" in
+    y|Y|yes|Yes|YES) ;;
+    *) echo 'Nothing changed. To remove them later: apexyard clean-examples' >&2; return 0 ;;
+  esac
+  if ! registry_remove_examples "$registry"; then
+    printf 'apexyard: could not change %s. Nothing changed.\n' "$registry" >&2
+    return 2
+  fi
+  printf 'Removed %s example projects.\n' "$count" >&2
+  dir=$(dirname "$registry")
+  if git -C "$dir" ls-files --error-unmatch -- "$registry" >/dev/null 2>&1; then
+    printf 'Commit the change in %s when you are ready.\n' "$dir" >&2
+  fi
 }
 
 # One adapter table supplies validation and launch argument style.

@@ -55,6 +55,8 @@ Implement Option B:
 
 4. **Briefing stays 4 lines.** The waiting text appends to the Role set line:
    `Role set: backend ; Waiting on you: N PRs, the oldest X hours`.
+   For a count of 0, [AgDR-0350](AgDR-0350-start-from-any-reference.md) changes
+   the text to `Nothing is waiting for you`.
 
 5. **Spawn points.** `bin/apexyard-start-ticket` calls `review_queue_check`
    before writing the marker. `/fan-out` SKILL.md and `isolated-builds.md`
