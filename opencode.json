@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
   "label": "conformance: opencode",
-  "message": "green x4 (proven)",
-  "color": "brightgreen"
+  "message": "red (failure)",
+  "color": "red"
 }
