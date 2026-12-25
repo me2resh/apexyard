@@ -224,18 +224,32 @@ if [ -d "$SHIM" ]; then
   exit 1
 fi
 
-# $DEST and $LEGACY_DEST are removed with rm -rf, so only remove a directory
-# this installer wrote. A directory at either path with no adapter entry at
-# index.ts is the operator's; deleting it is data loss. A single-segment
-# --target-dir reaches the project root, where an `apexyard/` of the operator's
-# own is a plausible neighbour.
-for owned in "$DEST" "$LEGACY_DEST"; do
-  if [ -e "$owned" ] && [ ! -f "$owned/index.ts" ]; then
-    echo "ERROR: refusing to remove $owned: it exists and is not an apexyard adapter install." >&2
-    echo "       Move it aside, or pass a different --name." >&2
-    exit 1
-  fi
-done
+# The installer writes, and removes, only the files named here. A person's own
+# files beside them stay (#2324). A code directory with no adapter entry at
+# index.ts is the operator's, so the installer does not write into it. A
+# single-segment --target-dir reaches the project root, where an `apexyard/` of
+# the operator's own is a plausible neighbour.
+INSTALLED_FILES="index.ts gate-dispatcher.ts derive-gates.ts resolve-ops-root.ts derive-gates-core.ts"
+
+# True when the folder holds a file that is not from this installer. A folder
+# from a stopped install holds none, so the next run repairs it.
+holds_foreign_files() {
+  local path name
+  [ -d "$1" ] || return 0
+  for path in "$1"/* "$1"/.[!.]*; do
+    [ -e "$path" ] || [ -L "$path" ] || continue
+    name="${path##*/}"
+    case "$name" in *.apexyard-tmp.*) continue ;; esac
+    case " $INSTALLED_FILES " in *" $name "*) ;; *) return 0 ;; esac
+  done
+  return 1
+}
+
+if [ -e "$DEST" ] && [ ! -f "$DEST/index.ts" ] && holds_foreign_files "$DEST"; then
+  echo "ERROR: refusing to install into $DEST: it exists and is not an apexyard adapter install." >&2
+  echo "       Move it aside, or pass a different --name." >&2
+  exit 1
+fi
 
 for f in index.ts gate-dispatcher.ts derive-gates.ts resolve-ops-root.ts; do
   [ -f "$ADAPTER_SRC/$f" ] || { echo "ERROR: expected source file not found: $ADAPTER_SRC/$f" >&2; exit 1; }
@@ -243,14 +257,20 @@ done
 [ -f "$SHARED_CORE" ] || { echo "ERROR: expected shared-core file not found: $SHARED_CORE" >&2; exit 1; }
 
 DEST="$CODE_PARENT/$NAME"
-rm -rf "$DEST"
 mkdir -p "$DEST" "$TARGET_DIR"
 
-cp "$ADAPTER_SRC/index.ts" "$DEST/index.ts"
-cp "$ADAPTER_SRC/gate-dispatcher.ts" "$DEST/gate-dispatcher.ts"
-cp "$ADAPTER_SRC/resolve-ops-root.ts" "$DEST/resolve-ops-root.ts"
-cp "$ADAPTER_SRC/derive-gates.ts" "$DEST/derive-gates.ts"
-cp "$SHARED_CORE" "$DEST/derive-gates-core.ts"
+# Copy under a temporary name, then rename. A stopped run leaves each file whole.
+put_in_place() {
+  cp "$1" "$2.apexyard-tmp.$$"
+  [ ! -L "$2" ] || rm -f "$2"
+  mv -f "$2.apexyard-tmp.$$" "$2"
+}
+
+put_in_place "$ADAPTER_SRC/index.ts" "$DEST/index.ts"
+put_in_place "$ADAPTER_SRC/gate-dispatcher.ts" "$DEST/gate-dispatcher.ts"
+put_in_place "$ADAPTER_SRC/resolve-ops-root.ts" "$DEST/resolve-ops-root.ts"
+put_in_place "$ADAPTER_SRC/derive-gates.ts" "$DEST/derive-gates.ts"
+put_in_place "$SHARED_CORE" "$DEST/derive-gates-core.ts"
 
 # Rewrite the one import in the installed derive-gates.ts copy that pointed
 # two directories up at the shared core in this repo's own tree — inside
@@ -292,8 +312,14 @@ mv -f "$SHIM_TMP" "$SHIM"
 # in-tree directory can no longer leave the install with zero gates. The
 # single-entry check below still fails the run if this removal does not
 # happen, so a legacy directory never passes silently.
-if [ "$LEGACY_DEST" != "$DEST" ] && [ -d "$LEGACY_DEST" ]; then
-  rm -rf "$LEGACY_DEST"
+if [ "$LEGACY_DEST" != "$DEST" ] && [ -f "$LEGACY_DEST/index.ts" ]; then
+  if [ -L "$LEGACY_DEST" ]; then
+    rm -f "$LEGACY_DEST"
+  else
+    for f in $INSTALLED_FILES; do rm -f "$LEGACY_DEST/$f"; done
+    rmdir "$LEGACY_DEST" 2>/dev/null \
+      || echo "LEFT IN PLACE: $LEGACY_DEST holds files that this installer did not write. opencode does not load them."
+  fi
 fi
 
 # #2072 asks the installer to VERIFY a single entry, not to claim one. Count the
@@ -306,8 +332,8 @@ for discovered in "$TARGET_DIR"/*.ts "$TARGET_DIR"/*.js; do
     shims=$((shims + 1))
   fi
 done
-if [ -d "$TARGET_DIR/$NAME" ]; then
-  echo "ERROR: $TARGET_DIR/$NAME still exists — opencode 2.x discovers its index.ts and loads the adapter twice (#2072)." >&2
+if [ -f "$TARGET_DIR/$NAME/index.ts" ]; then
+  echo "ERROR: $TARGET_DIR/$NAME/index.ts still exists — opencode 2.x discovers its index.ts and loads the adapter twice (#2072)." >&2
   exit 1
 fi
 if [ "$shims" -ne 1 ]; then

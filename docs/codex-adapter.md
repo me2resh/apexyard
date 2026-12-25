@@ -66,8 +66,35 @@ identifies new installations by `.codex/apexyard-adapter.json`. It recognises
 adapters from before that manifest only when all three generated surfaces
 exist: `.agents/skills/`, `.codex/agents/`, and `.codex/hooks.json`. Drift
 detection (here and in `--check` / `--check-installed`) only ever compares the
-adapter's owned paths. A hand-authored file living alongside the generated
+adapter's generated files. A hand-authored file living alongside the generated
 output under `.agents/` or `.codex/` stays unchanged.
+
+## Your Own Files
+
+`.codex/apexyard-adapter.json` lists each generated file with a hash. The script
+removes or replaces only a listed file that you did not change. See
+[AgDR-0344](agdr/AgDR-0344-codex-adapter-owns-single-files.md).
+
+| Output line | Meaning | What you can do |
+|-------------|---------|-----------------|
+| `KEPT:` | You changed a generated file, or your file sat where a new generated file must go. The script moved your copy to `.codex/apexyard-kept/`. | Compare the copy with the new file. Delete the copy when you do not need it. |
+| `YOURS:` | The script left a skill file that it cannot identify at a generated path. The drift check does not report it. | To take the generated file, move or delete the file, then run the script again. |
+| `LEFT IN PLACE:` | An older adapter holds a file that the script cannot identify. | Keep it, or delete it. |
+
+The generated `.codex/hooks.json` and the generated agents are always the ones
+in force. The script moves another version to the kept folder. If you added a
+hook entry to `hooks.json`, copy it again from the kept file. An agent that
+ApexYard does not ship now can stay. Codex can still load it, so delete it if
+you did not write it.
+
+Codex does not load skills, agents or hooks from `.codex/apexyard-kept/`. The
+framework repository ignores this folder in git.
+
+When an adapter comes from a release without the list, the script compares it
+with earlier framework versions in git. A framework copy without git history cannot do this. In that
+case each changed skill file gets a `YOURS:` line. Delete those files, or use
+`--clean`, to take the generated files. The gates and the generated agents are
+current in both cases.
 
 `/update` runs this reconciliation automatically before every successful exit,
 including the already-current path. Use `--skip-adapter-sync` only as a
@@ -89,12 +116,13 @@ bin/sync-codex-adapter.sh --clean
 ```
 
 Use `--clean` when you want to remove any existing generated `.agents/skills/`
-and `.codex/` trees before regenerating them. Other files under `.agents/` stay
-in place, for example the agy adapter's `.agents/hooks.json`
-([AgDR-0325](agdr/AgDR-0325-agy-harness-adapter.md)). This is useful after generator changes
-or after a source file rename or deletion. It also removes stale generated
-`.codex/hooks/`, `.codex/rules/`, `.codex/migrations/`, and `.codex/registries/`
-directories from earlier adapter versions that copied too much of `.claude/`.
+and `.codex/` trees before regenerating them. **This removes your own files in
+those trees too.** The script names each file before it removes it. Other files
+under `.agents/` stay in place, for example the agy adapter's
+`.agents/hooks.json` ([AgDR-0325](agdr/AgDR-0325-agy-harness-adapter.md)).
+`--clean` also removes the `.codex/hooks/`, `.codex/rules/`,
+`.codex/migrations/`, and `.codex/registries/` directories that earlier adapter
+versions generated.
 
 ## Tracking Policy
 
