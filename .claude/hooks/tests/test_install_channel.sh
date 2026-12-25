@@ -230,7 +230,7 @@ check 'cli help does not send' test ! -e "$CURL_LOG"
 
 # The release archive includes every local-copy entry point.
 tar -xzf "$rel/apexyard-v9.8.7.tar.gz" -C "$sb"
-for file in _lib-local-copy.sh apexyard-init-local.sh apexyard-copy-update.sh; do
+for file in _lib-local-copy.sh _lib-init.sh apexyard-init-local.sh apexyard-copy-update.sh; do
   check "archive $file" test -f "$sb/apexyard-v9.8.7/bin/$file"
 done
 # Exercise the npm launcher's nonterminal --join path without a download.
