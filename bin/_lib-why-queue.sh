@@ -4,6 +4,8 @@
 # shellcheck disable=SC2154,SC2034
 # shellcheck source=bin/_lib-repo-resolve.sh
 source "$(dirname "$cli_path")/_lib-repo-resolve.sh"
+# shellcheck source=bin/_lib-reference.sh
+source "$(dirname "$cli_path")/_lib-reference.sh"
 
 # Check the evaluator JSON. The queue also needs the awaiting_owner_only field.
 wq_valid() {
@@ -39,37 +41,40 @@ wq_read() {
   [ -z "$wq_reason" ]
 }
 
-why_usage() { echo 'Usage: apexyard why <PR> [--repo <name|owner/name>] [--json]' >&2; }
+wq_table() {
+  printf '%s' "$wq_data" | jq -r '"SECTION\tITEM\tSTATUS\tDETAIL", (.items[] | [.section,.name,.status,.detail] | @tsv)'
+}
 
 why_queue() {
   local root=$1 cmd=$2 json=0 selector="" target="" arg number repo clone parsed name ws rest row list
   local resolved_repo resolved_clone wq_data wq_reason ready='[]' unknown='[]' blocked=0 reason
   local tmp seen="" pending jobs n file
   export APEXYARD_DISABLE_RESOLUTION_CACHE=1
+  ref_command="apexyard $cmd"
   shift 2
   command -v jq >/dev/null 2>&1 || { echo 'apexyard: jq is required.' >&2; return 2; }
   while [ "$#" -gt 0 ]; do
     arg=$1; shift
     case "$arg" in
       --json) json=1 ;;
-      --repo) [ "$#" -gt 0 ] || { echo '--repo requires a value.' >&2; [ "$cmd" = why ] && why_usage; return 2; }; selector=$1; shift ;;
-      -*) echo "Unknown option: $arg" >&2; return 2 ;;
-      *) [ -z "$target" ] || { echo 'Give one PR.' >&2; return 2; }; target=$arg ;;
+      --repo) [ "$#" -gt 0 ] || { echo '--repo requires a value.' >&2; return 2; }; selector=$1; shift ;;
+      -*)
+        if [ "$cmd" = why ]; then ref_refuse 'unknown option.'; else echo "Unknown option: $arg" >&2; fi
+        return 2 ;;
+      *)
+        if [ -n "$target" ] && [ "$cmd" = why ]; then ref_refuse 'give one pull request.'; return 2; fi
+        target=${target:+$target }$arg ;;
     esac
   done
   if [ "$cmd" = why ]; then
-    if [[ "$target" =~ ^([A-Za-z0-9_.-]+/)?[A-Za-z0-9_.-]+#[0-9]+$ ]]; then
-      if [ -n "$selector" ] && [ "$selector" != "${target%#*}" ]; then
-        printf 'apexyard: --repo %s conflicts with %s. Use one of them.\n' "$selector" "$target" >&2
-        return 2
-      fi
-      selector=${target%#*}
-      number=${target##*#}
-    elif [[ "$target" =~ ^[0-9]+$ ]]; then number=$target
-    else why_usage; return 2
-    fi
-    number=$(printf '%s' "$number" | sed 's/^0*//'); number=${number:-0}
-    repo_resolve "$root" "$selector" "$PWD" "$json" || return 2
+    [ -n "$target" ] || { ref_refuse 'give one pull request.'; return 2; }
+    ref_parse "$target" || { ref_refuse 'this is not a pull request reference.'; return 2; }
+    if [ "$ref_kind" = issue ]; then pr_read_failed 3 "$ref_repo" "$ref_number"; return 2; fi
+    ref_select "$selector" || return 2
+    selector=$ref_selector; number=$ref_number
+    repo_load "$root"
+    repo_offer_cleanup "$root" "$((1 - json))" || return 2
+    ref_resolve "$root" "$selector" "$json" "$((1 - json))" claude "$(ref_again "$selector" "$number" claude)" || return 2
     repo=$resolved_repo; clone=$resolved_clone
     if ! wq_read "$root" "$clone" "$repo#$number"; then
       if [ "$json" = 1 ]; then
@@ -82,19 +87,20 @@ why_queue() {
       printf '%s' "$wq_data" | jq --arg repo "$repo" --argjson pr "$number" \
         '{repo:$repo,pr:$pr,next_action,verified:true,items}'
     else
-      printf '%s' "$wq_data" | jq -r '.next_action, "SECTION\tITEM\tSTATUS\tDETAIL", (.items[] | [.section,.name,.status,.detail] | @tsv)'
+      printf '%s' "$wq_data" | jq -r .next_action
+      wq_table
     fi
     return
   fi
   [ -z "$target" ] && [ -z "$selector" ] || { echo 'Usage: apexyard queue [--json]' >&2; return 2; }
   # Load the registry parser through the same libraries as repo_resolve.
-  # shellcheck source=/dev/null
-  source "$root/.claude/hooks/_lib-read-config.sh"
-  # shellcheck source=/dev/null
-  source "$root/.claude/hooks/_lib-portfolio-paths.sh"
-  # shellcheck source=/dev/null
-  source "$root/.claude/hooks/_lib-multi-repo-trace.sh"
-  parsed=$(cd "$root" && _mrt_parse_registry) || return 2
+  repo_load "$root"
+  repo_offer_cleanup "$root" "$((1 - json))" || return 2
+  parsed=$(repo_projects "$root") || return 2
+  if [ -z "$parsed" ]; then
+    if [ "$json" = 1 ]; then registry_no_project_text "$(repo_registry "$root")" >&2
+    else registry_no_project_text "$(repo_registry "$root")"; return 0; fi
+  fi
   tmp=$(mktemp -d "${TMPDIR:-/tmp}/apexyard-queue.XXXXXX") || return 2
   jobs=${APEXYARD_QUEUE_JOBS:-6}
   while IFS='|' read -r name repo ws rest; do

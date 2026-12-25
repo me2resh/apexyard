@@ -47,7 +47,7 @@ Chosen: **a list of chosen folders, and a question for a new one**, because it c
 - `update` and `migrate` name the ops repo that they change when the person is in a nested one.
 - In an untrusted ops repo with no trusted folder above, the CLI asks in a terminal and stops without one. It does not use the saved ops repo there.
 - A folder with marker files but no `.claude/skills` is not an ops repo. A private portfolio repo has this form. From there, commands use the saved ops repo with no message, as skill commands did before. `migrate` stops there.
-- `start`, `ticket`, `why`, `queue` and `check` save nothing, so a yes applies to one command.
+- `start`, `ticket`, `why`, `queue` and `check` save nothing, so a yes applies to one command. AgDR-0350 adds `review`, `security`, `qa` and `design` to this group.
 - `APEXYARD_OPS_ROOT` stays an accepted choice. The CLI says when it uses this value instead of an untrusted folder. `update` and `migrate` stop there, because they change a repository.
 - An earlier version could save a folder without a question. The CLI names that folder one time after the update, with the command that changes it. It asks no question.
 - That folder loses its trust when the CLI saves another ops repo, by `apexyard use` or automatically. The CLI says this. It never adds that folder to the list on its own.

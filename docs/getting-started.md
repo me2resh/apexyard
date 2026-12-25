@@ -337,7 +337,7 @@ The CLI trusts these folders:
 - The ops repo that contains the `apexyard` command itself.
 
 In another ops repo, a command shows the full path and asks you one time. The default answer is no.
-`start`, `ticket`, `why`, `queue` and `check` save nothing, so a yes applies to that command only.
+`start`, `ticket`, `why`, `queue`, `check`, `review`, `security`, `qa` and `design` save nothing, so a yes applies to that command only.
 Without a terminal, the command stops with an error code. Run `apexyard use <dir>` when you trust the folder.
 Inside a trusted ops repo, the CLI ignores a nested folder that you did not trust.
 The CLI also accepts the folder in the `APEXYARD_OPS_ROOT` variable, but it does not save it.
@@ -361,8 +361,23 @@ apexyard check --repo project   # Run local advisory gate checks on the branch.
 ```
 
 Use `apexyard start <ticket>` to open a ticket worktree and start an agent.
-Use `N`, `repo#N`, or `owner/repo#N` for the ticket.
+Use `N`, `repo#N`, `owner/repo#N`, or a GitHub link for the ticket.
 The `ticket` command remains an alias.
+
+`apexyard start <pull request link>` shows the linked ticket, the gates and the next action.
+Then it opens your agent in the worktree of the pull request. A pull request from a fork gets no worktree.
+
+These commands start one review skill for a pull request:
+
+| Command | Skill |
+|---|---|
+| `apexyard review <PR>` | `/code-review` |
+| `apexyard security <PR>` | `/security-review` |
+| `apexyard qa <PR>` | `/works-check` |
+| `apexyard design <PR>` | `/design-review` |
+
+If the project list does not hold the repo, the command asks to run `/handover`.
+Close the agent after the handover. The command then goes on with your first request.
 
 The command resolves the repository in this order:
 
@@ -374,6 +389,7 @@ The command resolves the repository in this order:
 
 Use `--dry-run` to print the repository, ticket, and branch without changes.
 Use `--json` to print `repo`, `ticket`, `branch`, `worktree`, and `clone` as JSON.
+For a pull request, the JSON also holds `pr`, `state`, `fork`, `next_action`, and `items`. There, `ticket` is `owner/repo#N` or `null`.
 Without `--dry-run`, the command prints these values before it starts work.
 Use `--agent <name>` to select `claude`, `codex`, `cursor-agent`, `opencode`, or `pi`.
 The default agent is `claude`. Each agent starts in the ticket worktree.
@@ -805,7 +821,7 @@ workflows:
 ## Inspect PR Gates
 
 Run `apexyard why N` from a registered clone or worktree.
-Use `repo#N`, `owner/repo#N`, or `--repo <name|owner/name>` to select a repository.
+Use a pull request link, `repo#N`, `owner/repo#N`, or `--repo <name|owner/name>` to select a repository.
 From the ops repo, select a numbered project or use `--repo`.
 The first line gives the next action. The full gate item table follows.
 
@@ -827,6 +843,10 @@ Use `--json` for these JSON shapes:
   It excludes unverified PRs.
 - `status`: `{workspace, ticket, branch, role_set}`.
   Values match the briefing text, including placeholders and the role queue suffix.
+
+An older portfolio can still list the example projects that came with ApexYard. The commands ignore them.
+Run `apexyard clean-examples` in a terminal to remove them. It keeps each entry that you changed or added.
+Use `apexyard clean-examples --dry-run` to list them without changes.
 
 ---
 

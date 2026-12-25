@@ -98,7 +98,7 @@ sb=$(make_ops)
 run_queue_line "$sb"
 rc="${REVIEW_QUEUE_COUNT:-ERR}"
 rm -rf "$sb"
-if [ "$line" = "Waiting on you: 0 PRs, the oldest 0 hours" ] && [ "$rc" = "0" ]; then
+if [ "$line" = "Nothing is waiting for you" ] && [ "$rc" = "0" ]; then
   ok "count_zero_no_markers"
 else
   bad "count_zero_no_markers" "line='$line' REVIEW_QUEUE_COUNT='$rc'"
@@ -139,7 +139,7 @@ count_val="$REVIEW_QUEUE_COUNT"
 # shellcheck disable=SC2329
 tracker_open_pr_heads() { return 1; }
 rm -rf "$sb"
-if [ "$count_val" = "0" ] && printf '%s' "$line" | grep -q "0 PRs"; then
+if [ "$count_val" = "0" ] && [ "$line" = "Nothing is waiting for you" ]; then
   ok "count_zero_ceo_present"
 else
   bad "count_zero_ceo_present" "REVIEW_QUEUE_COUNT='$count_val' line='$line'"
@@ -160,7 +160,7 @@ count_val="$REVIEW_QUEUE_COUNT"
 # shellcheck disable=SC2329
 tracker_open_pr_heads() { return 1; }
 rm -rf "$sb"
-if [ "$count_val" = "0" ] && printf '%s' "$line" | grep -q "0 PRs"; then
+if [ "$count_val" = "0" ] && [ "$line" = "Nothing is waiting for you" ]; then
   ok "count_zero_stale_head"
 else
   bad "count_zero_stale_head" "REVIEW_QUEUE_COUNT='$count_val' line='$line'"

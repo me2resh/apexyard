@@ -15,6 +15,7 @@ for file in apexyard apexyard-init.sh apexyard-init-local.sh apexyard-copy-updat
   if [ "$file" = _lib-ownership.sh ] && [ ! -f "$root/bin/$file" ]; then continue; fi
   cp "$root/bin/$file" "$work/$name/bin/$file"
 done
+cp "$root/bin/_lib-reference.sh" "$work/$name/bin/"
 sed "s/^APEXYARD_CLI_VERSION=.*/APEXYARD_CLI_VERSION=\"${version#v}\"/" "$root/bin/apexyard" > "$work/$name/bin/apexyard"
 chmod 755 "$work/$name/bin/"*
 mkdir -p "$work/$name/.claude/skills/preflight" "$work/$name/.claude/hooks"

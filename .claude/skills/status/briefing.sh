@@ -311,6 +311,20 @@ if [ -n "$ops_root" ] && [ -r "$ops_root/.claude/hooks/_lib-gate-mode.sh" ]; the
   [ -z "$_gate_line" ] || waiting_suffix+=" ; $_gate_line"
 fi
 
+# A list without a project gets one more text, below the four lines (#2325).
+# The shipped examples are not projects. An unreadable list gets no text.
+no_project=""
+if [ -n "$ops_root" ] && [ -r "$ops_root/.claude/hooks/_lib-registry-examples.sh" ] && command -v portfolio_registry >/dev/null 2>&1; then
+  # shellcheck source=/dev/null
+  . "$ops_root/.claude/hooks/_lib-multi-repo-trace.sh" 2>/dev/null
+  # shellcheck source=/dev/null
+  . "$ops_root/.claude/hooks/_lib-registry-examples.sh"
+  registry=$(cd "$ops_root" && portfolio_registry 2>/dev/null) || registry=""
+  if [ -f "$registry" ] && projects=$(cd "$ops_root" && registry_projects 2>/dev/null) && [ -z "$projects" ]; then
+    no_project=$(registry_no_project_text "$registry")
+  fi
+fi
+
 # ---------------------------------------------------------------------------
 # 7. Print.
 #
@@ -318,6 +332,8 @@ fi
 # label) so every briefing renders identically regardless of values.
 # ---------------------------------------------------------------------------
 if [ "${1:-}" = --json ]; then
+  # The JSON keeps its fields, so the text goes to stderr.
+  [ -z "$no_project" ] || printf '%s\n' "$no_project" >&2
   jq -n --arg workspace "$workspace" --arg ticket "$ticket" --arg branch "$branch" \
     --arg role_set "${role_set}${waiting_suffix}" \
     '{workspace:$workspace,ticket:$ticket,branch:$branch,role_set:$role_set}'
@@ -327,3 +343,4 @@ printf '%-18s %s\n' "Active workspace:" "$workspace"
 printf '%-18s %s\n' "Active ticket:"    "$ticket"
 printf '%-18s %s\n' "Branch:"           "$branch"
 printf '%-18s %s\n' "Role set:"         "${role_set}${waiting_suffix}"
+[ -z "$no_project" ] || printf '%s\n' "$no_project"

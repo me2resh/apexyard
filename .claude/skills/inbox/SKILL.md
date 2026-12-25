@@ -95,7 +95,7 @@ ops=$(git rev-parse --show-toplevel)
 review_queue_line "$ops" || true
 ```
 
-This outputs one line such as `Waiting on you: 2 PRs, the oldest 3 hours`.
+This outputs one line such as `Waiting on you: 2 PRs, the oldest 3 hours`, or `Nothing is waiting for you`.
 Print it at the top of the inbox output even when all other sections are empty.
 
 ## What goes in the inbox

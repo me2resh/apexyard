@@ -140,7 +140,8 @@ The CLI runs scripts only from an ops repo that you trust.
 In any other folder with ApexYard files, the CLI asks you in a terminal. Without a terminal, it stops.
 
 The CLI works from any folder and remembers the last ops repo you used. Run `apexyard use <dir>` to change it.
-Use `apexyard ticket owner/repo#N` to create or reuse a ticket worktree.
+Use `apexyard start <link>` with a GitHub issue or pull request link to open its worktree. `owner/repo#N` also works.
+Use `apexyard review <link>` to start `/code-review` for a pull request.
 Human approval skills must run inside your agent.
 
 ## Using another AI coding tool?

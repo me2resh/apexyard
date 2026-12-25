@@ -50,8 +50,9 @@ REVIEW_QUEUE_COUNT=""
 
 # review_queue_line [ops_root]
 #
-# Print one line to stdout in one of two shapes:
-#   "Waiting on you: N PRs, the oldest X hours"   - when count is known
+# Print one line to stdout in one of three shapes:
+#   "Waiting on you: N PRs, the oldest X hours"   - when N is 1 or more
+#   "Nothing is waiting for you"                   - when the count is 0 (#2325)
 #   "Waiting on you: unknown"                      - on tracker failure
 #
 # Side effects:
@@ -139,7 +140,7 @@ review_queue_line() {
   if [ ! -s "${candidate_file:-}" ]; then
     rm -rf "$tmpdir"
     REVIEW_QUEUE_COUNT=0
-    printf 'Waiting on you: 0 PRs, the oldest 0 hours\n'
+    printf 'Nothing is waiting for you\n'
     return 0
   fi
 
@@ -206,6 +207,13 @@ review_queue_line() {
   done < "$candidate_file"
 
   rm -rf "$tmpdir"
+
+  # An old record of a closed PR is no reason to show an age.
+  if [ "$match_count" -eq 0 ]; then
+    REVIEW_QUEUE_COUNT=0
+    printf 'Nothing is waiting for you\n'
+    return 0
+  fi
 
   # Oldest waiting time in hours.
   oldest_hours=0

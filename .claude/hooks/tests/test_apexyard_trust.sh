@@ -433,6 +433,68 @@ if [ "$(id -u)" != 0 ]; then
 fi
 forget
 
+# Commands of #2325: links, review commands and clean-examples.
+review_skills() {
+  local skill
+  for skill in code-review security-review works-check design-review; do
+    mkdir -p "$1/.claude/skills/$skill"
+    printf '%s\nname: x\n%s\n' --- --- > "$1/.claude/skills/$skill/SKILL.md"
+  done
+}
+review_skills "$sb/planted"
+review_skills "$sb/real"
+review_skills "$clone"
+link=https://github.com/org/planted/pull/1
+new_commands=("review $link" "security $link" "qa $link" "design $link" "start $link" "ticket $link" "why $link" clean-examples)
+for args in "${new_commands[@]}" 'review 1 --dry-run' 'review org/planted#1' 'review --repo planted 1' \
+  "review --repo $sb/planted 1" "start --repo $sb/planted 1" "why --repo $sb/planted 1"; do
+  # shellcheck disable=SC2086
+  at "$sb/planted" $args
+  check "$args: error code" test "$rc" = 2
+  check "$args: runs nothing" nothing_ran
+  check "$args: names the folder" has "not a trusted ops repo: $sb/planted"
+  check "$args: saves nothing" nothing_saved
+done
+for word in review security qa design; do
+  tty_at "$sb/planted" n "$word" "$link"
+  check "$word no: runs nothing" nothing_ran
+  tty_at "$sb/planted" y "$word" "$link"
+  check "$word question is for one command" has 'Use it for this command only? [y/N]'
+  check "$word yes: runs the folder" ran_only_in "$sb/planted"
+  check "$word yes: saves nothing" nothing_saved
+done
+tty_at "$sb/planted" n clean-examples
+check 'clean-examples no: runs nothing' nothing_ran
+check 'clean-examples no: saves nothing' nothing_saved
+tty_at "$sb/planted" y clean-examples
+check 'clean-examples question is for later too' has 'Trust this folder from now on? [y/N]'
+check 'clean-examples yes: runs the folder' ran_only_in "$sb/planted"
+check 'clean-examples yes: records the folder' grep -Fxq "$sb/planted" "$store"
+check 'clean-examples does not save the ops repo' test ! -e "$saved"
+forget
+# A skill of the folder with the name of a command gets no other rule.
+mkdir -p "$sb/planted/.claude/skills/review"
+cp "$sb/planted/.claude/skills/inbox/SKILL.md" "$sb/planted/.claude/skills/review/"
+at "$sb/planted" review "$link"
+check 'own review skill: runs nothing' nothing_ran
+tty_at "$sb/planted" y review "$link"
+check 'own review skill: runs after yes' grep -Fxq "$sb/planted /review $link" "$FAKE_AGENT_LOG"
+check 'own review skill: saves nothing' nothing_saved
+# An argument that names another folder does not select it.
+at "$sb" use real
+cp "$store" "$sb/store-before"
+for dir in "$sb/empty" "$clone"; do
+  for args in "${new_commands[@]}" "review --repo $sb/planted 1" "start --repo $sb/planted 1"; do
+    # shellcheck disable=SC2086
+    at "$dir" $args
+    check "${dir##*/}, $args: uses the trusted repo" ran_only_in "$sb/real"
+    check "${dir##*/}, $args: runs nothing from the clone" lacks_run "$clone"
+    check "${dir##*/}, $args: list does not change" cmp -s "$sb/store-before" "$store"
+    check "${dir##*/}, $args: saved repo does not change" test "$(cat "$saved")" = "$sb/real"
+  done
+done
+forget
+
 # Help and init need no trusted folder.
 at "$sb/planted" --help
 check 'help works' test "$rc" = 0

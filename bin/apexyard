@@ -208,8 +208,8 @@ trust_gate() {
     printf 'Nothing ran. If you trust the folder, run: apexyard use %s\n' "$shown" >&2
     return 1
   fi
-  # These commands save nothing.
-  case "$cmd" in why|queue|start|ticket|check) once=1 ;; esac
+  # These commands save nothing. clean-examples changes the ops repo, so it is not here.
+  case "$cmd" in why|queue|start|ticket|check|review|security|qa|design) once=1 ;; esac
   [ "$dry_run" != 1 ] || once=1
   if [ "$once" = 1 ]; then printf 'Use it for this command only? [y/N] ' >&2
   else printf 'Trust this folder from now on? [y/N] ' >&2; fi
@@ -318,40 +318,50 @@ launch_skill() {
 ticket_skill() {
   local root=$1 target="" repo number parsed clone="" current=$PWD
   local worktree="" line candidate="" title prefix slug branch="" base helper
-  local selector="" dry=0 json=0 agent=claude style arg resolved_repo resolved_clone
+  local selector="" dry=0 json=0 agent=claude arg resolved_repo resolved_clone word="" seen url quiet
   local APEXYARD_DISABLE_RESOLUTION_CACHE=1
   export APEXYARD_DISABLE_RESOLUTION_CACHE
-  shift
+  ref_command="apexyard $2"
+  shift 2
   while [ "$#" -gt 0 ]; do
     arg=$1; shift
     case "$arg" in
       --repo|--agent)
-        [ "$#" -gt 0 ] && [ -n "$1" ] || { echo "$arg requires a value." >&2; return 2; }
+        [ "$#" -gt 0 ] && [ -n "$1" ] || { ref_refuse "$arg requires a value."; return 2; }
         if [ "$arg" = --repo ]; then selector=$1; else agent=$1; fi
         shift ;;
       --dry-run) dry=1 ;;
       --json) json=1 ;;
-      -*) echo "Unknown option: $arg" >&2; return 2 ;;
-      *) [ -z "$target" ] || { echo 'Specify one ticket.' >&2; return 2; }; target=$arg ;;
+      -*) ref_refuse 'unknown option.'; return 2 ;;
+      ticket|pr)
+        [ -z "$word$target" ] || { ref_refuse 'give one ticket or one pull request.'; return 2; }
+        word=$arg ;;
+      *) [ -z "$target" ] || { ref_refuse 'give one ticket or one pull request.'; return 2; }; target=$arg ;;
     esac
   done
-  style=$(repo_agent_style "$agent") || return 2
-  if [[ "$target" =~ ^([A-Za-z0-9_.-]+/)?[A-Za-z0-9_.-]+#[0-9]+$ ]]; then
-    [ -n "$selector" ] || selector=${target%#*}
-    number=${target##*#}
-  elif [[ "$target" =~ ^[0-9]+$ ]]; then
-    number=$target
-  else
-    echo 'Usage: apexyard ticket owner/repo#N (or apexyard start <ticket> [--repo <name|owner/name>])' >&2
-    return 2
-  fi
-  repo_resolve "$root" "$selector" "$current" "$json" || return 2
+  repo_agent_style "$agent" >/dev/null || return 2
+  [ -n "$target" ] || { ref_refuse 'give one ticket or one pull request.'; return 2; }
+  ref_parse "$target" || { ref_refuse 'this is not a ticket or a pull request reference.'; return 2; }
+  case "$word:$ref_kind" in
+    ticket:pr) ref_refuse 'this link names a pull request, not a ticket.'; return 2 ;;
+    pr:issue) ref_refuse 'this link names a ticket, not a pull request.'; return 2 ;;
+  esac
+  # With owner/repo#N, --repo wins, as before. A link must agree with it.
+  if [ -n "$ref_kind" ]; then ref_select "$selector" || return 2; selector=$ref_selector
+  else selector=${selector:-$ref_repo}; fi
+  number=$ref_number
+  [ "$ref_kind" != pr ] || word="pr"
+  quiet=0; [ "$json$dry" = 00 ] || quiet=1
+  repo_load "$root"
+  repo_offer_cleanup "$root" "$((1 - quiet))" || return 2
+  target=$(ref_again "$selector" "$number" "$agent")
+  # Keep "pr" in the command to run again, so no lookup is necessary.
+  [ "$word" != pr ] || target="$ref_command pr${target#"$ref_command"}"
+  ref_resolve "$root" "$selector" "$json" "$((1 - quiet))" "$agent" "$target" || return 2
   repo=$resolved_repo; clone=$resolved_clone
   target="$repo#$number"
-  [ -d "$clone" ] || {
-    printf 'apexyard: no clone of %s at %s. Clone it first:\n' "$repo" "$clone" >&2
-    printf 'gh repo clone %s %s\n' "$repo" "$clone" >&2; return 2;
-  }
+  ref_need_clone "$repo" "$clone" || return 2
+  if [ "$word" = pr ]; then start_pr "$root" "$repo" "$clone" "$number" "$agent" "$dry" "$json"; return; fi
   parsed=$(git -C "$clone" worktree list --porcelain) || return 2
   while IFS= read -r line; do
     case "$line" in
@@ -360,7 +370,14 @@ ticket_skill() {
     esac
   done <<< "$parsed"
   if [ -z "$worktree" ]; then
-    title=$("${APEXYARD_GH:-gh}" issue view "$number" --repo "$repo" --json title -q .title) || return 2
+    seen=$("${APEXYARD_GH:-gh}" issue view "$number" --repo "$repo" --json title,url -q '.title,.url') || return 2
+    # GitHub reads a pull request number as an issue. Its link tells the two apart.
+    title=$(printf '%s\n' "$seen" | sed -n 1p); url=$(printf '%s\n' "$seen" | sed -n 2p)
+    case "$url" in
+      */pull/"$number")
+        [ "$word" != ticket ] || { ref_refuse "$target is a pull request, not a ticket."; return 2; }
+        start_pr "$root" "$repo" "$clone" "$number" "$agent" "$dry" "$json"; return ;;
+    esac
     # Use the same project context and branch builder as the headless command.
     # shellcheck source=/dev/null
     source "$root/.claude/hooks/_lib-active-ticket.sh"
@@ -395,17 +412,26 @@ ticket_skill() {
   helper=${APEXYARD_START_TICKET:-$root/bin/apexyard-start-ticket}
   cd "$worktree" || return 2
   "$helper" "$target" || return 2
-  if [ -n "${APEXYARD_AGENT_CMD:-}" ] || [ "$style" = slash ]; then
-    launch_skill "$worktree" start-ticket "$target"
-  else
-    title="Run the start-ticket workflow for $target"
-    if ! command -v "$agent" >/dev/null 2>&1; then
-      printf 'Run this in your agent tool, from %s: %s\n' "$worktree" "$title"
-      return 0
+  launch_agent "$worktree" "$agent" "/start-ticket $target" "Run the start-ticket workflow for $target"
+}
+
+# A word that names no command runs the skill with that name.
+run_named_skill() {
+  local file=""
+  case "$cmd" in
+    ''|*[!a-zA-Z0-9_-]*) ;;
+    *) file="$ops_root/.claude/skills/$cmd/SKILL.md" ;;
+  esac
+  if [ -f "$file" ]; then
+    if [ "$(skill_field "$file" disable-model-invocation)" = true ]; then
+      echo "apexyard: /$cmd records a human approval. Run it inside your agent." >&2
+      return 2
     fi
-    if [ "$style" = opencode ]; then exec "$agent" --prompt "$title"; fi
-    exec "$agent" "$title"
+    launch_skill "$ops_root" "$cmd" "$@"
+    return
   fi
+  echo "apexyard: unknown command or skill '$cmd'. Run 'apexyard skills' to list them." >&2
+  return 2
 }
 
 usage() {
@@ -428,14 +454,22 @@ Commands:
                          use --trust <dir> trusts it and keeps the saved one.
   skills                 List framework skills.
   <skill> [args]         Run a framework skill from the ops root.
-  start <ticket>        Resolve a repo and open its ticket worktree.
+  start [ticket|pr] <ref>  Open the worktree of a ticket or a pull request.
+                         A pull request also shows its ticket, gates and next action.
     --repo <name|owner/name>  Select a registered project.
     --agent <name>      Use claude, codex, cursor-agent, opencode, or pi.
     --dry-run           Print the plan without changes.
     --json              Print repo, ticket, branch, worktree, and clone as JSON.
+                        A pull request adds pr, state, fork, next_action and items.
   why <PR> [--repo <name|owner/name>] [--json]
                          Show the next action and all gate items.
+  review <PR>            Start /code-review for a pull request.
+  security <PR>          Start /security-review for a pull request.
+  qa <PR>                Start /works-check for a pull request.
+  design <PR>            Start /design-review for a pull request.
+                         These four take --repo, --agent and --dry-run.
   queue [--json]         Show PRs that need only owner approval.
+  clean-examples [--dry-run]  Remove the shipped example projects from the project list.
   status --json          Print the briefing fields as JSON.
   ticket owner/repo#N    Alias for start.
   check [--repo <r>] [--json]  Run local advisory gate checks on the branch.
@@ -445,7 +479,9 @@ Commands:
 Start resolution: --repo, then the current git origin, then the registry
 clone path. In the ops repo, select a project at the numbered prompt.
 With --json or no terminal, the prompt lists projects and exits.
-Ticket forms: N, repo#N, owner/repo#N.
+Reference forms: a GitHub issue or pull request link, owner/repo#N, repo#N, N.
+For a repo that is not registered, the command offers the handover, and then
+goes on with your request.
 
 Run from any folder after selecting an ops repo with apexyard use <dir>.
 EOF
@@ -567,6 +603,14 @@ case "$cmd" in
         ;;
     esac
 
+    # The briefing ignores the shipped examples. Offer to remove them first.
+    if [ -f "$ops_root/.claude/hooks/_lib-multi-repo-trace.sh" ]; then
+      # shellcheck source=bin/_lib-repo-resolve.sh
+      source "$(dirname "$cli_path")/_lib-repo-resolve.sh"
+      ask=1; [ "${1:-}" != --json ] || ask=0
+      (repo_load "$ops_root" && repo_offer_cleanup "$ops_root" "$ask") || true
+    fi
+
     case "$PWD/" in
       "$ops_root/"*) ;;
       *) cd "$ops_root" || exit 2 ;;
@@ -663,14 +707,48 @@ case "$cmd" in
     exit $?
     ;;
   start|ticket)
-    # shellcheck source=bin/_lib-repo-resolve.sh
-    source "$(dirname "$cli_path")/_lib-repo-resolve.sh"
+    # shellcheck source=bin/_lib-why-queue.sh
+    source "$(dirname "$cli_path")/_lib-why-queue.sh"
     ops_root=$(APEXYARD_RESOLVE_READ_ONLY=1 resolve_ops_root_any skills 2>/dev/null) || {
       echo 'apexyard: no repo found. Use --repo <name|owner/name>.' >&2
       exit 2
     }
-    ticket_skill "$ops_root" "$@"
+    ticket_skill "$ops_root" "$cmd" "$@"
     exit $?
+    ;;
+  review|security|qa|design)
+    ops_root=$(APEXYARD_RESOLVE_READ_ONLY=1 resolve_ops_root_any skills) || exit 2
+    # A custom skill with this name had the word first, so it keeps the word.
+    if [ -f "$ops_root/.claude/skills/$cmd/SKILL.md" ]; then
+      printf 'apexyard: running your own skill /%s.\n' "$cmd" >&2
+      run_named_skill "$@"
+      exit $?
+    fi
+    # shellcheck source=bin/_lib-why-queue.sh
+    source "$(dirname "$cli_path")/_lib-why-queue.sh"
+    review_command "$ops_root" "$cmd" "$@"
+    exit $?
+    ;;
+  clean-examples)
+    case "$#:${1:-}" in
+      0:|1:--dry-run) ;;
+      *) echo 'Usage: apexyard clean-examples [--dry-run]' >&2; exit 2 ;;
+    esac
+    # shellcheck source=bin/_lib-repo-resolve.sh
+    source "$(dirname "$cli_path")/_lib-repo-resolve.sh"
+    ops_root=$(APEXYARD_RESOLVE_READ_ONLY=1 resolve_ops_root_any skills) || exit 2
+    repo_load "$ops_root"
+    examples=$(registry_example_names "$(repo_registry "$ops_root")")
+    if [ -z "$examples" ]; then
+      echo 'The project list holds no example projects.'
+      exit 0
+    fi
+    if [ "$dry_run" = 1 ]; then
+      printf 'Dry run. Nothing changed. The command would remove these example projects:\n%s\n' "$examples"
+      exit 0
+    fi
+    repo_offer_cleanup "$ops_root" 2 || exit 2
+    repo_can_ask || exit 2
     ;;
   check)
     ops_root=$(APEXYARD_RESOLVE_READ_ONLY=1 resolve_ops_root_any skills 2>/dev/null) || {
@@ -682,19 +760,7 @@ case "$cmd" in
     ;;
   *)
     ops_root=$(skill_root) || exit 2
-    case "$cmd" in
-      ''|*[!a-zA-Z0-9_-]*) file="" ;;
-      *) file="$ops_root/.claude/skills/$cmd/SKILL.md" ;;
-    esac
-    if [ -f "$file" ]; then
-      if [ "$(skill_field "$file" disable-model-invocation)" = true ]; then
-        echo "apexyard: /$cmd records a human approval. Run it inside your agent." >&2
-        exit 2
-      fi
-      launch_skill "$ops_root" "$cmd" "$@"
-      exit $?
-    fi
-    echo "apexyard: unknown command or skill '$cmd'. Run 'apexyard skills' to list them." >&2
-    exit 2
+    run_named_skill "$@"
+    exit $?
     ;;
 esac

@@ -281,7 +281,7 @@ Branch:            feature/GH-42-csv-export
 Role set:          backend ; Waiting on you: 2 PRs, the oldest 3 hours
 ```
 
-The Role set line appends the human review queue status (me2resh/apexyard#1995). When the tracker is unavailable the suffix reads `; Waiting on you: unknown`. The briefing stays exactly 4 lines. It does not show the disk use line, because the measurement is too slow for the briefing.
+The Role set line appends the human review queue status (me2resh/apexyard#1995). When the tracker is unavailable the suffix reads `; Waiting on you: unknown`. When no PR waits, the suffix reads `; Nothing is waiting for you`. The briefing stays exactly 4 lines. A project list without a project adds the text "No project is registered yet." and the command that registers one. The shipped example projects do not count. The briefing does not show the disk use line, because the measurement is too slow for the briefing.
 
 Behaviour:
 
