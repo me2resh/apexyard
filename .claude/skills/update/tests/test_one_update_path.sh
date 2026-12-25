@@ -33,6 +33,10 @@ cp "$root/.claude/project-config.defaults.json" "$sb/ops/.claude/"
 printf '#!/usr/bin/env bash\nprintf "shared:%%s\\n" "$*"\n' > "$sb/cli/.claude/skills/update/scripts/update.sh"
 touch "$sb/ops/.apexyard-fork"
 export APEXYARD_DISABLE_TELEMETRY=1 APEXYARD_TELEMETRY=off APEXYARD_OPS_DISABLE_PIN=1
+# The CLI saves the ops repo. Never write the real configuration.
+export XDG_CONFIG_HOME="$sb/config"
+unset APEXYARD_OPS_ROOT
+bash "$sb/cli/bin/apexyard" use "$sb/ops" >/dev/null
 result=$(cd "$sb/ops" && bash "$sb/cli/bin/apexyard" update --to v2.0.0-rc.1)
 [ "$result" = 'shared:--to v2.0.0-rc.1' ]
 echo 'PASS: skill, CLI, smoke use one script'

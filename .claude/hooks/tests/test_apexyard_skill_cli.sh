@@ -30,6 +30,8 @@ run() {
   rc=0
   (cd "$sb/ops" && /bin/bash "$CLI" "$@") > "$sb/out" 2>&1 || rc=$?
 }
+# The person chose this folder (#2328). The saved file stays absent.
+/bin/bash "$CLI" use --trust "$sb/ops" >/dev/null 2>&1
 run inbox 'two words' '$(touch nope)'
 check launch test "$rc" = 0
 check cwd test "$(head -1 "$AGENT_LOG")" = "$sb/ops"
