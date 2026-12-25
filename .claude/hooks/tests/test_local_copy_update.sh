@@ -92,4 +92,33 @@ git -C "$sb/framework" push -q "$APEXYARD_FRAMEWORK_URL" refs/tags/v6.2.0
 rc=0; run_update --to v6.2.0 || rc=$?
 check 'migration refuses' test "$rc" = 2
 check 'migration keeps HEAD' test "$(git -C "$copy" rev-parse HEAD)" = "$before"
+check 'migration is named' grep -q 'cannot run migration .claude/migrations/v6.1.2-to-v6.2.0.sh' "$sb/update.out"
+# publish_script PAIR SOURCE TAG: publish a release with this migration script.
+publish_script() {
+  cp "$2" "$sb/framework/.claude/migrations/$1.sh"
+  git -C "$sb/framework" add -- .claude/migrations .claude/skills/update/local-copy-test.txt
+  git -C "$sb/framework" -c core.hooksPath=/dev/null commit -qm "migration $3"
+  git -C "$sb/framework" tag "$3"
+  git -C "$sb/framework" push -q "$APEXYARD_FRAMEWORK_URL" "refs/tags/$3"
+}
+no_op="$root/.claude/migrations/v6.1.0-to-v6.2.0.sh"
+# A no-op script after a real one does not hide the real one.
+publish_script v6.2.0-to-v6.2.1 "$no_op" v6.2.1
+rc=0; run_update --to v6.2.1 || rc=$?
+check 'a no-op script does not hide a real one' test "$rc" = 2
+check 'the real one is named' grep -q 'cannot run migration .claude/migrations/v6.1.2-to-v6.2.0.sh' "$sb/update.out"
+# Only the exact line counts.
+echo '# migration-kind: no-op, but not for all' > "$sb/near"
+publish_script v6.1.2-to-v6.2.0 "$sb/near" v6.2.2
+rc=0; run_update --to v6.2.2 || rc=$?
+check 'a near match refuses' test "$rc" = 2
+check 'refusals keep HEAD' test "$(git -C "$copy" rev-parse HEAD)" = "$before"
+# The shipped no-op script lets the update pass, forward and back.
+printf 'first\nsecond\nupstream\n' > "$sb/framework/.claude/skills/update/local-copy-test.txt"
+publish_script v6.1.2-to-v6.2.0 "$no_op" v6.2.3
+check 'no-op scripts pass' run_update --to v6.2.3
+check 'no-op update moves HEAD' test "$(git -C "$copy" rev-parse HEAD)" = "$(git -C "$sb/framework" rev-parse v6.2.3)"
+check 'no-op update writes the pin' grep -q 'framework_version: v6.2.3' "$portfolio/apexyard-portfolio.yaml"
+check 'no-op scripts pass on the way back' run_update --to v6.1.1
+check 'the way back moves HEAD' test "$(git -C "$copy" rev-parse HEAD)" = "$before"
 finish
