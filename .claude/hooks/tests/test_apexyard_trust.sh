@@ -74,7 +74,8 @@ ran_only_in() { [ -s "$RAN" ] && ! grep -Fv "RAN $1/" "$RAN"; }
 lacks_run() { ! grep -Fq "RAN $1/" "$RAN"; }
 nothing_saved() { [ ! -e "$store" ] && [ ! -e "$saved" ]; }
 questions() { grep -o '\[y/N\]' "$sb/out" | wc -l | tr -d ' '; }
-forget() { rm -rf "$store" "$saved"; }
+lists_not() { ! grep -Fxq "$1" "$store"; }
+forget() { rm -rf "$store" "$saved" "${saved%/*}/ops-root-notice-shown"; }
 
 make_ops "$sb/planted"
 make_ops "$sb/legacy" legacy
@@ -174,12 +175,36 @@ printf '%s\n' "$sb/legacy" > "$saved"
 at "$sb/legacy" status
 check 'earlier saved repo works' ran_only_in "$sb/legacy"
 check 'earlier saved repo works at once' test "$rc" = 0
+check 'first use names the earlier folder' has "an earlier version saved this ops repo: $sb/legacy. To change it, run: apexyard use <dir>"
+check 'first use asks nothing' lacks '[y/N]'
+at "$sb/legacy" status
+check 'second use says nothing' lacks 'an earlier version saved'
+# An automatic save gives no trust to a folder that an earlier version saved.
 at "$sb" use --trust planted
 check 'trust keeps the saved repo' test "$(cat "$saved")" = "$sb/legacy"
 at "$sb/planted" status
 check 'last used repo is saved' test "$(cat "$saved")" = "$sb/planted"
+check 'automatic save names the old folder' has "no longer trusted. To use it again, run: apexyard use $sb/legacy"
+check 'automatic save does not list the old folder' lists_not "$sb/legacy"
 at "$sb/legacy" status
-check 'replaced repo stays trusted' ran_only_in "$sb/legacy"
+check 'replaced earlier repo stops' test "$rc" = 2
+check 'replaced earlier repo runs nothing' nothing_ran
+forget
+# The same with a yes in a terminal, and with another first command.
+printf '%s\n' "$sb/legacy" > "$saved"
+at "$sb/empty" start 1
+check 'first use of start names the earlier folder' has "an earlier version saved this ops repo: $sb/legacy"
+tty_at "$sb/planted" y status
+check 'yes to another repo names the old folder' has "apexyard use $sb/legacy"
+check 'yes to another repo does not list the old folder' lists_not "$sb/legacy"
+forget
+# A folder that the person chose keeps its trust, and gets no line.
+at "$sb" use real
+at "$sb" use planted
+check 'chosen folder is not an earlier folder' lacks 'no longer trusted'
+at "$sb/real" status
+check 'replaced chosen repo stays trusted' ran_only_in "$sb/real"
+check 'chosen repo gets no first line' lacks 'an earlier version saved'
 forget
 # A person corrects a folder that an earlier version saved without a question.
 printf '%s\n' "$sb/planted" > "$saved"
@@ -212,6 +237,13 @@ done
 at "$clone" inbox
 check 'clone, skill starts in the trusted repo' grep -Fxq "$sb/real /inbox" "$FAKE_AGENT_LOG"
 check 'clone is not saved' test "$(cat "$saved")" = "$sb/real"
+for args in 'update --check' migrate; do
+  # shellcheck disable=SC2086
+  at "$clone" $args
+  check "clone, $args: names the repo that changes" has "acts on the trusted ops repo $sb/real, not on $clone."
+done
+at "$sb/real" migrate
+check 'no such line in the trusted repo' lacks 'acts on the trusted'
 # Use the shipped scripts too. They walk up on their own.
 mkdir -p "$sb/full/.claude"
 cp -R "$root/.claude/hooks" "$sb/full/.claude/"
@@ -230,6 +262,24 @@ check 'shipped briefing names the project' grep -Eq '^Active workspace: +app$' "
 at "$sb/full/workspace/app" doctor
 check 'shipped doctor reports the trusted repo' has "OK fork: $sb/full"
 check 'shipped doctor loads nothing from the clone' nothing_ran
+# Doctor reports the repo that it uses, from each other place.
+mkdir -p "$sb/private"
+: > "$sb/private/onboarding.yaml"; : > "$sb/private/apexyard.projects.yaml"
+git -C "$sb/planted" init -q
+git -C "$sb/private" init -q
+for dir in "$sb/private" "$sb/empty"; do
+  at "$dir" doctor
+  check "doctor in ${dir##*/} reports the saved repo" has "OK fork: $sb/full"
+  check "doctor in ${dir##*/} reports no other folder" lacks "fork: $dir"
+done
+forget
+export APEXYARD_OPS_ROOT="$sb/full"
+for dir in "$sb/planted" "$sb/private"; do
+  at "$dir" doctor
+  check "doctor in ${dir##*/} reports APEXYARD_OPS_ROOT" has "OK fork: $sb/full"
+  check "doctor in ${dir##*/} with APEXYARD_OPS_ROOT runs nothing there" nothing_ran
+done
+unset APEXYARD_OPS_ROOT
 forget
 
 # The folder that holds the CLI, also through a link.

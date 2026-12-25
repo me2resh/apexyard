@@ -44,17 +44,20 @@ Chosen: **a list of chosen folders, and a question for a new one**, because it c
 - The saved ops repo of an earlier version is trusted. So is the ops repo that contains the running CLI.
 - One check runs before each command. A new command gets it without more code.
 - The nearest trusted folder wins, also when an untrusted folder is nearer.
-- With no trusted folder above, the CLI asks in a terminal and stops without one. It never moves to the saved ops repo in silence.
+- `update` and `migrate` name the ops repo that they change when the person is in a nested one.
+- In an untrusted ops repo with no trusted folder above, the CLI asks in a terminal and stops without one. It does not use the saved ops repo there.
+- A folder with marker files but no `.claude/skills` is not an ops repo. A private portfolio repo has this form. From there, commands use the saved ops repo with no message, as skill commands did before. `migrate` stops there.
 - `start`, `ticket`, `why`, `queue` and `check` save nothing, so a yes applies to one command.
 - `APEXYARD_OPS_ROOT` stays an accepted choice. The CLI says when it uses this value instead of an untrusted folder. `update` and `migrate` stop there, because they change a repository.
-- When a person selects another folder with `apexyard use`, the folder that an earlier version saved loses its trust. The CLI says this. An earlier version could save that folder without a question.
+- An earlier version could save a folder without a question. The CLI names that folder one time after the update, with the command that changes it. It asks no question.
+- That folder loses its trust when the CLI saves another ops repo, by `apexyard use` or automatically. The CLI says this. It never adds that folder to the list on its own.
 
 ## Consequences
 
 - A person with a second fork answers one question, or runs `apexyard use <dir>` one time.
 - A script or a CI job in a clone must run `apexyard use <dir>` first, or set `APEXYARD_OPS_ROOT`.
 - A linked worktree outside the ops repo is a new folder. A worktree inside a trusted ops repo uses that ops repo.
-- If an earlier version saved a hostile folder, it stays trusted until the person selects another one.
+- If an earlier version saved a hostile folder, it stays trusted until the CLI saves another ops repo.
 - The CLI trusts a path, not its content. A later change in a trusted folder gets no new question.
 - The hooks of an agent session keep their own search. The agent has its own trust question.
 

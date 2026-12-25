@@ -343,7 +343,10 @@ Inside a trusted ops repo, the CLI ignores a nested folder that you did not trus
 The CLI also accepts the folder in the `APEXYARD_OPS_ROOT` variable, but it does not save it.
 
 `apexyard use` without a folder shows the saved ops repo. An earlier version could save a folder without a question.
-If you do not know the folder, select your own ops repo with `apexyard use <dir>`. The CLI then removes the trust of the earlier folder.
+After an update, the CLI names that folder one time.
+If you do not know the folder, select your own ops repo with `apexyard use <dir>`.
+The earlier folder loses its trust when the CLI saves another ops repo, and the CLI prints a line about it.
+`update` and `migrate` also print a line when they act on an ops repo above the nested one that you are in.
 The list of trusted folders is `~/.config/apexyard/trusted-ops-roots`. To remove a folder, delete its line.
 If it is also the saved ops repo, select another one with `apexyard use <dir>`.
 

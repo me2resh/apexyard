@@ -69,19 +69,23 @@ saved_ops_root() {
   cat "$file" 2>/dev/null
 }
 
-# Save the present ops repo. With "keep", the replaced one stays trusted.
+# Save the present ops repo. An earlier version saved a folder without a
+# question, so the replaced folder keeps no trust, unless it is in the list.
 save_ops_root() (
   umask 077
   file=$(ops_root_file)
   old=$(saved_ops_root) || old=""
   [ "$old" != "$1" ] || exit 0
-  if [ "${2:-}" = keep ] && is_ops_root "$old"; then
-    old=$(real_dir "$old") && trust_add "$old" || exit 1
-  fi
-  mkdir -p "$(dirname "$file")" || exit 1
-  tmp=$(mktemp "$file.tmp.XXXXXX") || exit 1
+  {
+    mkdir -p "$(dirname "$file")" &&
+    tmp=$(mktemp "$file.tmp.XXXXXX")
+  } 2>/dev/null || exit 1
   trap 'rm -f "$tmp"' EXIT
-  printf '%s\n' "$1" > "$tmp" && mv -f "$tmp" "$file"
+  printf '%s\n' "$1" > "$tmp" && mv -f "$tmp" "$file" || exit 1
+  if is_ops_root "$old" && old=$(real_dir "$old") && ! is_chosen "$old"; then
+    printf 'The earlier ops repo is no longer trusted. To use it again, run: apexyard use %q\n' "$old" >&2
+  fi
+  exit 0
 )
 
 # ---------------------------------------------------------------------------
@@ -123,13 +127,31 @@ trust_add() (
   printf '%s\n' "$1" >> "$file" && chmod 600 "$file"
 )
 
-# The person chose this real path: in the list, as the saved ops repo, or as
-# the folder that holds this CLI.
+# True for a real path in the list, or for the folder that holds this CLI.
+is_listed() {
+  local cli
+  ! in_trust_file "$1" || return 0
+  cli=$(resolve_cli_path) && [ "$(dirname "$(dirname "$cli")")" = "$1" ]
+}
+
+# The person chose this real path. The saved ops repo counts too.
 is_chosen() {
   local other
-  ! in_trust_file "$1" || return 0
-  if other=$(saved_ops_root) && other=$(real_dir "$other") && [ "$other" = "$1" ]; then return 0; fi
-  other=$(resolve_cli_path) && [ "$(dirname "$(dirname "$other")")" = "$1" ]
+  ! is_listed "$1" || return 0
+  other=$(saved_ops_root) && other=$(real_dir "$other") && [ "$other" = "$1" ]
+}
+
+# An earlier version saved a folder without a question. Name it one time.
+saved_notice() {
+  local root file shown=""
+  root=$(saved_ops_root) && is_ops_root "$root" && root=$(real_dir "$root") || return 0
+  ! is_listed "$root" || return 0
+  file="$(dirname "$(ops_root_file)")/ops-root-notice-shown"
+  [ ! -f "$file" ] || IFS= read -r shown 2>/dev/null < "$file" || true
+  [ "$shown" != "$root" ] || return 0
+  printf 'apexyard: an earlier version saved this ops repo: %q. To change it, run: apexyard use <dir>\n' "$root" >&2
+  # A dry run writes no configuration.
+  [ "$dry_run" = 1 ] || (umask 077; printf '%s\n' "$root" > "$file") 2>/dev/null || true
 }
 
 # Also accept APEXYARD_OPS_ROOT and a yes for this command. Neither is saved.
@@ -159,13 +181,21 @@ walk_ops_root() {
 # Run once, before the command reads a script. Return 1 when the current folder
 # is in an ops repo that nobody chose, and the person does not accept it now.
 trust_gate() {
-  local root shown answer="" once=0
-  ! walk_ops_root trusted >/dev/null || return 0
+  local root shown answer="" once=0 trusted
+  saved_notice
   root=$(walk_ops_root) || return 0
+  if trusted=$(walk_ops_root trusted); then
+    # These two change a repository, so name the one that they change.
+    case "$cmd" in update|migrate)
+      [ "$trusted" = "$root" ] ||
+        printf 'apexyard: this command acts on the trusted ops repo %q, not on %q.\n' "$trusted" "$root" >&2 ;;
+    esac
+    return 0
+  fi
   # Quote the path. A folder name can hold terminal control characters.
   shown=$(printf '%q' "$root")
   case "$cmd" in
-    # These two change a repository, so they never move to another one.
+    # These two change a repository, so the variable does not move them.
     update|migrate) ;;
     *)
       if [ -n "${APEXYARD_OPS_ROOT:-}" ]; then
@@ -203,7 +233,7 @@ resolve_ops_root_any() {
   local root real
   if root=$(walk_ops_root trusted); then
     if [ "${APEXYARD_RESOLVE_READ_ONLY:-0}" != 1 ] && real=$(real_dir "$root") && is_chosen "$real"; then
-      save_ops_root "$real" keep 2>/dev/null || true
+      save_ops_root "$real" || true
     fi
     printf '%s' "$root"
     return 0
@@ -506,8 +536,8 @@ case "$cmd" in
       echo "apexyard: preflight helper not found at $helper. Update the fork: git pull upstream dev (or run /update)." >&2
       exit 2
     fi
-    # The report walks up too. Start it at the ops repo, not in a project clone.
-    case "$PWD/" in "$ops_root/"*) cd "$ops_root" || exit 2 ;; esac
+    # The report walks up too. Start it at the ops repo that this command uses.
+    cd "$ops_root" || exit 2
     exec "$BASH" "$helper" "$@"
     ;;
   status)
@@ -589,7 +619,6 @@ case "$cmd" in
         printf 'apexyard use: not an ApexYard ops repo: %s\n' "$1" >&2
         exit 2
       fi
-      old_root=$(saved_ops_root) || old_root=""
       if ! trust_add "$ops_root"; then
         printf 'apexyard: could not write %s.\n' "$(trust_file)" >&2
         exit 2
@@ -603,11 +632,6 @@ case "$cmd" in
       else
         echo 'apexyard: could not save the ops repo.' >&2
         exit 2
-      fi
-      # An earlier version saved a folder without a question. Do not keep the
-      # trust of such a folder when the person selects another one.
-      if is_ops_root "$old_root" && old_root=$(real_dir "$old_root") && ! is_chosen "$old_root"; then
-        printf 'The earlier ops repo is no longer trusted. To use it again, run: apexyard use %q\n' "$old_root" >&2
       fi
     fi
     ;;

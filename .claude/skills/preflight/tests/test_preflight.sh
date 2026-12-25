@@ -7,6 +7,8 @@ trap 'rm -rf "$TMP"' EXIT
 REAL_GIT=$(command -v git)
 REAL_JQ=$(command -v jq)
 export REAL_GIT
+# Each run has its own HOME. A value from the shell must not select another repo.
+unset APEXYARD_OPS_ROOT XDG_CONFIG_HOME
 PASS=0 FAIL=0
 mkdir -p "$TMP/tools" "$TMP/home/.claude"
 for tool in bash dirname basename head sed grep uname cat sleep tr awk cut sort wc date stat readlink find xargs env; do
@@ -355,7 +357,8 @@ mkdir -p "$TMP/pathbin" "$TMP/outside"
 ln -s "$TMP/fork/bin/apexyard" "$TMP/pathbin/apexyard"
 RC=0
 OUT=$(cd "$TMP/outside" && PATH="$TMP/tools" HOME="$TMP/home" CLAUDE_CONFIG_DIR="$TMP/home/.claude" /bin/bash "$TMP/pathbin/apexyard" doctor 2>&1) || RC=$?
-check symlink-outside-fork 2 'FAIL fork'
+# The report is about the ops repo that the command uses (#2328).
+check symlink-outside-fork 0 "OK fork: $main_fork"
 rm -f "$TMP/fork/.claude/skills/preflight/preflight.sh"
 RC=0
 OUT=$(cd "$TMP/fork" && PATH="$TMP/tools" HOME="$TMP/home" CLAUDE_CONFIG_DIR="$TMP/home/.claude" /bin/bash bin/apexyard doctor 2>&1) || RC=$?
