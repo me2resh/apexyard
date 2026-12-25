@@ -54,7 +54,9 @@ When cutting a release that needs a per-adopter migration:
 3. Add a row to `docs/upgrading.md`'s "What each migration does" table.
 4. The release PR's CHANGELOG entry calls out the new migration.
 
-If the new release has **no** per-adopter migration, **still create the script as a no-op** (`v5.2.0-to-v5.3.0.sh` is the template — see also the `/release` skill's step 3b migration-script check, which warns if you forget). Skipping a release in the chain would force an earlier adopter to jump over the gap — `migration_chain` refuses that and emits empty output, defeating the whole walk.
+If the new release has **no** per-adopter migration, **still create the script as a no-op** (`v6.1.0-to-v6.2.0.sh` is the template — see also the `/release` skill's step 3b migration-script check, which warns if you forget). Skipping a release in the chain would force an earlier adopter to jump over the gap — `migration_chain` refuses that and emits empty output, defeating the whole walk.
+
+Keep the exact line `# migration-kind: no-op` in a no-op script. `apexyard update` in a local copy runs no migration script. It passes a script with this line and refuses any other script. Never write the line in a script that changes a file or that a person must act on.
 
 ## Orphaned hop scripts (target never tagged)
 

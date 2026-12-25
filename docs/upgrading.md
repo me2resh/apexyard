@@ -100,6 +100,7 @@ A new session reapplies agent routing and custom-skill links.
 
 Update refuses a target below v6.1.0.
 It also refuses a version transition that requires a migration script.
+From v6.2.0, it passes a script that says it changes nothing.
 It refuses any remote in the local copy or a defined `GH_REPO` variable.
 Remove the named local-copy remote or unset `GH_REPO` before repeating the command.
 Do not remove the portfolio clone's `origin`.
@@ -244,6 +245,7 @@ The override applies once. After a successful sync, the anchor is rewritten from
 | `v5.10.1-to-v6.0.0.sh` | Reports removed agent references, opencode reinstall requirements, and ownership manifest findings. Prints the [v6 guide](#upgrading-to-v600). Changes no files. | Adopters upgrading to v6.0.0. |
 | `v6.0.0-to-v6.0.1.sh` | No-op placeholder. v6.0.1 has no per-adopter file or configuration migration. | Nobody (no-op); exists so the chain walks past this hop. |
 | `v6.0.1-to-v6.1.0.sh` | Reports the file and line of each use of the four removed skill aliases. Prints the [v6.1.0 guide](#upgrading-to-v610). Changes no files. | Adopters who use `/tickets-batch`, `/spike-close`, `/prototype-close`, or `/approach`. |
+| `v6.1.0-to-v6.2.0.sh` | No-op placeholder. v6.2.0 has no per-adopter file or configuration migration. See the [v6.2.0 guide](#upgrading-to-v620) for the trusted folder question. | Nobody (no-op); exists so the chain walks past this hop. |
 
 When a future release adds a migration, this table is the source of truth. The release PR template requires a new row here.
 
@@ -447,6 +449,25 @@ The migration reports where your files use the old names. It changes no files.
 The migration checks your agent routing files, `custom-skills`, `CLAUDE.md`, and your Claude settings files.
 In split-portfolio mode, it also checks the custom-skills folder and the agent routing file that `.claude/project-config.json` names.
 It prints locations only, because custom lines can hold private data.
+
+---
+
+## Upgrading to v6.2.0
+
+v6.2.0 has no migration.
+The CLI now runs scripts only from an ops repo that you trust.
+
+### What to do
+
+1. Upgrade the CLI first. For Homebrew, run `brew upgrade me2resh/tap/apexyard`. For npx, use the command in [Local-copy updates](#local-copy-updates).
+2. In a fork, run `/update`.
+3. In a local copy, run `apexyard update --latest` in your terminal. Do not run `/update` from v6.1.0: the older updater refuses this release with `cannot run migration`.
+4. If you use more than one ApexYard folder, run `apexyard use --trust <dir>` one time for each other folder.
+
+The CLI trusts the ops repo that you used last, so most people see no question.
+In another ApexYard folder, the CLI shows the path and asks you one time.
+A script cannot answer. It stops with an error code until you do step 4 for that folder.
+See [Start a skill from the terminal](getting-started.md#start-a-skill-from-the-terminal).
 
 ---
 
