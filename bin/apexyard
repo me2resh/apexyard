@@ -600,6 +600,16 @@ case "$cmd" in
     fi
     OPS_ROOT="$ops_root"
     export OPS_ROOT
+    # A relative link folder starts at the caller's folder. No flag takes a path.
+    case "${APEXYARD_BIN_DIR:-}" in
+      ''|/*) ;;
+      *) export APEXYARD_BIN_DIR="$PWD/$APEXYARD_BIN_DIR" ;;
+    esac
+    # A migration step writes to the current folder, so start it in the ops repo.
+    if ! cd "$ops_root"; then
+      printf 'apexyard migrate: could not open %q. Nothing changed.\n' "$ops_root" >&2
+      exit 2
+    fi
     # shellcheck source=/dev/null
     . "$migrate_lib"
     apexyard_migrate "$@"

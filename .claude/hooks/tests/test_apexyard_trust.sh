@@ -282,6 +282,61 @@ done
 unset APEXYARD_OPS_ROOT
 forget
 
+# Real git repos: a fork inside a trusted fork. Each step writes to its current folder.
+up="$sb/upstream"
+mkdir -p "$up/bin" "$up/.claude/hooks" "$up/.claude/migrations" "$up/.claude/skills"
+cp "$root/bin/_lib-migrate.sh" "$root/bin/apexyard" "$up/bin/"
+cp "$root/.claude/hooks/_lib-migration-chain.sh" "$up/.claude/hooks/"
+cp "$root/.claude/ownership-manifest.yaml" "$up/.claude/"
+: > "$up/.apexyard-fork"; : > "$up/.claude/skills/README.md"
+printf '/workspace/\n' > "$up/.gitignore"
+printf 'v1.0.0\n' > "$up/.claude/framework-version"
+printf '#!/bin/bash\necho first >> step.log\n' > "$up/.claude/migrations/v1.0.0-to-v1.1.0.sh"
+git -C "$up" init -q -b main
+git -C "$up" add -- .apexyard-fork .gitignore .claude bin
+git -C "$up" commit -qm base
+git -C "$up" tag v1.0.0
+git -C "$up" tag v1.1.0
+printf '#!/bin/bash\necho second >> step.log\n' > "$up/.claude/migrations/v1.1.0-to-v1.2.0.sh"
+git -C "$up" add -- .claude/migrations
+git -C "$up" commit -qm release
+git -C "$up" tag v1.2.0
+outer="$sb/outer" nested="$sb/outer/workspace/app"
+for dir in "$outer" "$nested"; do
+  git clone -q --branch v1.0.0 "$up" "$dir" 2>/dev/null
+  git -C "$dir" switch -qc main
+  git -C "$dir" remote set-head origin main
+  git -C "$dir" remote add upstream "$up"
+done
+cp -R "$nested" "$sb/nested-before"
+same_nested() { diff -r "$sb/nested-before" "$nested"; }
+version_is() { [ "$(cat "$outer/.claude/framework-version")" = "$1" ]; }
+at "$sb" use outer
+at "$nested" migrate --target v1.1.0 --run-migrations
+check 'nested fork, migrate: works' test "$rc" = 0
+check 'nested fork, migrate: changes the trusted repo' grep -Fxqs first "$outer/step.log"
+check 'nested fork, migrate: records the version there' version_is v1.1.0
+check 'nested fork, migrate: does not change the nested repo' same_nested
+export APEXYARD_BIN_DIR=links
+at "$outer/workspace" migrate --path keep
+check 'migrate: a relative APEXYARD_BIN_DIR starts at the caller' test -L "$outer/workspace/links/apexyard"
+unset APEXYARD_BIN_DIR
+# Set the same start for update, also when migrate fails.
+rm -rf "$nested"
+cp -R "$sb/nested-before" "$nested"
+printf 'first\n' > "$outer/step.log"
+printf 'v1.1.0\n' > "$outer/.claude/framework-version"
+git -C "$outer" add -- step.log .claude/framework-version
+git -C "$outer" commit -qm migrated
+# An agent session refuses --yes. This update has no session.
+unset CLAUDE_CODE_SESSION_ID APEXYARD_SESSION_ID
+at "$nested" update --to v1.2.0 --yes --confirm-security --skip-adapter-sync
+check 'nested fork, update: works' test "$rc" = 0
+check 'nested fork, update: changes the trusted repo' grep -Fxqs second "$outer/step.log"
+check 'nested fork, update: records the version there' version_is v1.2.0
+check 'nested fork, update: does not change the nested repo' same_nested
+forget
+
 # The folder that holds the CLI, also through a link.
 make_ops "$sb/fork"
 cp "$CLI" "$root/bin/_lib-telemetry.sh" "$sb/fork/bin/"

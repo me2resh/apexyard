@@ -54,7 +54,9 @@ Chosen: **a list of chosen folders, and a question for a new one**, because it c
 
 ## Consequences
 
-- A person with a second fork answers one question, or runs `apexyard use <dir>` one time.
+- A person with a second fork answers one question for it, or runs `apexyard use <dir>` one time.
+- If 6.1.0 saved the first fork, there are two questions: one in the second fork, and one later in the first fork.
+- A script in an untrusted fork cannot answer. It stops until the person runs `apexyard use <dir>` for that fork.
 - A script or a CI job in a clone must run `apexyard use <dir>` first, or set `APEXYARD_OPS_ROOT`.
 - A linked worktree outside the ops repo is a new folder. A worktree inside a trusted ops repo uses that ops repo.
 - If an earlier version saved a hostile folder, it stays trusted until the CLI saves another ops repo.
