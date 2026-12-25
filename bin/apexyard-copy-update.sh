@@ -4,7 +4,7 @@
 # shellcheck disable=SC1091
 local_copy_update_main() {
   set -euo pipefail
-  local bin root portfolio registry pin='' target='' source_url current latest remote_pin remote_ref paths path pair next
+  local bin root portfolio registry pin='' target='' source_url current latest remote_pin remote_ref paths path pair next script
   local write_pin=0 confirm=0
   bin=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
   source "$bin/_lib-local-copy.sh"
@@ -61,6 +61,9 @@ local_copy_update_main() {
     version_valid "$next" || continue
     if { version_gt "$next" "$current" && ! version_gt "$next" "$target"; } ||
        { version_gt "$next" "$target" && ! version_gt "$next" "$current"; }; then
+      # Forks need a script for each release. This exact line says that it changes nothing.
+      script=$(git show "refs/tags/$target:$path" 2>/dev/null || git show "HEAD:$path") || return 2
+      case $'\n'"$script"$'\n' in *$'\n# migration-kind: no-op\n'*) continue ;; esac
       echo "Local-copy update cannot run migration $path." >&2
       return 2
     fi

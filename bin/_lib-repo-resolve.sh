@@ -107,7 +107,7 @@ repo_resolve() {
       return 0
     fi
   done <<< "$parsed"
-  if ! [[ "$selector" =~ ^([A-Za-z0-9_.-]+/)?[A-Za-z0-9_.-]+$ ]]; then
+  if ! [[ "$selector" =~ ^([A-Za-z0-9_.-]+/)?[A-Za-z0-9_.-]+$ ]] || ! repo_name_ok "$selector"; then
     printf '%s: --repo needs a registered project name or owner/name.\n' "$command" >&2
     return 2
   fi
@@ -122,8 +122,31 @@ repo_resolve() {
 
 repo_handover_command() { printf 'apexyard handover %s https://github.com/%s' "${1#*/}" "$1"; }
 
+# A name must not read as an option or as a parent folder.
+repo_name_ok() {
+  local part
+  for part in "${1%%/*}" "${1#*/}"; do
+    case "$part" in -*|.|..) return 1 ;; esac
+  done
+}
+
+# A question needs a terminal on input, output and error output.
+repo_can_ask() { [ -t 0 ] && [ -t 1 ] && [ -t 2 ]; }
+
+# Remember a "no" for one project list. One path on each line. A failure is
+# harmless: the next command asks again.
+repo_examples_file() { printf '%s/apexyard/examples-kept' "${XDG_CONFIG_HOME:-$HOME/.config}"; }
+repo_examples_keep() (
+  file=$(repo_examples_file)
+  case "$1" in *$'\n'*) exit 0 ;; esac
+  ! grep -Fxq -- "$1" "$file" 2>/dev/null || exit 0
+  umask 077
+  { mkdir -p "$(dirname "$file")" && printf '%s\n' "$1" >> "$file"; } 2>/dev/null || true
+)
+
 # Shipped example projects are not real. Name them, and offer to remove them.
-# Ask only with <ask>=1 in a terminal. In each other case, change nothing.
+# <ask>=1 asks one time for each project list. <ask>=2 is a direct request, so
+# it always asks. With <ask>=0 or without a terminal, change nothing.
 repo_offer_cleanup() {
   local root=$1 ask=$2 registry names count answer dir
   registry=$(repo_registry "$root") || return 0
@@ -131,7 +154,8 @@ repo_offer_cleanup() {
   [ -n "$names" ] || return 0
   count=$(printf '%s\n' "$names" | wc -l | tr -d ' ')
   names=$(printf '%s\n' "$names" | paste -s -d ',' - | sed 's/,/, /g')
-  if [ "$ask" != 1 ] || [ ! -t 0 ] || [ ! -t 2 ]; then
+  if [ "$ask" = 1 ] && grep -Fxq -- "$registry" "$(repo_examples_file)" 2>/dev/null; then ask=0; fi
+  if [ "$ask" = 0 ] || ! repo_can_ask; then
     printf 'The project list holds %s example projects that came with ApexYard. This command ignores them.\nTo remove them, run in a terminal: apexyard clean-examples\n' "$count" >&2
     return 0
   fi
@@ -140,7 +164,10 @@ repo_offer_cleanup() {
   IFS= read -r answer || answer=""
   case "$answer" in
     y|Y|yes|Yes|YES) ;;
-    *) echo 'Nothing changed. To remove them later: apexyard clean-examples' >&2; return 0 ;;
+    *)
+      repo_examples_keep "$registry"
+      echo 'Nothing changed. To remove them later: apexyard clean-examples' >&2
+      return 0 ;;
   esac
   if ! registry_remove_examples "$registry"; then
     printf 'apexyard: could not change %s. Nothing changed.\n' "$registry" >&2

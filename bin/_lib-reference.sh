@@ -14,7 +14,7 @@
 # Set ref_repo, ref_number and ref_kind (issue, pr or empty). Return 1 for
 # text that is not a reference.
 ref_parse() {
-  local LC_ALL=C text=$1 rest
+  local LC_ALL=C text=$1
   local slug='[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+'
   local link="^https?://(www\\.)?github\\.com/($slug)/(issues|pull)/([0-9]+)(/[A-Za-z0-9._~%/-]*)?([?][A-Za-z0-9._~%&=+:,/?-]*)?(#[A-Za-z0-9._~%&=+:,/?-]*)?\$"
   ref_repo="" ref_number="" ref_kind=""
@@ -28,10 +28,7 @@ ref_parse() {
   else
     return 1
   fi
-  # A name must not read as an option or as a parent folder.
-  for rest in "${ref_repo%%/*}" "${ref_repo#*/}"; do
-    case "$rest" in -*|.|..) return 1 ;; esac
-  done
+  repo_name_ok "$ref_repo" || return 1
   ref_number=$(printf '%s' "$ref_number" | sed 's/^0*//')
   [ -n "$ref_number" ] && [ "${#ref_number}" -le 9 ]
 }
@@ -53,8 +50,14 @@ ref_again() {
   [ "$3" = claude ] || printf ' --agent %s' "$3"
 }
 
-# Remove control characters from text that the forge returned.
-ref_clean() { LC_ALL=C tr -d '\000-\010\013-\037\177'; }
+# Remove control characters from text that the forge returned. The byte
+# patterns are UTF-8: U+0080-009F, U+061C, U+200B-200F, U+2028-202E,
+# U+2060-206F and U+FEFF. They change the direction or hide text.
+ref_clean() {
+  LC_ALL=C tr -d '\000-\010\013-\037\177' | LC_ALL=C sed \
+    -e $'s/\xc2[\x80-\x9f]//g' -e $'s/\xd8\x9c//g' -e $'s/\xe2\x80[\x8b-\x8f\xa8-\xae]//g' \
+    -e $'s/\xe2\x81[\xa0-\xaf]//g' -e $'s/\xef\xbb\xbf//g'
+}
 
 # Start the agent in <dir>. <slash> is for an agent with slash commands.
 launch_agent() {
@@ -135,7 +138,8 @@ pr_read() {
   pr_branch=$(printf '%s' "$data" | jq -r '.headRefName // ""')
   pr_head=$(printf '%s' "$data" | jq -r '.headRefOid // ""')
   pr_author=$(printf '%s' "$data" | jq -r '.author.login // ""')
-  # Only a clear "no" makes the code trusted.
+  # Only a clear "no" makes the code trusted. A branch in the same repo needs
+  # write access, so its code counts as trusted, also from another person.
   pr_fork=$(printf '%s' "$data" | jq -r 'if .isCrossRepository == false then 0 else 1 end')
   [[ "$pr_head" =~ ^[0-9a-f]{40}$ ]] || pr_head=""
 }
@@ -253,10 +257,18 @@ start_pr() {
   fi
   pr_worktree "$clone" "$number" 0 || return 2
   at=$(git -C "$pr_tree" rev-parse HEAD 2>/dev/null) || at=""
-  [ -z "$pr_head" ] || [ "$at" = "$pr_head" ] ||
+  if [ -n "$pr_head" ] && [ "$at" != "$pr_head" ]; then
     echo 'Note: this worktree is not at the newest commit of the pull request. ApexYard did not change it.' >&2
+    if [ "$(git -C "$pr_tree" symbolic-ref -q --short HEAD)" = "$pr_branch" ]; then
+      printf 'To update it: git -C %q pull --ff-only origin refs/pull/%s/head\n' "$pr_tree" "$number" >&2
+    else
+      printf 'To update it: git -C %q fetch origin refs/pull/%s/head && git -C %q -c core.hooksPath=/dev/null checkout --detach %s\n' \
+        "$pr_tree" "$number" "$pr_tree" "$pr_head" >&2
+    fi
+  fi
   if [ "$pr_detached" = 1 ]; then
     echo 'You are not the author of this branch. The worktree is detached, so your commits do not change the branch.' >&2
+    echo 'The branch is in the same repo, so ApexYard trusts its code. Your agent opens there and can run it.' >&2
     prompt="$prompt The branch belongs to another person. Do not push to it."
   fi
   helper=${APEXYARD_START_TICKET:-$root/bin/apexyard-start-ticket}

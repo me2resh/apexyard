@@ -389,6 +389,7 @@ The command resolves the repository in this order:
 
 Use `--dry-run` to print the repository, ticket, and branch without changes.
 Use `--json` to print `repo`, `ticket`, `branch`, `worktree`, and `clone` as JSON.
+For a pull request, the JSON also holds `pr`, `state`, `fork`, `next_action`, and `items`. There, `ticket` is `owner/repo#N` or `null`.
 Without `--dry-run`, the command prints these values before it starts work.
 Use `--agent <name>` to select `claude`, `codex`, `cursor-agent`, `opencode`, or `pi`.
 The default agent is `claude`. Each agent starts in the ticket worktree.
@@ -845,6 +846,7 @@ Use `--json` for these JSON shapes:
 
 An older portfolio can still list the example projects that came with ApexYard. The commands ignore them.
 Run `apexyard clean-examples` in a terminal to remove them. It keeps each entry that you changed or added.
+Use `apexyard clean-examples --dry-run` to list them without changes.
 
 ---
 

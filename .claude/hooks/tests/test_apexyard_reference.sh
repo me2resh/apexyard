@@ -57,6 +57,7 @@ case "$1 $2" in
       11) branch='x;touch${IFS}pwned' ;;
       13) state=MERGED ;;
       16) author=someone branch=feature/marker ;;
+      17) branch=$'fix/a\xe2\x80\xae-b\xc2\x9bc\xe2\x80\x8bd\xe2\x81\xa6e\xd8\x9cf\xef\xbb\xbfg-\xc3\xa9\xe2\x82\xac\xe2\x80\x93' ;;
       14) branch=feature/none ;;
       *) exit 1 ;;
     esac
@@ -199,6 +200,23 @@ check 'the branch of another person stays' test "$rc:$(git -C "$clone.worktrees/
 check 'the detached tree is at the head' test "$(git -C "$clone.worktrees/pr-8" rev-parse HEAD)" = "$HEAD_SHA"
 check 'says that the tree is detached' says 'You are not the author of this branch.'
 check 'the prompt forbids a push' grep -q 'Do not push to it' "$AGENT_LOG"
+check 'says that the code of the branch is trusted' says 'The branch is in the same repo, so ApexYard trusts its code.'
+check 'a newest worktree gets no update command' says_not 'To update it:'
+# The printed command brings an older worktree to the newest commit.
+old_head=$(git -C "$clone" rev-parse origin/main)
+git -C "$clone.worktrees/pr-8" checkout -q --detach "$old_head"
+git -C "$clone.worktrees/pr-7" reset -q --hard "$old_head"
+for n in 8 7; do
+  run start "pr" "org/app#$n"
+  sed -n 's/^To update it: //p' "$sb/both" > "$sb/update.sh"
+  check "older worktree $n gets one command" test "$(wc -l < "$sb/update.sh" | tr -d ' ')" = 1
+  bash "$sb/update.sh" > /dev/null 2>&1 || true
+  check "older worktree $n is at the newest commit after it" test "$(git -C "$clone.worktrees/pr-$n" rev-parse HEAD)" = "$HEAD_SHA"
+done
+check 'the own branch stays checked out' test "$(git -C "$clone.worktrees/pr-7" branch --show-current)" = feature/GH-12-link
+# A branch name can hold characters that hide text or change its direction.
+run start pr org/app#17 --dry-run
+check 'the output holds no hidden character' grep -Fxq $'Branch: fix/a-bcdefg-\xc3\xa9\xe2\x82\xac\xe2\x80\x93' "$sb/out"
 run start https://github.com/org/app/pull/9
 check 'fork is named' says 'This pull request comes from a fork. Its code is not trusted.'
 check 'fork gets no worktree' test ! -e "$clone.worktrees/pr-9"
@@ -321,6 +339,12 @@ for word in start why review security qa design; do
   check "$word opens nothing" no_agent
 done
 check 'the command to run again' says 'Then run: apexyard design org/new#7'
+for bad in -x org/-x -x/app .. org/.. ../app; do
+  run start 7 --repo "$bad"
+  check "--repo $bad is refused" test "$rc" = 2
+  check "--repo $bad gets no handover" says_not 'apexyard handover'
+  check "--repo $bad is explained" says '--repo needs a registered project name or owner/name.'
+done
 terminal y start "$link" --json
 check 'JSON asks nothing' says_not 'Register it now?'
 
@@ -391,10 +415,31 @@ check 'start ignores an example' says 'is not registered in this portfolio'
 run clean-examples
 check 'the clean-up needs a terminal' test "$rc" = 2
 check 'the clean-up without a terminal removes nothing' cmp -s "$sb/mixed" "$registry"
+run clean-examples --dry-run
+check 'the dry run works without a terminal' test "$rc" = 0
+check 'the dry run names the entries' grep -Fxq marketing-site "$sb/out"
+terminal y clean-examples --dry-run
+check 'the dry run asks nothing' says_not '[y/N]'
+check 'the dry run removes nothing' cmp -s "$sb/mixed" "$registry"
+terminal y clean-examples --force
+check 'another argument is refused' test "$rc" = 2
+check 'another argument removes nothing' cmp -s "$sb/mixed" "$registry"
+# Input and error output are a terminal here, but the output is a file.
+printf '#!/bin/bash\nexec /bin/bash "%s" "$@" > "%s"\n' "$CLI" "$sb/piped" > "$sb/tools/piped"
+python3 "$sb/tools/terminal.py" y "$sb/both" "$ops" "$sb/tools/piped" queue || true
+check 'output to a file gets no question' says_not '[y/N]'
+check 'output to a file removes nothing' cmp -s "$sb/mixed" "$registry"
 terminal n queue
+check 'the first offer asks' says '[y/N]'
 check 'a no keeps the examples' cmp -s "$sb/mixed" "$registry"
+for word in queue status; do
+  terminal y "$word"
+  check "$word asks no second time" says_not '[y/N]'
+  check "$word still gives the command" says 'apexyard clean-examples'
+  check "$word removes nothing after a no" cmp -s "$sb/mixed" "$registry"
+done
 git -C "$ops" add apexyard.projects.yaml
-terminal y queue
+terminal y clean-examples
 check 'a yes names the removed entries' says 'example-app, marketing-site, azure-boards-example'
 check 'a yes tells the person to commit' says "Commit the change in $ops"
 names=$(sed -n 's/^  - name: //p' "$registry" | paste -s -d ' ' -)
@@ -413,6 +458,7 @@ ln -s ../shared/list.yaml "$registry"
 cat "$root/apexyard.projects.yaml.example" > "$sb/shared/list.yaml"
 run status
 check 'only examples is no project' says 'No project is registered yet.'
+rm "$XDG_CONFIG_HOME/apexyard/examples-kept"
 terminal y status
 check 'an empty list is written' grep -Fxq 'projects: []' "$sb/shared/list.yaml"
 check 'the link stays a link' test -L "$registry"

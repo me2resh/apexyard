@@ -460,6 +460,7 @@ Commands:
     --agent <name>      Use claude, codex, cursor-agent, opencode, or pi.
     --dry-run           Print the plan without changes.
     --json              Print repo, ticket, branch, worktree, and clone as JSON.
+                        A pull request adds pr, state, fork, next_action and items.
   why <PR> [--repo <name|owner/name>] [--json]
                          Show the next action and all gate items.
   review <PR>            Start /code-review for a pull request.
@@ -468,7 +469,7 @@ Commands:
   design <PR>            Start /design-review for a pull request.
                          These four take --repo, --agent and --dry-run.
   queue [--json]         Show PRs that need only owner approval.
-  clean-examples         Remove the shipped example projects from the project list.
+  clean-examples [--dry-run]  Remove the shipped example projects from the project list.
   status --json          Print the briefing fields as JSON.
   ticket owner/repo#N    Alias for start.
   check [--repo <r>] [--json]  Run local advisory gate checks on the branch.
@@ -729,16 +730,25 @@ case "$cmd" in
     exit $?
     ;;
   clean-examples)
+    case "$#:${1:-}" in
+      0:|1:--dry-run) ;;
+      *) echo 'Usage: apexyard clean-examples [--dry-run]' >&2; exit 2 ;;
+    esac
     # shellcheck source=bin/_lib-repo-resolve.sh
     source "$(dirname "$cli_path")/_lib-repo-resolve.sh"
     ops_root=$(APEXYARD_RESOLVE_READ_ONLY=1 resolve_ops_root_any skills) || exit 2
     repo_load "$ops_root"
-    if [ -z "$(registry_example_names "$(repo_registry "$ops_root")")" ]; then
+    examples=$(registry_example_names "$(repo_registry "$ops_root")")
+    if [ -z "$examples" ]; then
       echo 'The project list holds no example projects.'
       exit 0
     fi
-    repo_offer_cleanup "$ops_root" 1 || exit 2
-    [ -t 0 ] && [ -t 2 ] || exit 2
+    if [ "$dry_run" = 1 ]; then
+      printf 'Dry run. Nothing changed. The command would remove these example projects:\n%s\n' "$examples"
+      exit 0
+    fi
+    repo_offer_cleanup "$ops_root" 2 || exit 2
+    repo_can_ask || exit 2
     ;;
   check)
     ops_root=$(APEXYARD_RESOLVE_READ_ONLY=1 resolve_ops_root_any skills 2>/dev/null) || {
