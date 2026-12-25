@@ -16,7 +16,7 @@ unset APEXYARD_OPS_ROOT APEXYARD_PORTFOLIO_ROOT APEXYARD_FRAMEWORK_REF GH_REPO G
 mkdir -p "$HOME" "$sb/tools" "$TMPDIR" "$sb/framework"
 # Materialize committed framework assets, then add this track's current scripts.
 git -C "$root" archive HEAD | tar -xf - -C "$sb/framework"
-for file in bin/_lib-local-copy.sh bin/apexyard-copy-update.sh bin/apexyard-init-local.sh bin/update-files.sh .claude/skills/update/scripts/update.sh; do cp "$root/$file" "$sb/framework/$file"; done
+for file in bin/_lib-local-copy.sh bin/_lib-init.sh bin/apexyard-copy-update.sh bin/apexyard-init-local.sh bin/update-files.sh .claude/skills/update/scripts/update.sh; do cp "$root/$file" "$sb/framework/$file"; done
 mkdir -p "$sb/framework/.claude/skills"
 git -C "$sb/framework" init -q
 printf 'first\nsecond\nthird\n' > "$sb/framework/.claude/skills/update/local-copy-test.txt"

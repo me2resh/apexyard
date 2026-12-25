@@ -15,6 +15,8 @@ usage() {
   fi
 }
 fail() { echo "apexyard init: $*" >&2; exit 2; }
+# shellcheck source=bin/_lib-init.sh
+source "$(dirname "${BASH_SOURCE[0]}")/_lib-init.sh"
 org='' name=ops visibility=--private target='' dry_run=0 agent=claude
 org_set=0 name_set=0 visibility_set=0 target_set=0 agent_set=0
 interactive=0 yes=0
@@ -74,8 +76,10 @@ repo_exists() {
   "$gh_cmd" repo view "$org/$1" --json name >/dev/null 2>&1
 }
 ask() {
-  local kind=$1 question=$2 default=$3 reason
+  local kind=$1 question=$2 default=$3 reason try=0
   while :; do
+    [ "$try" -lt "$ASK_TRIES" ] || fail "no valid answer for $question. Nothing created."
+    try=$((try + 1))
     printf '%s [%s]: ' "$question" "$default" >&2
     # A last line with no newline is still an answer.
     IFS= read -r answer || [ -n "$answer" ] || fail "no answer for $question"
@@ -168,16 +172,13 @@ This is what will happen:
 PLAN
 [ "$dry_run" -eq 0 ] || exit 0
 if [ "$interactive" -eq 1 ]; then
-  while :; do
-    printf 'Create it? [Y/n] ' >&2
-    IFS= read -r answer || [ -n "$answer" ] || fail 'no answer for Create it?'
-    answer=$(printf '%s' "$answer" | tr '[:upper:]' '[:lower:]')
-    case "$answer" in
-      y|yes|'') break ;;
-      n|no) echo 'Nothing created.'; exit 0 ;;
-      *) echo 'enter y or n' >&2 ;;
-    esac
-  done
+  rc=0
+  ask_yes 'Create it? [Y/n]' y || rc=$?
+  case "$rc" in
+    1) echo 'Nothing created.'; exit 0 ;;
+    2) fail 'no answer for Create it?' ;;
+    3) fail 'no clear answer for Create it? Nothing created.' ;;
+  esac
 fi
 target_existed=0
 [ ! -e "$target" ] && [ ! -L "$target" ] || target_existed=1
@@ -210,7 +211,7 @@ cleanup() {
 }
 trap cleanup EXIT
 echo '[1/4] Downloading ApexYard...'
-git clone -q --branch "$ref" -- "$framework" "$target"
+clone_tag --branch "$ref" -- "$framework" "$target"
 step=2
 echo '[2/4] Linking to the framework repo...'
 git -C "$target" remote rename origin upstream
@@ -255,6 +256,9 @@ if [ -f "$target/bin/install-git-hooks.sh" ]; then
   (cd "$target" && bash bin/install-git-hooks.sh >/dev/null 2>&1) || true
 fi
 trap - EXIT
+# The person made this repo, so the CLI may run its scripts (#2328).
+bash "$(dirname "${BASH_SOURCE[0]}")/apexyard" use --trust "$target" >/dev/null ||
+  printf 'To use the apexyard command in this repo, run: apexyard use %q\n' "$target" >&2
 
 install_cockpit() {
   if [ -z "$COCKPIT_SOURCE" ] || [ -z "$COCKPIT_CMD" ]; then
@@ -275,9 +279,8 @@ install_cockpit() {
 }
 if [ "$cockpit_enabled" = 1 ]; then
   if [ "$interactive" -eq 1 ] && [ "$cockpit" -eq 0 ]; then
-    printf 'Install the Cockpit too? [y/N] ' >&2
-    IFS= read -r answer || answer=n
-    case "$answer" in y|Y|yes|YES|Yes) cockpit=1 ;; esac
+    # No answer or no clear answer means no. The repo already exists.
+    if ask_yes 'Install the Cockpit too? [y/N]' n; then cockpit=1; fi
   fi
   [ "$cockpit" -eq 0 ] || install_cockpit
 fi
@@ -303,10 +306,7 @@ Next:
   3. On Windows, use Git Bash or WSL.
 NEXT
 if [ "$interactive" -eq 1 ] && [ "$agent" = claude ] && command -v "${APEXYARD_AGENT_CMD:-claude}" >/dev/null 2>&1; then
-  printf 'Open it in Claude now and start /onboard? [Y/n] ' >&2
-  IFS= read -r answer || answer=n
-  answer=$(printf '%s' "$answer" | tr '[:upper:]' '[:lower:]')
-  case "$answer" in
-    y|yes|'') cd "$target" && exec "${APEXYARD_AGENT_CMD:-claude}" /onboard ;;
-  esac
+  if ask_yes 'Open it in Claude now and start /onboard? [Y/n]' y; then
+    cd "$target" && exec "${APEXYARD_AGENT_CMD:-claude}" /onboard
+  fi
 fi

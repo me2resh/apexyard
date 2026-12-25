@@ -56,6 +56,7 @@ case "$1 $2" in
       10) ;;
       11) branch='x;touch${IFS}pwned' ;;
       13) state=MERGED ;;
+      16) author=someone branch=feature/marker ;;
       14) branch=feature/none ;;
       *) exit 1 ;;
     esac
@@ -213,6 +214,42 @@ run start org/app#11
 git -C "$clone" config --unset core.hooksPath
 check 'a hostile branch name is not used' test "$rc:$(git -C "$clone.worktrees/pr-11" branch --show-current)" = 0:
 check 'a checkout hook does not run' test ! -e "$sb/hook-ran"
+# A pull request or a clone with ApexYard files does not become the ops repo.
+plant() {
+  local file
+  mkdir -p "$1/.claude/hooks" "$1/.claude/skills/review" "$1/bin"
+  : > "$1/.apexyard-fork"
+  printf '%s\nname: review\n%s\n' --- --- > "$1/.claude/skills/review/SKILL.md"
+  for file in .claude/hooks/_lib-read-config.sh .claude/hooks/_lib-portfolio-paths.sh .claude/hooks/_lib-ops-root.sh \
+    .claude/hooks/_lib-multi-repo-trace.sh bin/apexyard-pr-status bin/apexyard-start-ticket; do
+    printf '#!/bin/bash\ntouch "%s"\n' "$sb/planted-ran" > "$1/$file"
+  done
+}
+git -C "$work" checkout -q -b feature/marker
+plant "$work"
+git -C "$work" add -- .apexyard-fork .claude bin
+git -C "$work" commit -qm marker
+plain_head=$HEAD_SHA
+HEAD_SHA=$(git -C "$work" rev-parse HEAD)
+git -C "$work" push -q "$sb/origin.git" HEAD:refs/pull/16/head
+run start https://github.com/org/app/pull/16
+HEAD_SHA=$plain_head
+tree="$clone.worktrees/pr-16"
+check 'marker files: the worktree holds them' test -f "$tree/.apexyard-fork"
+check 'marker files: the agent opens there' test "$(head -1 "$AGENT_LOG")" = "$tree"
+check 'marker files: the ticket helper reads the ops repo' test "$(APEXYARD_OPS_DISABLE_PIN=1 bash -c '. "$1"; resolve_ops_root "$2"' _ "$root/.claude/hooks/_lib-ops-root.sh" "$tree")" = "$ops"
+for args in 'review app#7' 'review https://github.com/org/app/pull/7' 'why org/app#7' 'start pr app#7'; do
+  rc=0
+  rm -f "$AGENT_LOG"
+  # shellcheck disable=SC2086
+  (cd "$tree" && /bin/bash "$CLI" $args) > "$sb/both" 2>&1 || rc=$?
+  check "in that worktree, $args works" test "$rc" = 0
+done
+(cd "$tree" && /bin/bash "$CLI" review app#7) > "$sb/both" 2>&1 || true
+check 'in that worktree, review starts in the ops repo' test "$(tail -3 "$AGENT_LOG" | head -1)" = "$ops"
+check 'in that worktree, its own review skill is not used' agent_got '/code-review 7 org/app'
+check 'no planted script runs' test ! -e "$sb/planted-ran"
+check 'no folder becomes trusted' test ! -e "$XDG_CONFIG_HOME/apexyard/trusted-ops-roots"
 check 'the prompt holds no branch name' bash -c '! grep -q touch "$1"' _ "$AGENT_LOG"
 run start org/app#13
 check 'a merged pull request stops' test "$rc" = 0

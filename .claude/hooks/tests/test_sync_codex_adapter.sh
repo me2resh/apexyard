@@ -265,6 +265,10 @@ bash "$SCRIPT" --root "$TMPROOT" >/dev/null 2>&1
 # A pre-manifest adapter is recognised only when all three legacy surfaces
 # exist. Reconciliation refreshes stale skills and writes the durable marker.
 rm "$TMPROOT/.codex/apexyard-adapter.json"
+# The installed version is in git history, so its files are identified (#2324).
+git -C "$TMPROOT" init -q
+git -C "$TMPROOT" add .claude
+git -C "$TMPROOT" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -qm installed
 printf '\nLegacy refresh line.\n' >> "$TMPROOT/.claude/skills/status/SKILL.md"
 if bash "$SCRIPT" --root "$TMPROOT" --reconcile-installed >/tmp/_codex_adapter_legacy.out 2>&1; then
   mark_pass "--reconcile-installed refreshes a complete legacy adapter"

@@ -56,6 +56,7 @@ category: architecture
 6. **Review commands.** `review`, `security`, `qa` and `design` start `/code-review`, `/security-review`, `/works-check` and `/design-review`. If the ops repo has a skill with one of these names, that skill keeps the name.
 7. **Examples.** `.claude/hooks/_lib-registry-examples.sh` holds the text of each shipped example entry. The commands ignore an equal entry. `apexyard clean-examples` removes equal entries after a yes. The other commands offer the same step. Comments between two entries stay. A comment inside an equal entry is part of the example.
 8. **Empty queue text.** `review_queue_line` prints "Nothing is waiting for you" for a count of 0. This changes the text of AgDR-0292. The count and the exit code stay the same.
+9. **Trust check.** Each command passes the trust check of [AgDR-0351](AgDR-0351-trusted-ops-folders.md) before it loads a file of the ops repo. `review`, `security`, `qa` and `design` save nothing, so a yes applies to one command. `clean-examples` changes the project list, so a yes trusts the folder from then on. A link, a pull request, `--repo` or a repo name selects a project of the trusted ops repo. It never selects the ops repo.
 
 No new command records an approval or merges.
 
@@ -73,5 +74,5 @@ No new command records an approval or merges.
 
 - `bin/_lib-reference.sh`, `bin/_lib-repo-resolve.sh`, `bin/_lib-why-queue.sh`, `bin/apexyard`
 - `.claude/hooks/_lib-registry-examples.sh`, `.claude/hooks/_lib-review-queue.sh`
-- `.claude/hooks/tests/test_apexyard_reference.sh`
+- `.claude/hooks/tests/test_apexyard_reference.sh`, `.claude/hooks/tests/test_apexyard_trust.sh`
 - me2resh/apexyard#2325

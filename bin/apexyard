@@ -13,8 +13,8 @@
 #   apexyard --help
 #
 # The script delegates to .claude/skills/status/briefing.sh inside the
-# nearest apexyard fork (it walks up from $PWD looking for a directory
-# that contains both onboarding.yaml AND apexyard.projects.yaml). This
+# nearest trusted apexyard fork (it walks up from $PWD). `apexyard use` and
+# `apexyard init` make a fork trusted. This
 # means `apexyard status` works from anywhere inside the fork or any of
 # its workspace/<name>/ clones -- the same scope rules as /start-ticket
 # and the portfolio-aware skills.
@@ -24,11 +24,11 @@ set -u
 APEXYARD_CLI_VERSION="__VERSION__"
 
 # ---------------------------------------------------------------------------
-# Resolve the ops-fork root from $PWD by walking up. Honours both the
-# v2 `.apexyard-fork` marker (split-portfolio v2, framework >= #242) and
-# the legacy v1 anchor (onboarding.yaml + apexyard.projects.yaml). Same
-# algorithm as the briefing helper itself; we replicate it here so the
-# shim stays a single self-contained file.
+# Find the nearest folder with marker files by walking up from $PWD. Honours
+# both the v2 `.apexyard-fork` marker (split-portfolio v2, framework >= #242)
+# and the legacy v1 anchor (onboarding.yaml + apexyard.projects.yaml).
+# The result is NOT trusted. Use it only to read a value or to name the folder.
+# To run a script, use walk_ops_root trusted.
 # ---------------------------------------------------------------------------
 find_ops_root() {
   local cur="$PWD"
@@ -66,36 +66,177 @@ saved_ops_root() {
   local file
   file=$(ops_root_file)
   [ -f "$file" ] || return 1
-  cat "$file"
+  cat "$file" 2>/dev/null
 }
 
+# Save the present ops repo. An earlier version saved a folder without a
+# question, so the replaced folder keeps no trust, unless it is in the list.
 save_ops_root() (
   umask 077
   file=$(ops_root_file)
-  [ "$(saved_ops_root)" != "$1" ] || exit 0
-  mkdir -p "$(dirname "$file")" || exit 1
-  tmp=$(mktemp "$file.tmp.XXXXXX") || exit 1
+  old=$(saved_ops_root) || old=""
+  [ "$old" != "$1" ] || exit 0
+  {
+    mkdir -p "$(dirname "$file")" &&
+    tmp=$(mktemp "$file.tmp.XXXXXX")
+  } 2>/dev/null || exit 1
   trap 'rm -f "$tmp"' EXIT
-  printf '%s\n' "$1" > "$tmp" && mv -f "$tmp" "$file"
+  printf '%s\n' "$1" > "$tmp" && mv -f "$tmp" "$file" || exit 1
+  if is_ops_root "$old" && old=$(real_dir "$old") && ! is_chosen "$old"; then
+    printf 'The earlier ops repo is no longer trusted. To use it again, run: apexyard use %q\n' "$old" >&2
+  fi
+  exit 0
 )
+
+# ---------------------------------------------------------------------------
+# Trusted folders (#2328, AgDR-0351). A repository can commit each marker file,
+# so a marker proves nothing. A command runs a script only from a folder that
+# the person chose. The list holds one real path per line.
+# ---------------------------------------------------------------------------
+trust_file() {
+  printf '%s/trusted-ops-roots' "$(dirname "$(ops_root_file)")"
+}
+
+# Print the path without symlinks. Refuse a path that holds a newline.
+real_dir() {
+  local dir
+  # The x keeps a newline at the end, which $( ) removes.
+  dir=$(CDPATH='' cd "$1" >/dev/null 2>&1 && pwd -P && echo x) || return 1
+  dir=${dir%?x}
+  case "$dir" in ''|*$'\n'*) return 1 ;; esac
+  printf '%s' "$dir"
+}
+
+in_trust_file() {
+  local file line
+  file=$(trust_file)
+  [ -f "$file" ] && [ -r "$file" ] || return 1
+  while IFS= read -r line || [ -n "$line" ]; do
+    [ "$line" != "$1" ] || return 0
+  done < "$file"
+  return 1
+}
+
+trust_add() (
+  umask 077
+  ! in_trust_file "$1" || exit 0
+  file=$(trust_file)
+  mkdir -p "$(dirname "$file")" || exit 1
+  # An edit by hand can remove the last newline.
+  if [ -s "$file" ] && [ -n "$(tail -c 1 "$file")" ]; then echo >> "$file" || exit 1; fi
+  printf '%s\n' "$1" >> "$file" && chmod 600 "$file"
+)
+
+# True for a real path in the list, or for the folder that holds this CLI.
+is_listed() {
+  local cli
+  ! in_trust_file "$1" || return 0
+  cli=$(resolve_cli_path) && [ "$(dirname "$(dirname "$cli")")" = "$1" ]
+}
+
+# The person chose this real path. The saved ops repo counts too.
+is_chosen() {
+  local other
+  ! is_listed "$1" || return 0
+  other=$(saved_ops_root) && other=$(real_dir "$other") && [ "$other" = "$1" ]
+}
+
+# An earlier version saved a folder without a question. Name it one time.
+saved_notice() {
+  local root file shown=""
+  root=$(saved_ops_root) && is_ops_root "$root" && root=$(real_dir "$root") || return 0
+  ! is_listed "$root" || return 0
+  file="$(dirname "$(ops_root_file)")/ops-root-notice-shown"
+  [ ! -f "$file" ] || IFS= read -r shown 2>/dev/null < "$file" || true
+  [ "$shown" != "$root" ] || return 0
+  printf 'apexyard: an earlier version saved this ops repo: %q. To change it, run: apexyard use <dir>\n' "$root" >&2
+  # A dry run writes no configuration.
+  [ "$dry_run" = 1 ] || (umask 077; printf '%s\n' "$root" > "$file") 2>/dev/null || true
+}
+
+# Also accept APEXYARD_OPS_ROOT and a yes for this command. Neither is saved.
+trusted_once=""
+is_trusted() {
+  local real
+  real=$(real_dir "$1") || return 1
+  ! is_chosen "$real" || return 0
+  [ "$real" != "$trusted_once" ] || return 0
+  [ -n "${APEXYARD_OPS_ROOT:-}" ] && [ "$(real_dir "$APEXYARD_OPS_ROOT")" = "$real" ]
+}
+
+# Print the nearest ops repo above the current folder. With "trusted", skip
+# each other folder, so a planted folder never hides the real ops repo.
+walk_ops_root() {
+  local cur="$PWD"
+  while [ -n "$cur" ] && [ "$cur" != "/" ]; do
+    if is_ops_root "$cur" && { [ "${1:-}" != trusted ] || is_trusted "$cur"; }; then
+      printf '%s' "$cur"
+      return 0
+    fi
+    cur=$(dirname "$cur")
+  done
+  return 1
+}
+
+# Run once, before the command reads a script. Return 1 when the current folder
+# is in an ops repo that nobody chose, and the person does not accept it now.
+trust_gate() {
+  local root shown answer="" once=0 trusted
+  saved_notice
+  root=$(walk_ops_root) || return 0
+  if trusted=$(walk_ops_root trusted); then
+    # These two change a repository, so name the one that they change.
+    case "$cmd" in update|migrate)
+      [ "$trusted" = "$root" ] ||
+        printf 'apexyard: this command acts on the trusted ops repo %q, not on %q.\n' "$trusted" "$root" >&2 ;;
+    esac
+    return 0
+  fi
+  # Quote the path. A folder name can hold terminal control characters.
+  shown=$(printf '%q' "$root")
+  case "$cmd" in
+    # These two change a repository, so the variable does not move them.
+    update|migrate) ;;
+    *)
+      if [ -n "${APEXYARD_OPS_ROOT:-}" ]; then
+        printf 'apexyard: %s is not a trusted ops repo. This command uses APEXYARD_OPS_ROOT.\n' "$shown" >&2
+        return 0
+      fi ;;
+  esac
+  printf 'apexyard: this folder is not a trusted ops repo: %s\nThis command runs scripts from that folder.\n' "$shown" >&2
+  if ! root=$(real_dir "$root") || [ ! -t 0 ] || [ ! -t 2 ]; then
+    printf 'Nothing ran. If you trust the folder, run: apexyard use %s\n' "$shown" >&2
+    return 1
+  fi
+  # These commands save nothing. clean-examples changes the ops repo, so it is not here.
+  case "$cmd" in why|queue|start|ticket|check|review|security|qa|design) once=1 ;; esac
+  [ "$dry_run" != 1 ] || once=1
+  if [ "$once" = 1 ]; then printf 'Use it for this command only? [y/N] ' >&2
+  else printf 'Trust this folder from now on? [y/N] ' >&2; fi
+  IFS= read -r answer || answer=""
+  case "$answer" in
+    y|Y|yes|Yes|YES) ;;
+    *) printf 'Nothing ran and nothing was saved. To trust the folder later, run: apexyard use %s\n' "$shown" >&2
+       return 1 ;;
+  esac
+  trusted_once=$root
+  [ "$once" = 1 ] || trust_add "$root" 2>/dev/null ||
+    echo 'apexyard: could not save your answer, so it applies to this command only.' >&2
+}
 
 # Order: the folder you are in, then APEXYARD_OPS_ROOT, then the saved path.
 # Agent sessions export APEXYARD_OPS_ROOT, so it must never beat the folder.
-# Pass "skills" when the command runs a skill. A split-portfolio private repo
-# has the legacy anchor files but no skills, so it is never saved, and a skill
-# command falls through to the other sources from there.
+# The walk skips each folder that is not trusted; trust_gate speaks about it.
+# A split-portfolio private repo has the legacy anchor files but no skills, so
+# it is not an ops repo, and each command uses the other sources from there.
 resolve_ops_root_any() {
-  local root need=${1:-}
-  if root=$(find_ops_root); then
-    if [ -d "$root/.claude/skills" ]; then
-      [ "${APEXYARD_RESOLVE_READ_ONLY:-0}" = 1 ] || save_ops_root "$root" 2>/dev/null || true
-      printf '%s' "$root"
-      return 0
+  local root real
+  if root=$(walk_ops_root trusted); then
+    if [ "${APEXYARD_RESOLVE_READ_ONLY:-0}" != 1 ] && real=$(real_dir "$root") && is_chosen "$real"; then
+      save_ops_root "$real" || true
     fi
-    if [ "$need" != skills ]; then
-      printf '%s' "$root"
-      return 0
-    fi
+    printf '%s' "$root"
+    return 0
   fi
   if [ -n "${APEXYARD_OPS_ROOT:-}" ]; then
     if ! is_ops_root "$APEXYARD_OPS_ROOT"; then
@@ -309,7 +450,8 @@ Commands:
   status [-b|--briefing]   Compact "where am I" briefing -- workspace, ticket,
                            branch, role. Defaults to --briefing today (the
                            full /status report runs inside Claude Code).
-  use [<dir>]            Save or show the ops repository.
+  use [<dir>]            Trust and save an ops repository, or show the saved one.
+                         use --trust <dir> trusts it and keeps the saved one.
   skills                 List framework skills.
   <skill> [args]         Run a framework skill from the ops root.
   start [ticket|pr] <ref>  Open the worktree of a ticket or a pull request.
@@ -351,6 +493,8 @@ if [ "$APEXYARD_CLI_VERSION" = "__VERSION""__" ]; then
   if [ -f "$version_root/.claude/framework-version" ]; then
     IFS= read -r framework_version < "$version_root/.claude/framework-version" || true
   fi
+  # The folder can be untrusted. Print only the characters of a version.
+  case "$framework_version" in *[!A-Za-z0-9._+-]*) framework_version="" ;; esac
   APEXYARD_CLI_VERSION=${framework_version#v}
   APEXYARD_CLI_VERSION=${APEXYARD_CLI_VERSION:-unknown}
   APEXYARD_CLI_RELEASE_TAG=""
@@ -373,6 +517,12 @@ if [ "$dry_run" != 1 ] && [ "${1:-}" != init ]; then telemetry_notice_once || tr
 
 cmd="${1:-}"
 shift || true
+
+# Each other command, also a new one, passes the trust check first.
+case "$cmd" in
+  ""|-h|--help|help|init|use) ;;
+  *) trust_gate || exit 2 ;;
+esac
 
 case "$cmd" in
   ""|-h|--help|help)
@@ -421,6 +571,8 @@ case "$cmd" in
       echo "apexyard: preflight helper not found at $helper. Update the fork: git pull upstream dev (or run /update)." >&2
       exit 2
     fi
+    # The report walks up too. Start it at the ops repo that this command uses.
+    cd "$ops_root" || exit 2
     exec "$BASH" "$helper" "$@"
     ;;
   status)
@@ -462,13 +614,20 @@ case "$cmd" in
       "$ops_root/"*) ;;
       *) cd "$ops_root" || exit 2 ;;
     esac
+    # Without this, the briefing walks up and loads the nearest marker folder.
+    export APEXYARD_OPS_ROOT="$ops_root"
     exec bash "$helper" "$@"
     ;;
   migrate)
     # Resolve ops root the same way as doctor/status, then source the
     # migrate library next to this script (or under the fork's bin/).
     # Migrate changes a repository, so it never uses the saved ops repo.
-    ops_root=$(find_ops_root) || ops_root=""
+    ops_root=$(walk_ops_root trusted) || ops_root=""
+    # Do not go on with the CLI folder from a folder that has marker files.
+    if [ -z "$ops_root" ] && ops_root=$(find_ops_root); then
+      printf 'apexyard migrate: not an ApexYard ops repo, because it has no .claude/skills folder: %q\n' "$ops_root" >&2
+      exit 2
+    fi
     if [ -z "$ops_root" ]; then
       cli_path=$(resolve_cli_path) || cli_path="${BASH_SOURCE[0]}"
       ops_root=$(cd "$(dirname "$cli_path")/.." && pwd -P) || ops_root=""
@@ -484,6 +643,16 @@ case "$cmd" in
     fi
     OPS_ROOT="$ops_root"
     export OPS_ROOT
+    # A relative link folder starts at the caller's folder. No flag takes a path.
+    case "${APEXYARD_BIN_DIR:-}" in
+      ''|/*) ;;
+      *) export APEXYARD_BIN_DIR="$PWD/$APEXYARD_BIN_DIR" ;;
+    esac
+    # A migration step writes to the current folder, so start it in the ops repo.
+    if ! cd "$ops_root"; then
+      printf 'apexyard migrate: could not open %q. Nothing changed.\n' "$ops_root" >&2
+      exit 2
+    fi
     # shellcheck source=/dev/null
     . "$migrate_lib"
     apexyard_migrate "$@"
@@ -492,12 +661,24 @@ case "$cmd" in
   use)
     if [ "$#" -eq 0 ]; then
       saved_ops_root || echo 'No ops repo saved.'
+      [ ! -f "$(trust_file)" ] || printf 'Trusted folders, one per line: %s\n' "$(trust_file)" >&2
     else
-      [ "$#" -eq 1 ] || { echo 'Usage: apexyard use [<dir>]' >&2; exit 2; }
-      ops_root=$(cd "$1" 2>/dev/null && pwd -P) || ops_root=""
+      # Init uses --trust for a folder that must not replace the saved one.
+      trust_only=0
+      if [ "$1" = --trust ]; then trust_only=1; shift; fi
+      [ "$#" -eq 1 ] || { echo 'Usage: apexyard use [[--trust] <dir>]' >&2; exit 2; }
+      ops_root=$(real_dir "$1") || ops_root=""
       if ! is_ops_root "$ops_root"; then
         printf 'apexyard use: not an ApexYard ops repo: %s\n' "$1" >&2
         exit 2
+      fi
+      if ! trust_add "$ops_root"; then
+        printf 'apexyard: could not write %s.\n' "$(trust_file)" >&2
+        exit 2
+      fi
+      if [ "$trust_only" = 1 ]; then
+        printf 'Trusted %s.\n' "$ops_root"
+        exit 0
       fi
       if save_ops_root "$ops_root"; then
         printf 'Saved %s as your ops repo.\n' "$ops_root"
