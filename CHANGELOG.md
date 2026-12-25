@@ -1,3 +1,47 @@
+## [v6.2.0] — 2026-12-25
+
+Minor release — 2 features, 6 fixes, 7 improvements.
+
+### Added (feat)
+
+- (#2311) /start-ticket refuses a request issue that is not ready — f10407ed
+- (#2309) offer the ORBIT step in the planning skills — 2ac0d379
+
+### Fixed (fix)
+
+- (#2331) let a local copy update past a no-op migration — 8e6a1499
+- (#2329) trust an ops folder before the CLI runs it — e901bdec
+- (#2326) keep a person's own files in the adapter folders — 1124613a
+- (#2321) make the first run of apexyard init clear — 90c962e9
+- (#2322) make the first /onboard run clean — ae4b5171
+- (#2306) move the Next.js starter off the critical vite advisory — 86de82cb
+
+### Changed (refactor / chore / docs)
+
+- (#2318) state the maintainer in plain words in the README — c078e03c
+- (#2277) bump filelock — 47a9e840
+- (#2278) bump next — f4459e2a
+- (#2304) bump the pi-minor-and-patch group across 1 directory with 2 updates — f04947ea
+- (#2303) bump the opencode-minor-and-patch group — aecf673a
+- (#2302) bump the codeql-action group with 3 updates — f067fadf
+- (#2301) add a timeout to every hook entry — 59da0d3e
+
+### Upgrade notes
+
+- The CLI now runs scripts only from an ApexYard folder that you trust. It trusts the folder that you used last. For another folder, it shows the path and asks you. A script or CI job cannot answer. If you use more than one folder, run `apexyard use --trust <dir>` one time for each of them, also for the one that you used last.
+- Upgrade the CLI first, then update a local copy from your terminal. `/update` in a v6.1.0 local copy refuses this release. See [Upgrading to v6.2.0](docs/upgrading.md#upgrading-to-v620).
+
+### Closes
+
+- Closes #2300
+- Closes #2305
+- Closes #2308
+- Closes #2310
+- Closes #2319
+- Closes #2320
+- Closes #2324
+- Closes #2328
+
 ## [v6.1.0] — 2026-12-11
 
 Minor release — 1 feature, 4 improvements.
