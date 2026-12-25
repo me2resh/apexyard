@@ -146,7 +146,7 @@ Read [operator guidance](operator-guidance.md) for preflight, reports, and recov
 6. Offer config cleanup and the legacy split-portfolio migration.
 7. Run the migration chain in order.
 8. Check topology drift against each project version. Offer updates with a separate choice for each file.
-9. Run the existing adapter reconciliation and origin-proof steps.
+9. Run the existing adapter reconciliation and origin-proof steps. Relay each adapter line that starts with `KEPT:`, `YOURS:`, `LEFT IN PLACE:` or `WARNING:`. These lines name files of the operator.
 10. Print the branch for review. Push nothing.
 
 A file conflict stops the update before the engine writes files.

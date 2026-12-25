@@ -19,6 +19,8 @@ ApexYard gives your agents a team's process: tickets, plans, reviews, and your
 rules. Then it checks every pull request, and merge stays closed until a named
 person approves the exact commit.
 
+me2resh created ApexYard and maintains it.
+
 - **Before the code:** a ticket, a plan, and the rules guide the agent.
 - **After the code:** an independent review runs, and merge stays closed until a
   named person approves the exact commit.
@@ -107,7 +109,9 @@ Init asks whether to create a new private portfolio repo or join an existing one
 The default folders are `<parent>/apexyard` and `<parent>/apexyard-portfolio`.
 The first holds the local framework copy with no git remote.
 The second holds the team configuration and project documents in one private repo.
-Use `--dir <parent>` to select their parent directory.
+In a terminal, init asks for the parent directory and your coding agent.
+Use `--dir <parent>` to select the directory without a question.
+When the directory already holds a copy, init offers to open it, update it, or use another directory.
 
 To join directly, use the portfolio slug from a repository administrator:
 
@@ -130,6 +134,10 @@ See [Multi-project setup](docs/multi-project.md) for layouts and daily work.
 ### Run a skill from the terminal
 
 Run `apexyard skills` to list skills. Run `apexyard inbox` to start `/inbox`.
+
+The CLI runs scripts only from an ops repo that you trust.
+`apexyard init` trusts the repo that it creates. For your own clone or fork, run `apexyard use <dir>` one time.
+In any other folder with ApexYard files, the CLI asks you in a terminal. Without a terminal, it stops.
 
 The CLI works from any folder and remembers the last ops repo you used. Run `apexyard use <dir>` to change it.
 Use `apexyard ticket owner/repo#N` to create or reuse a ticket worktree.

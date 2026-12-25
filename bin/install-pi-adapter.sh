@@ -102,8 +102,15 @@ done
 [ -f "$SHARED_CORE" ] || { echo "ERROR: expected shared-core file not found: $SHARED_CORE" >&2; exit 1; }
 
 DEST="$TARGET_DIR/$NAME"
-rm -rf "$DEST"
+if [ -L "$DEST" ]; then
+  echo "ERROR: refusing to install: $DEST is a symlink. Remove it or install into a real directory." >&2
+  exit 1
+fi
 mkdir -p "$DEST"
+# Replace only the files that this installer writes. Own files stay (#2324).
+for f in index.ts gate-dispatcher.ts resolve-ops-root.ts derive-gates.ts derive-gates-core.ts; do
+  rm -f "$DEST/$f"
+done
 
 cp "$ADAPTER_SRC/index.ts" "$DEST/index.ts"
 cp "$ADAPTER_SRC/gate-dispatcher.ts" "$DEST/gate-dispatcher.ts"

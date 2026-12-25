@@ -172,8 +172,9 @@ printf 'edited\n' >> "$repo/.claude/skills/example/SKILL.md"
 notice_rc=0
 bash "$repo/.claude/hooks/check-framework-drift.sh" > "$tmp/notice" || notice_rc=$?
 check 'notice warns once and succeeds' '[ "$notice_rc" -eq 0 ] && [ "$(wc -l < "$tmp/notice")" -eq 1 ] && grep -q "doctor --drift" "$tmp/notice"'
-# The marker makes the CLI select the fixture, not its source checkout.
+# The marker and the trust make the CLI select the fixture, not its source checkout.
 touch "$repo/.apexyard-fork"
+bash "$SRC/bin/apexyard" use "$repo" >/dev/null 2>&1
 rc=0
 (cd "$repo" && bash "$SRC/bin/apexyard" doctor --drift) > "$tmp/out" 2>&1 || rc=$?
 check 'CLI drift usable in CI' '[ "$rc" -eq 1 ] && grep -q "skills/example/SKILL.md" "$tmp/out"'

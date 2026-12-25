@@ -66,9 +66,11 @@ url=$(echo "$issue_json" | jq -r '.url // empty')
 body=$(echo "$issue_json" | jq -r '.body // empty')
 ```
 
-The lib emits normalised JSON: `{state, title, url, labels}`. Each tracker adapter parses the underlying CLI's JSON into this common shape, so the skill needs no per-CLI branch.
+The lib emits JSON: `{state, title, url, labels}`.
 
-If the lib exits non-zero with empty stdout, the issue does not exist (or the CLI is not installed / authenticated). Stop and report the error. Do not write the marker.
+If the lib exits non-zero with empty stdout, stop and report the error. Do not write the marker.
+
+Stop if the issue has the label `request` and not `ready`. See `docs/skills/start-ticket-rationale.md`.
 
 If `state` indicates the ticket is closed (gh: `CLOSED`; linear/jira/asana: `Done` / `Closed` / `Resolved` / `Cancelled` / `Canceled`), warn the user and confirm before continuing (sometimes you do want to resume work on a re-opened issue).
 

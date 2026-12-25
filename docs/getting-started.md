@@ -68,13 +68,41 @@ Use `gh auth login` when init asks you to sign in.
 Interactive init asks:
 
 ```text
-Create a new private portfolio repo, or join one that your company already has? (new/join)
+Parent folder. Init puts apexyard and the portfolio folder in it [/home/you/work]:
+Create a new private portfolio repo, or join one that your company already has? (new/join) [new]:
+gh is signed in as your-login. Press Enter to use that account.
+GitHub account or organisation [your-login]:
+Repository name [apexyard-portfolio]:
+Coding agents. "installed" means that this computer has the command.
+  claude    (installed)
+  codex     (installed)
+  cursor
+  opencode
+  pi
+  other
+Coding agent (claude, codex, cursor, opencode, pi, other) [claude]:
+Use v6.2.0 at /home/you/work/apexyard with private portfolio your-org/apexyard-portfolio at /home/you/work/apexyard-portfolio.
+Private repository: your-org/apexyard-portfolio (new, on GitHub)
+Continue? (y/n) [y]:
 ```
 
-1. Select `new`.
-2. Enter the GitHub owner for the portfolio.
-3. Accept `apexyard-portfolio` or enter another repository name.
-4. Confirm the displayed plan.
+Press Enter to use the value in brackets.
+For a yes, no or choice question, init explains an unclear answer and asks again.
+It stops after three unclear answers.
+Init also asks again for an invalid organisation or repository name.
+
+Init then does the setup for the agent that you selected:
+
+| Agent | What init does | Open offer default |
+|-------|----------------|--------------------|
+| Claude Code | No setup is necessary. | yes |
+| Codex | Generates the adapter in the local copy. You must trust the project hooks in Codex. | yes |
+| Cursor | Prints the install command. That command changes `~/.cursor`. | no |
+| opencode | Prints the install commands. They download npm packages. | no |
+| pi | Prints the install commands. They download npm packages. | no |
+| other | States that ApexYard has no adapter for this agent and enforces no gate. | no offer |
+
+Init offers to open the agent only when the computer has its command.
 
 Init creates these default folders:
 
@@ -100,11 +128,28 @@ For a terminal-free install, pass an owner explicitly:
 apexyard init --org OWNER --name apexyard-portfolio --dir ./team --yes
 ```
 
+A command without a terminal, or with `--yes`, runs no agent setup. It prints the command instead.
 Use `--agent NAME` to select your agent.
 Use `--ref vX.Y.Z` to select a release at v6.1.0 or later.
 Use `--dry-run` to display the plan without creating folders.
 The default layout always uses a private portfolio.
 `--public` requires the separate `--one-repo` layout.
+
+### When a copy is already there
+
+Init first looks for a local copy in `<parent>/apexyard`.
+A local copy has its own `.git` folder with the local git value `apexyard.source`, which init writes.
+Init treats a folder without them as occupied, because a repository can commit all the other files.
+When it finds one, it shows the version and the portfolio before any account question.
+Interactive init then offers these choices:
+
+- `open`: open the copy. This is the default. For Codex, init checks the adapter against the framework files. When they differ, it prints the sync command and asks before it starts Codex.
+- `update`: run `apexyard update --to` with the installer release. Init offers it only when that release is newer. The update keeps local edits and writes nothing on a conflict. It also writes the version pin in the portfolio for you to review and commit. Init does not run the Codex sync. For a Codex copy, it prints the command. First copy your own files in `.agents/skills` and `.codex` to another folder. Some versions of this command delete them.
+- `other`: install in another folder.
+
+Init offers no update when it cannot read the portfolio or the version of the copy.
+With `--yes` or without a terminal, init prints the version, the folder and the update command.
+It then stops and changes nothing.
 
 ### Join an existing portfolio
 
@@ -173,7 +218,7 @@ Clone each project that you need into the configured workspace.
 `apexyard start <ticket>` prints a clone command when a project clone is missing.
 
 Init writes per-machine configuration, directory permissions, and git hooks in the local copy.
-It saves that path for the CLI through `apexyard use`.
+It trusts and saves that path for the CLI through `apexyard use`.
 Session state and local settings stay on your machine.
 For updates and current limitations, see [Upgrading](upgrading.md#local-copy-updates).
 
@@ -281,7 +326,29 @@ Claude Code reads it automatically when you start a session inside the fork. You
 
 ### Start a skill from the terminal
 
-The CLI works from any folder and remembers the last ops repo you used. Run `apexyard use <dir>` to change it.
+The CLI works from any folder and remembers the last trusted ops repo that you used. Run `apexyard use <dir>` to change it.
+
+The CLI runs scripts only from an ops repo that you trust. A cloned repository can contain ApexYard files, so the files are not a proof.
+The CLI trusts these folders:
+
+- A folder that you select with `apexyard use <dir>`.
+- A folder that `apexyard init` creates, or an existing copy that you select in init.
+- The ops repo that an earlier version of the CLI saved.
+- The ops repo that contains the `apexyard` command itself.
+
+In another ops repo, a command shows the full path and asks you one time. The default answer is no.
+`start`, `ticket`, `why`, `queue` and `check` save nothing, so a yes applies to that command only.
+Without a terminal, the command stops with an error code. Run `apexyard use <dir>` when you trust the folder.
+Inside a trusted ops repo, the CLI ignores a nested folder that you did not trust.
+The CLI also accepts the folder in the `APEXYARD_OPS_ROOT` variable, but it does not save it.
+
+`apexyard use` without a folder shows the saved ops repo. An earlier version could save a folder without a question.
+After an update, the CLI names that folder one time.
+If you do not know the folder, select your own ops repo with `apexyard use <dir>`.
+The earlier folder loses its trust when the CLI saves another ops repo, and the CLI prints a line about it.
+`update` and `migrate` also print a line when they act on an ops repo above the nested one that you are in.
+The list of trusted folders is `~/.config/apexyard/trusted-ops-roots`. To remove a folder, delete its line.
+If it is also the saved ops repo, select another one with `apexyard use <dir>`.
 
 Every framework skill also runs from the terminal. The CLI opens Claude Code in your ops repo with the skill already started:
 
@@ -705,6 +772,22 @@ Run Claude Code from inside your fork of apexyard, the ops repository. Claude Co
 ### Claude Code does not apply roles correctly
 
 Check that the role file exists in the expected path under `roles/`.
+
+### A resumed session stalls with no hook running
+
+A session can show "running UserPromptSubmit hooks" or a subagent can show "Running shell commands" for minutes, while no hook process exists.
+An older Claude Code process that you suspended with Ctrl+Z can cause this.
+It can hold the same session id as the resumed session.
+
+Check for two processes with the same session id:
+
+```bash
+ps -ax -o pid,stat,command | grep -i claude
+```
+
+Look for two `claude` processes with the same session id, where one is in state `T` (stopped).
+If you did not resume the session, its id may not show on the command line. Then look for an older `claude` process in state `T` that runs in the same folder.
+End the stopped process with `kill <pid>`. Then send a new prompt in the resumed session.
 
 ### Workflows feel too heavy for my team
 

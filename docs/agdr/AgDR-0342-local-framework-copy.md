@@ -204,6 +204,7 @@ Chosen: **a new script `bin/apexyard-copy-update.sh`**. The CLI `update` command
    - With no marker file and no flag, the target is the current version. The command prints the latest release and the `--latest` command, then exits 0.
    - `--to vX.Y.Z` and `--latest` select another release. They write the pin, and create the marker file when it is absent.
 5. Stop when the target is lower than the minimum pin. Stop when a migration script exists between the two versions. None exists after v5.10.0 (fact 20).
+   - Revision for v6.2.0 (me2resh/apexyard#2330): a script with the exact line `# migration-kind: no-op` does not stop the update. A fork needs a script for each release, so a stop on each script would block every local copy.
 6. Fetch the target tag only: `git fetch --depth 1 --no-tags <apexyard.source> +refs/tags/T:refs/tags/T`.
 7. Run `update-files.sh --apply --repo <copy> --target refs/tags/T`. The engine keeps per-machine files, overlays and local edits. It asks before it keeps a local edit to a gate file.
 8. Only when the engine exits 0, run `git reset -q --mixed refs/tags/T`. HEAD names the release. The work tree is unchanged. A local edit shows as a modification. Engine exit 1 (conflict) and exit 3 (security confirmation missing) write nothing **(O: engine header)**. The command stops and leaves HEAD where it was.

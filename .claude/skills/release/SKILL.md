@@ -201,7 +201,9 @@ if [ ! -f "$MIGRATION_SCRIPT" ]; then
   echo "    .claude/migrations/README.md § 'Authoring a new migration'."
   echo "    If this release genuinely needs no adopter action, create the"
   echo "    no-op placeholder now (copy an existing one, e.g."
-  echo "    v5.2.0-to-v5.3.0.sh, as the template) before opening the PR."
+  echo "    v6.1.0-to-v6.2.0.sh, as the template) before opening the PR."
+  echo "    Keep its line '# migration-kind: no-op': a local copy refuses a"
+  echo "    release whose script does not have it."
 else
   echo "✓ Migration script present: $MIGRATION_SCRIPT"
 fi

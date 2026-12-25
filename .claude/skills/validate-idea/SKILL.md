@@ -228,6 +228,10 @@ Agent: [batches all 5 questions in one message]
 
 Wrong. Batching defeats the validation purpose. The user gives surface-level answers without thinking. Ask one, wait, then the next.
 
+## ORBIT next step
+
+Read the project's `orbit.default_planning` registry value. When it is not set, use `config_get '.orbit.default_planning'`. When ORBIT default planning is on and the verdict is GREEN (go), end by saying: run `/orbit plan` to record the initiative and its outcomes. When ORBIT default planning is off, this step does not apply and nothing changes.
+
 ## Related
 
 - `/idea`: captures the idea pre-validation

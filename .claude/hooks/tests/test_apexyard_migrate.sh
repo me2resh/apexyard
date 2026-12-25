@@ -108,6 +108,9 @@ EOS
     git push -q origin main other >/dev/null 2>&1
     git push -q origin --tags >/dev/null 2>&1
   ) || return 1
+  # The CLI acts only on an ops repo that the person chose (#2328).
+  mkdir -p "$root/.claude/skills"
+  bash "$CLI" use --trust "$root" >/dev/null 2>&1
 }
 
 run_migrate() {
