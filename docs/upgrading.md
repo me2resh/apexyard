@@ -462,9 +462,10 @@ The CLI now runs scripts only from an ops repo that you trust.
 1. Upgrade the CLI first. For Homebrew, run `brew upgrade me2resh/tap/apexyard`. For npx, use the command in [Local-copy updates](#local-copy-updates).
 2. In a fork, run `/update`.
 3. In a local copy, run `apexyard update --latest` in your terminal. Do not run `/update` from v6.1.0: the older updater refuses this release with `cannot run migration`. When a teammate already committed the new version pin, run `apexyard update` without `--latest`.
-4. If you use more than one ApexYard folder, run `apexyard use --trust <dir>` one time for each other folder. Trust only a folder that you know: the CLI runs its scripts.
+4. If you use more than one ApexYard folder, run `apexyard use --trust <dir>` one time for each folder, also for the one that you used last. Without this step, the first folder can lose its trust when you use the second one. Trust only a folder that you know: the CLI runs its scripts.
 
 The CLI trusts the ops repo that you used last, so most people see no question.
+If the CLI names a saved folder that you do not know, run `apexyard use <dir>` with your own ops repo.
 In another ApexYard folder, the CLI shows the path and asks you. `start`, `ticket`, `why`, `queue` and `check` ask each time until you do step 4 for that folder.
 A script cannot answer. It stops with an error code until you do step 4 for that folder.
 See [Start a skill from the terminal](getting-started.md#start-a-skill-from-the-terminal).

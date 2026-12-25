@@ -28,7 +28,7 @@ Minor release — 2 features, 6 fixes, 7 improvements.
 
 ### Upgrade notes
 
-- The CLI now runs scripts only from an ApexYard folder that you trust. It trusts the folder that you used last. For another folder, it shows the path and asks you. A script or CI job cannot answer: run `apexyard use --trust <dir>` one time for that folder.
+- The CLI now runs scripts only from an ApexYard folder that you trust. It trusts the folder that you used last. For another folder, it shows the path and asks you. A script or CI job cannot answer. If you use more than one folder, run `apexyard use --trust <dir>` one time for each of them, also for the one that you used last.
 - Upgrade the CLI first, then update a local copy from your terminal. `/update` in a v6.1.0 local copy refuses this release. See [Upgrading to v6.2.0](docs/upgrading.md#upgrading-to-v620).
 
 ### Closes
