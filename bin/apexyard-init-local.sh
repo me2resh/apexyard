@@ -269,6 +269,9 @@ existing_copy() {
     echo "This installer has $ref, which is not newer than the copy, so there is no update." >&2
   fi
   ask_choice "Choose: $choices" open "$choices" "one of: $choices"
+  # local_copy_detect accepted the copy, and the person selected it (#2328).
+  # Without the record, the CLI asks one question in the copy later.
+  [ "$answer" = other ] || bash "$bin/apexyard" use --trust "$copy" >/dev/null || true
   case "$answer" in
     open) open_existing ;;
     update)

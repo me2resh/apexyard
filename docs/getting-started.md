@@ -218,7 +218,7 @@ Clone each project that you need into the configured workspace.
 `apexyard start <ticket>` prints a clone command when a project clone is missing.
 
 Init writes per-machine configuration, directory permissions, and git hooks in the local copy.
-It saves that path for the CLI through `apexyard use`.
+It trusts and saves that path for the CLI through `apexyard use`.
 Session state and local settings stay on your machine.
 For updates and current limitations, see [Upgrading](upgrading.md#local-copy-updates).
 
@@ -326,7 +326,26 @@ Claude Code reads it automatically when you start a session inside the fork. You
 
 ### Start a skill from the terminal
 
-The CLI works from any folder and remembers the last ops repo you used. Run `apexyard use <dir>` to change it.
+The CLI works from any folder and remembers the last trusted ops repo that you used. Run `apexyard use <dir>` to change it.
+
+The CLI runs scripts only from an ops repo that you trust. A cloned repository can contain ApexYard files, so the files are not a proof.
+The CLI trusts these folders:
+
+- A folder that you select with `apexyard use <dir>`.
+- A folder that `apexyard init` creates, or an existing copy that you select in init.
+- The ops repo that an earlier version of the CLI saved.
+- The ops repo that contains the `apexyard` command itself.
+
+In another ops repo, a command shows the full path and asks you one time. The default answer is no.
+`start`, `ticket`, `why`, `queue` and `check` save nothing, so a yes applies to that command only.
+Without a terminal, the command stops with an error code. Run `apexyard use <dir>` when you trust the folder.
+Inside a trusted ops repo, the CLI ignores a nested folder that you did not trust.
+The CLI also accepts the folder in the `APEXYARD_OPS_ROOT` variable, but it does not save it.
+
+`apexyard use` without a folder shows the saved ops repo. An earlier version could save a folder without a question.
+If you do not know the folder, select your own ops repo with `apexyard use <dir>`. The CLI then removes the trust of the earlier folder.
+The list of trusted folders is `~/.config/apexyard/trusted-ops-roots`. To remove a folder, delete its line.
+If it is also the saved ops repo, select another one with `apexyard use <dir>`.
 
 Every framework skill also runs from the terminal. The CLI opens Claude Code in your ops repo with the skill already started:
 

@@ -135,6 +135,10 @@ See [Multi-project setup](docs/multi-project.md) for layouts and daily work.
 
 Run `apexyard skills` to list skills. Run `apexyard inbox` to start `/inbox`.
 
+The CLI runs scripts only from an ops repo that you trust.
+`apexyard init` trusts the repo that it creates. For your own clone or fork, run `apexyard use <dir>` one time.
+In any other folder with ApexYard files, the CLI asks you in a terminal. Without a terminal, it stops.
+
 The CLI works from any folder and remembers the last ops repo you used. Run `apexyard use <dir>` to change it.
 Use `apexyard ticket owner/repo#N` to create or reuse a ticket worktree.
 Human approval skills must run inside your agent.

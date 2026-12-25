@@ -250,6 +250,9 @@ if [ -f "$target/bin/install-git-hooks.sh" ]; then
   (cd "$target" && bash bin/install-git-hooks.sh >/dev/null 2>&1) || true
 fi
 trap - EXIT
+# The person made this repo, so the CLI may run its scripts (#2328).
+bash "$(dirname "${BASH_SOURCE[0]}")/apexyard" use --trust "$target" >/dev/null ||
+  printf 'To use the apexyard command in this repo, run: apexyard use %q\n' "$target" >&2
 
 install_cockpit() {
   if [ -z "$COCKPIT_SOURCE" ] || [ -z "$COCKPIT_CMD" ]; then
