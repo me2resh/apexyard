@@ -12,6 +12,7 @@
     "security-reviewer":   { "tier": "reason" },
     "solution-architect":  { "tier": "reason" },
     "contrarian":          { "tier": "reason" },
+    "yak-shaver":          { "tier": "reason" },
     "penetration-tester":  { "tier": "reason", "effort": "inherit" },
     "tech-lead":           { "tier": "reason" },
     "sre":                 { "tier": "reason", "effort": "medium" },

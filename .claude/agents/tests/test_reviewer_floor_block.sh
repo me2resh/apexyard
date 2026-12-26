@@ -1,5 +1,5 @@
 #!/bin/bash
-# Six agents run without CLAUDE.md: Rex, Tariq, Naqid, Salim, Munir, and Hamza.
+# Seven agents run without CLAUDE.md: Rex, Tariq, Naqid, Salim, Munir, Hamza, and Hallaq.
 # Each carries a floor block with only the rules it uses. Hakim keeps CLAUDE.md.
 # Build agents keep CLAUDE.md and the memory index because their lessons live there.
 # The #1650 and #1662 eval reports are in docs/eval-agents/reports/.
@@ -13,7 +13,7 @@ ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 AGENTS="$ROOT/.claude/agents"
 REX="$AGENTS/code-reviewer.md"
 HAKIM="$AGENTS/security-reviewer.md"
-OMIT_AGENTS="code-reviewer solution-architect contrarian qa-engineer dependency-auditor penetration-tester"
+OMIT_AGENTS="code-reviewer solution-architect contrarian qa-engineer dependency-auditor penetration-tester yak-shaver"
 # The #1650 and #1662 evals found 4 misses of 19 without CLAUDE.md.
 # Report: docs/eval-agents/reports/review-agents-lean-2026-10-12.md.
 KEEP_AGENTS="security-reviewer"
@@ -69,7 +69,7 @@ else
   pass "the frontmatter reader ignores an omitClaudeMd line in the body"
 fi
 
-# Only the six review agents may opt out.
+# Only the agents in OMIT_AGENTS may opt out.
 others=""
 for file in "$AGENTS"/*.md; do
   name=$(basename "$file" .md)
@@ -81,9 +81,9 @@ for file in "$AGENTS"/*.md; do
   fi
 done
 if [ -z "$others" ]; then
-  pass "only the six review agents set omitClaudeMd"
+  pass "only the seven listed agents set omitClaudeMd"
 else
-  fail "only the six review agents set omitClaudeMd (found:$others)"
+  fail "only the seven listed agents set omitClaudeMd (found:$others)"
 fi
 
 # Adding either setting needs an eval report with 0 misses at k=19
@@ -244,6 +244,19 @@ require_in 'Never `git add -A` or `git add .`. Never push directly to `main`.' "
 require_in '.claude/rules/git-conventions.md' "$(floor_section "$file")" 'penetration-tester: floor retains .claude/rules/git-conventions.md'
 require_in 'A pre-release security sign-off is not a merge approval.' "$(floor_section "$file")" 'penetration-tester: floor retains A pre-release security sign-off is not a merge approval.'
 require_in '.claude/rules/leak-protection.md' "$(floor_section "$file")" 'penetration-tester: floor retains .claude/rules/leak-protection.md'
+
+# --- yak-shaver limits ---
+file="$AGENTS/yak-shaver.md"
+YAK_BODY=$(cat "$file")
+YAK_LIMITS=$(awk '/^## Limits$/ { on = 1; next } on && /^## / { exit } on { print }' "$file")
+require_in 'write no review marker, change no verdict' "$YAK_LIMITS" 'yak-shaver: writes no marker and changes no verdict'
+require_in 'and merge nothing' "$YAK_LIMITS" 'yak-shaver: never merges'
+require_in 'Never delete, skip or weaken a test or a CI check to make it pass.' "$YAK_LIMITS" 'yak-shaver: never weakens a test or a CI check'
+require_in 'A point without a tag in a review that requests changes is also blocking.' "$YAK_BODY" 'yak-shaver: an untagged point of a blocking review is blocking'
+require_in 'A blocking point or a security finding never goes into "Skip it"' "$YAK_BODY" 'yak-shaver: never skips a blocking point or a security finding'
+require_in 'is resolved only when the reviewer who raised it says so' "$YAK_BODY" 'yak-shaver: only the first reviewer resolves a blocking point'
+require_in 'Name each resolved point in the report.' "$YAK_BODY" 'yak-shaver: names each resolved point'
+require_in 'A missing test for changed behaviour goes into "Do it" or "Ask the owner"' "$YAK_BODY" 'yak-shaver: never skips a missing test'
 
 # Return failure when the byte budget is exceeded.
 within_byte_budget() {

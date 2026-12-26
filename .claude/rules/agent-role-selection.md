@@ -23,7 +23,7 @@ When spawning substantive build/coding/design work via the `Agent` tool, pick `s
 
 The last row is the escape valve, not the default. `general-purpose` is for work that does not decompose into a role at all: open-ended investigation, multi-location search, or a question with no single owning discipline. It is not a shortcut for "I don't want to look up which role fits."
 
-The roster holds 16 agents (AgDR-0301, AgDR-0334). There is no department-head agent. Spawn the receiver for strategy work: `tech-lead`, `product-manager`, `ui-designer`, `security-reviewer`, or `data-engineer`. A head-level approval goes to the human approver, not to an agent.
+The roster holds 17 agents (AgDR-0301, AgDR-0334, AgDR-0353). There is no department-head agent. Spawn the receiver for strategy work: `tech-lead`, `product-manager`, `ui-designer`, `security-reviewer`, or `data-engineer`. A head-level approval goes to the human approver, not to an agent.
 
 ## When to apply this (proactively)
 
@@ -32,7 +32,7 @@ Heuristic: before every `Agent` tool call, and before every `/fan-out` task list
 ## When NOT to bother
 
 - **Genuine research/search with no role home**: a cross-repo grep, "how does library X handle pagination", open-ended discovery. `general-purpose` / `Explore` is correct here, not a compromise.
-- **Utility agents that are not department roles**: `code-reviewer` (Rex), `security-reviewer` (Hakim), `solution-architect` (Tariq), `contrarian` (Naqid) are already the right pick for their specific jobs. This rule does not ask you to route around them.
+- **Utility agents that are not department roles**: `code-reviewer` (Rex), `security-reviewer` (Hakim), `solution-architect` (Tariq), `contrarian` (Naqid), `yak-shaver` (Hallaq) are already the right pick for their specific jobs. This rule does not ask you to route around them.
 - **A task genuinely spans multiple roles inseparably**: a single spawn would need to be both `backend-engineer` and `frontend-engineer` at once. That is a sign the task should be split into per-role spawns (see [`parallel-work.md`](parallel-work.md)). It is not a reason to fall back to `general-purpose`.
 
 ## Self-check before spawning
