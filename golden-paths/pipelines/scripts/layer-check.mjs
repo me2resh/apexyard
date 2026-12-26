@@ -6,9 +6,10 @@
 //
 // The rule: handbooks/architecture/clean-architecture-layers.md in ApexYard. The choice of this form: AgDR-0352.
 // The settings: golden-paths/pipelines/README.md, section "Layer Check".
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import { basename, dirname, posix, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const CODE = /\.[cm]?[jt]sx?$/;
 const TEST = /\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|\/)__(?:tests|mocks)__\//;
@@ -145,6 +146,7 @@ function readConfig(file) {
     for (const key of ['mayImport', 'packages']) if (layer[key] !== undefined && !isTexts(layer[key])) refuse(`"${key}" of layer "${name}" must be a list of texts`);
     for (const other of layer.mayImport ?? []) if (!names.includes(other)) refuse(`layer "${name}" may import "${other}", but no layer has this name`);
     for (const folder of layer.folders) if (folder.split('/').some(part => ['', '.', '..'].includes(part))) refuse(`write the folder "${folder}" of layer "${name}" as a path from this file, for example "src/domain"`);
+    for (const folder of layer.folders) if (folder.includes('**')) refuse(`the folder "${folder}" of layer "${name}" has "**". One "*" is one folder with any name. Write one entry for each depth`);
   }
   if (!Object.values(config.layers).some(layer => layer.mayImport)) refuse('no layer has "mayImport", so the check has no rule');
   const aliases = config.aliases ?? {};
@@ -290,7 +292,7 @@ function circles(graph) {
 
 // ---------- 4. Print the result ----------
 
-if (process.argv[1] && basename(process.argv[1]) === 'layer-check.mjs') {
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const { faults, count, files } = check(relative('.', resolve(process.argv[2] ?? 'layer-check.config.json')));
     if (faults.length === 0) console.log(`Layer check passed: ${files} files in ${count} layers.`);

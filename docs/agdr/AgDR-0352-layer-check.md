@@ -35,12 +35,12 @@ I ran dependency-cruiser on a small project with one type-only import from the d
 |--------|---------|--------------|-------------------|---------------------|------|
 | **Own script with its own reader of imports** | MIT, as the framework | 0 | Yes | Yes | The framework maintains about 300 lines. |
 | Own script on the TypeScript compiler of the project | MIT | 0 | Yes | Yes | It cannot use one interface for TypeScript 5, 6 and 7. A new project gets version 7. |
-| dependency-cruiser 18.9.1 | MIT | 43 | Yes, with `tsPreCompilationDeps` | Yes | With TypeScript 7.0.2 it read 0 files and ended with code 0. It also ended with code 0 for a folder with no files. It did not report `import('./' + x)`. It needs a second script for these cases. |
+| dependency-cruiser 18.9.1 | MIT | 43 | Yes, with `tsPreCompilationDeps` | Yes | It ended with code 0 for a folder with no files. With TypeScript 7.0 it reads 0 files, prints a warning, and ends with code 0. It works with the current version 7.1.2. It did not report `import('./' + x)`. It needs a second script for these cases. |
 | eslint-plugin-boundaries 7.4.5 and eslint-plugin-import-x 4.20.4 | MIT | Two plugins and their packages, plus the TypeScript parser of ESLint | Yes | Yes | The project must use ESLint with that parser. The rules join the ESLint settings of the project, so we cannot ship them as one file. |
 
 ## Decision
 
-Chosen: **an own script with its own reader of imports**, because it is the only option with no new package, one behaviour for each TypeScript version, and no silent pass.
+Chosen: **an own script with its own reader of imports**, because it is the only option with no new package, one behaviour for each TypeScript version, and no silent pass. The 43 packages and the silent pass for an empty folder are the reasons against dependency-cruiser. Its fault with TypeScript 7.0 is not a reason, because version 7.1 corrects it.
 
 1. **Two files.** `layer-check.mjs` has the check. `layer-check.config.json` has the folders, the allowed packages and the aliases. A project can then replace the script and keep its settings.
 2. **The rule has a direction.** An import counts in each form: a value, a type, `export ... from`, `import()` and `require()`. The handbook has the only statement of the rule.

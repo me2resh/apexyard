@@ -207,6 +207,10 @@ If your workflow file is older than this check, copy `code-quality.yml` or `ci.y
 - The check reads imports only. It does not see `fetch`, `process.env`, or a file that another tool loads.
 - Without `import type`, an import of a type counts for the circles, because the check does not know what each name is.
 - A top-level `await import()` inside a block, such as `if` or `try`, does not count for the circles.
+- The shipped configuration does not limit the packages of the application layer. The handbook forbids drivers and SDKs there. Add `packages` to that layer to enforce this.
+- The shipped configuration refuses Node modules such as `node:crypto` in the domain. The handbook permits the standard library. Add the module to `packages` when you need it.
+- The script does not see these rare forms: `...require('x')`, a type in a JSDoc comment, `/// <reference path>`, a path with an escape sign, and a symbolic link in a layer folder.
+- An import of another package of the same workspace counts only as a package.
 
 ---
 

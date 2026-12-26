@@ -143,6 +143,7 @@ test('a check that cannot do its work fails, and says why', () => {
   refuses({}, /"mayImport" of layer "domain" must be a list of texts/, layers({ domain: { folders: ['src/domain'], mayImport: 'application' } }));
   refuses({}, /layer "domain" may import "aplication", but no layer has this name/, layers({ domain: { folders: ['src/domain'], mayImport: ['aplication'] } }));
   refuses({}, /write the folder "\.\/src\/domain"/, layers({ domain: { folders: ['./src/domain'], mayImport: [] } }));
+  refuses({}, /the folder "src\/\*\*\/domain" of layer "domain" has "\*\*"/, layers({ domain: { folders: ['src/**/domain'], mayImport: [] } }));
   refuses({}, /no layer has "mayImport"/, { layers: { domain: { folders: ['src/domain'] } } });
   refuses({}, /alias "@\/\*" needs one path/, { ...CONFIG, aliases: { '@/*': 'src' } });
   refuses({}, /src\/domain\/order\.ts is in two layers, domain and application/, layers({ application: { folders: ['src/*'], mayImport: ['domain'] } }));
@@ -151,6 +152,14 @@ test('a check that cannot do its work fails, and says why', () => {
   refuses({}, /the folder "src\/domian" of layer "domain" has no/, layers({ domain: { folders: ['src/domian'], mayImport: [] } }));
   refuses({ 'src/domain/a.ts': 'const a = 1;\nconst b = `no end;\n' }, /src\/domain\/a\.ts: a template text has no end\. It starts on line 2/);
   refuses({ 'package.json': '{' }, /package\.json: cannot read it as JSON/);
+});
+
+test('a copy with another file name still runs the check', () => {
+  const root = project({ 'src/domain/a.ts': "import '../infrastructure/db.js';" });
+  copyFileSync(join(SCRIPTS, 'layer-check.mjs'), join(root, 'layers.mjs'));
+  const { status, stdout } = spawnSync(process.execPath, ['layers.mjs'], { cwd: root, encoding: 'utf8' });
+  assert.equal(status, 1);
+  assert.match(stdout, /^Layer check failed: 1 fault\./);
 });
 
 for (const [file, failCode] of [['code-quality.yml', 0], ['ci.yml', 1]]) test(`AC3, AC6: the step of ${file}`, () => {
