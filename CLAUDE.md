@@ -45,7 +45,7 @@ Each role has a **persona name** — a short identifier used in conversation, PR
 | Product | Mariam (PM) | `roles/product/` |
 | Design | Nour (UI Designer) | `roles/design/` |
 | Security | Hakim (Security Auditor), Hamza (Pen Tester) | `roles/security/` |
-| Utility | Sami (Bulk Reader), Rex (Code Reviewer), Munir (Dependency Auditor), Naqid (Contrarian), Hallaq (Yak Shaver) | `.claude/agents/` |
+| Utility | Sami (Bulk Reader), Rex (Code Reviewer), Munir (Dependency Auditor), Naqid (Contrarian), Hazem (Yak Shaver) | `.claude/agents/` |
 | Data | Anwar (Data Engineer) | `roles/data/` |
 
 There are no department-head agents. Head-level approvals go to the human approver (AgDR-0301).
