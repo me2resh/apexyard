@@ -39,6 +39,7 @@ An agent uses the effort of its tier unless the map gives an agent effort.
 | Security Reviewer (Hakim) | reason | high | Examines threats and security boundaries, and owns the security posture (AgDR-0301). |
 | Solution Architect (Tariq) | reason | high | Tests design assumptions and trade-offs. |
 | Contrarian (Naqid) | reason | high | Challenges premises and finds counterarguments. |
+| Yak Shaver (Hallaq) | reason | high | Sorts review advice, and does small side jobs (AgDR-0353). |
 | Penetration Tester | reason | unset | Specialized testing needs separate measurement before tuning. |
 | Tech Lead | reason | high | Authors designs, owns architecture principles and stack standards (AgDR-0301). |
 | SRE | reason | medium | Implements reliability and observability changes. |

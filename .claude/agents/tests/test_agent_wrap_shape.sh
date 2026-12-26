@@ -28,7 +28,7 @@
 #   5. All active role files have a `## Activation mode` section
 #   6. Each role file's `## Activation mode` section declares a `Class:`
 #      value matching the AgDR-0050 § Axis 6 table exactly
-#   7. The roster holds exactly 16 agent files (AgDR-0334)
+#   7. The roster holds exactly 17 agent files (AgDR-0353)
 #   8. Each redirect stub names its receiver and has no
 #      `## Activation mode` section, and no agent file remains for it
 #
@@ -89,6 +89,7 @@ UTILITY_AGENTS=(
   "security-reviewer:opus:Hakim"
   "dependency-auditor:sonnet:Munir"
   "bulk-reader:sonnet:Sami"
+  "yak-shaver:opus:Hallaq"
 )
 
 # All 12 active role files (path under roles/) + expected Activation mode Class.
@@ -157,7 +158,7 @@ for agent_file in "$AGENTS_DIR"/*.md; do
     # (me2resh/apexyard#2033). This list pins the decisions a second time.
     # tech-lead moved to high when it took the engineering-standards
     # work of the former head agent (AgDR-0301).
-    code-reviewer|security-reviewer|solution-architect|contrarian|tech-lead)
+    code-reviewer|security-reviewer|solution-architect|contrarian|yak-shaver|tech-lead)
       expected_effort=high ;;
     backend-engineer|frontend-engineer|platform-engineer|data-engineer|sre|ui-designer|product-manager|qa-engineer)
       expected_effort=medium ;;
@@ -345,7 +346,7 @@ for entry in "${ROLE_CLASSES[@]}"; do
 done
 
 # -----------------------------------------------------------------------------
-# Invariant 7 — the roster holds exactly 16 agent files (AgDR-0334).
+# Invariant 7 — the roster holds exactly 17 agent files (AgDR-0353).
 # -----------------------------------------------------------------------------
 echo
 echo "== Roster count (AgDR-0301)"
@@ -353,10 +354,10 @@ agent_count=0
 for agent_file in "$AGENTS_DIR"/*.md; do
   [ -f "$agent_file" ] && agent_count=$((agent_count + 1))
 done
-if [ "$agent_count" -eq 16 ]; then
-  green "  PASS: 16 agent files"
+if [ "$agent_count" -eq 17 ]; then
+  green "  PASS: 17 agent files"
 else
-  red "  FAIL: $agent_count agent files (expected 16 per AgDR-0334)"
+  red "  FAIL: $agent_count agent files (expected 17 per AgDR-0353)"
   FAIL=$((FAIL + 1))
 fi
 
@@ -411,5 +412,5 @@ if [ "$FAIL" -gt 0 ]; then
   red "FAIL: $FAIL invariant(s) failed"
   exit 1
 fi
-green "PASS: role-derived agent wrap-shape + utility-agent Axis 2 baselines + Activation mode coverage + 16-agent roster + redirect stubs"
+green "PASS: role-derived agent wrap-shape + utility-agent Axis 2 baselines + Activation mode coverage + 17-agent roster + redirect stubs"
 exit 0

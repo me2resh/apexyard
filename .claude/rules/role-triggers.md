@@ -217,6 +217,15 @@ Naqid (The Contrarian) is a **utility agent**, not a department role. Like Rex (
 
 **Optional advisory offer (never forced).** High-stakes moments include a new AgDR via `/decide`, a new PRD via `/write-spec`, or plan-mode exit on a large call. At these moments, you MAY surface a one-line nudge offering to run `/challenge` first. The operator opts in; never auto-run it, and never let its verdict block work (it informs, it does not veto). See `.claude/agents/contrarian.md`, `.claude/skills/challenge/SKILL.md`, and AgDR-0078.
 
+### The Yak Shaver (utility agent: side jobs and the review filter)
+
+Hallaq (`yak-shaver`) is a **utility agent** with no file under `roles/`. It starts only when a person or the main thread names it. No hook detects it, and it never starts automatically after a review. It writes no marker and changes no verdict. See `.claude/agents/yak-shaver.md` and AgDR-0353.
+
+| Signal | Activate |
+|--------|----------|
+| "use the yak shaver" for one small side job with a clear end | The Yak Shaver (Hallaq) |
+| "filter the reviews of PR `<number>`", before the builder reads them | The Yak Shaver (Hallaq) |
+
 ---
 
 *Part of [ApexYard](https://github.com/me2resh/apexyard): multi-project SDLC framework for Claude Code · MIT.*
