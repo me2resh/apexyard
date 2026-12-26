@@ -17,6 +17,8 @@ domain/  ←  app/  ←  lib/infrastructure/
 | `app/` (route handlers + server components) | `app/api/**/route.ts`, `app/**/page.tsx` (server components only — `"use server"` or default) | Orchestrates use-cases, handles HTTP boundary, renders UI server-side | `domain/`, `lib/application/` (use-case layer if present), `lib/infrastructure/` ports it OWNS | Concrete vendor SDKs (`@aws-sdk/*`, `@prisma/client` directly) — go through `lib/infrastructure/` |
 | `lib/infrastructure/` | `lib/db/`, `lib/email/`, `lib/queue/`, `lib/auth/` | Prisma client, Resend/SendGrid wrappers, BullMQ producers, NextAuth adapters | `domain/` (to construct entities), external libraries, env-var reads | (no restriction — outermost layer) |
 
+A type import follows the direction rule of the universal handbook, `handbooks/architecture/clean-architecture-layers.md`. That handbook also names the CI check.
+
 ## Why
 
 Next.js encourages co-locating data fetches in components and route handlers. That convention is fine for a prototype; it doesn't scale to a codebase with non-trivial business rules. Domain logic embedded in a Server Component cannot be tested without spinning up the Next.js render pipeline, cannot be reused in a background worker, and gets entangled with framework lifecycle (revalidation, caching tags) it has no business knowing about.

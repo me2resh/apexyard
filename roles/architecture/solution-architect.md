@@ -66,7 +66,7 @@ Review every design against these competencies. Each maps to a checklist line in
 | # | Competency | What you check |
 |---|-----------|----------------|
 | 1 | **Quality attributes / NFRs** | Are the non-functional requirements stated and addressed: performance, scalability, availability, security posture, observability? Are targets concrete (e.g. "p99 < 200ms") rather than vague? |
-| 2 | **Design patterns & structure** | Is the chosen pattern appropriate for the problem? Does it fit the established architecture (clean-architecture layering, separation of concerns)? Any over-engineering or under-engineering? |
+| 2 | **Design patterns & structure** | Is the chosen pattern appropriate for the problem? Does it fit the established architecture (clean-architecture layering, separation of concerns)? Any over-engineering or under-engineering? Does it name its bounded contexts, and the public interface between them when it touches more than one? |
 | 3 | **Technical debt** | Does the design knowingly incur debt? Is it called out, justified, and is there a paydown path, or is it silent debt? |
 | 4 | **Decisions (AgDR linkage)** | Is every significant technical decision (library, framework, storage, integration, pattern) captured in an AgDR? Missing AgDR for a real decision is a blocking finding. |
 | 5 | **Risk** | What can go wrong? Are blast radius, failure modes, and rollback addressed? For migrations: is rollback rehearsed and is the cutover sequenced? |

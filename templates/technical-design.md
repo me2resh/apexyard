@@ -1,6 +1,6 @@
 <!-- Source: ApexYard · templates/technical-design.md · github.com/me2resh/apexyard · MIT -->
 <!--
-Required: Overview, Architecture, Implementation Plan, Risks & Mitigations, Security Considerations, Testing Strategy, Approvals.
+Required: Overview, Bounded contexts, Architecture, Implementation Plan, Risks & Mitigations, Security Considerations, Testing Strategy, Approvals.
 Conditional: Domain Model, API Design, Data Model, Open Questions.
 Delete a conditional section that has no content. Do not write "N/A". Replace every [placeholder] or write TBD. Delete this comment before the design leaves Draft.
 Rule: .claude/rules/writing-standard.md. Use the controlled technical writing profile. Use short complete sentences and active voice.
@@ -30,6 +30,19 @@ Rule: .claude/rules/writing-standard.md. Use the controlled technical writing pr
 ### Non-Goals
 
 - [What we're explicitly not doing]
+
+---
+
+## Bounded contexts
+
+[A small change that touches one product area writes only this line, and deletes the rest of this section: "One context: <name>".]
+
+| Context | Change | Data that it owns |
+|---------|--------|-------------------|
+| [Context name] | [What this design changes in it] | [Data that no other context writes] |
+
+- **Words with two meanings**: [A word, and its meaning in each context. Write "none" when each word has one meaning.]
+- **Public interface**: [The functions, events or APIs that one context offers to another. Code in one context uses nothing else of the other.]
 
 ---
 

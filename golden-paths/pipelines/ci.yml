@@ -69,6 +69,21 @@ jobs:
             exit 1
           fi
 
+      # Layer rules (AgDR-0352). Off until the project has layer-check.config.json.
+      - name: Layer Check
+        id: layers
+        run: |
+          if [ ! -f layer-check.config.json ]; then
+            echo "::notice::Layer check skipped: this project has no layer-check.config.json. To turn it on, see 'Layer Check' in golden-paths/pipelines/README.md of ApexYard."
+            echo "status=skipped" >> "$GITHUB_OUTPUT"
+          elif node .github/scripts/layer-check.mjs; then
+            echo "status=pass" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::The layer check failed. The log of this step names each fault."
+            echo "status=fail" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+
       - name: Run Tests
         id: tests
         run: |
