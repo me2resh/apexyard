@@ -245,6 +245,19 @@ require_in '.claude/rules/git-conventions.md' "$(floor_section "$file")" 'penetr
 require_in 'A pre-release security sign-off is not a merge approval.' "$(floor_section "$file")" 'penetration-tester: floor retains A pre-release security sign-off is not a merge approval.'
 require_in '.claude/rules/leak-protection.md' "$(floor_section "$file")" 'penetration-tester: floor retains .claude/rules/leak-protection.md'
 
+# --- yak-shaver limits ---
+file="$AGENTS/yak-shaver.md"
+YAK_BODY=$(cat "$file")
+YAK_LIMITS=$(awk '/^## Limits$/ { on = 1; next } on && /^## / { exit } on { print }' "$file")
+require_in 'write no review marker, change no verdict' "$YAK_LIMITS" 'yak-shaver: writes no marker and changes no verdict'
+require_in 'and merge nothing' "$YAK_LIMITS" 'yak-shaver: never merges'
+require_in 'Never delete, skip or weaken a test or a CI check to make it pass.' "$YAK_LIMITS" 'yak-shaver: never weakens a test or a CI check'
+require_in 'A point without a tag in a review that requests changes is also blocking.' "$YAK_BODY" 'yak-shaver: an untagged point of a blocking review is blocking'
+require_in 'A blocking point or a security finding never goes into "Skip it"' "$YAK_BODY" 'yak-shaver: never skips a blocking point or a security finding'
+require_in 'is resolved only when the reviewer who raised it says so' "$YAK_BODY" 'yak-shaver: only the first reviewer resolves a blocking point'
+require_in 'Name each resolved point in the report.' "$YAK_BODY" 'yak-shaver: names each resolved point'
+require_in 'A missing test for changed behaviour goes into "Do it" or "Ask the owner"' "$YAK_BODY" 'yak-shaver: never skips a missing test'
+
 # Return failure when the byte budget is exceeded.
 within_byte_budget() {
   local bytes
