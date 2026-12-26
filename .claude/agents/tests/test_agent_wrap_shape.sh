@@ -89,7 +89,7 @@ UTILITY_AGENTS=(
   "security-reviewer:opus:Hakim"
   "dependency-auditor:sonnet:Munir"
   "bulk-reader:sonnet:Sami"
-  "yak-shaver:opus:Hallaq"
+  "yak-shaver:opus:Hazem"
 )
 
 # All 12 active role files (path under roles/) + expected Activation mode Class.

@@ -35,7 +35,7 @@ category: architecture
 
 ## Decision
 
-Chosen: **a new agent**, `yak-shaver` (persona name Hallaq), because no present agent works between a review and its builder.
+Chosen: **a new agent**, `yak-shaver` (persona name Hazem), because no present agent works between a review and its builder.
 
 - It has two jobs: one small side job, and the filter for review advice.
 - **The roster grows for a different reason than before.** AgDR-0301 merged agents that shared a decision. This agent takes no decision from another agent: the reviewer keeps the verdict, and the human approver accepts a risk.

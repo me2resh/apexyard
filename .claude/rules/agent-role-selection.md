@@ -32,7 +32,7 @@ Heuristic: before every `Agent` tool call, and before every `/fan-out` task list
 ## When NOT to bother
 
 - **Genuine research/search with no role home**: a cross-repo grep, "how does library X handle pagination", open-ended discovery. `general-purpose` / `Explore` is correct here, not a compromise.
-- **Utility agents that are not department roles**: `code-reviewer` (Rex), `security-reviewer` (Hakim), `solution-architect` (Tariq), `contrarian` (Naqid), `yak-shaver` (Hallaq) are already the right pick for their specific jobs. This rule does not ask you to route around them.
+- **Utility agents that are not department roles**: `code-reviewer` (Rex), `security-reviewer` (Hakim), `solution-architect` (Tariq), `contrarian` (Naqid), `yak-shaver` (Hazem) are already the right pick for their specific jobs. This rule does not ask you to route around them.
 - **A task genuinely spans multiple roles inseparably**: a single spawn would need to be both `backend-engineer` and `frontend-engineer` at once. That is a sign the task should be split into per-role spawns (see [`parallel-work.md`](parallel-work.md)). It is not a reason to fall back to `general-purpose`.
 
 ## Self-check before spawning
