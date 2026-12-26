@@ -1,0 +1,17 @@
+{
+  "layers": {
+    "domain": {
+      "folders": ["src/domain"],
+      "mayImport": [],
+      "packages": ["date-fns", "zod"]
+    },
+    "application": {
+      "folders": ["src/application"],
+      "mayImport": ["domain"]
+    },
+    "infrastructure": {
+      "folders": ["src/infrastructure"]
+    }
+  },
+  "aliases": {}
+}

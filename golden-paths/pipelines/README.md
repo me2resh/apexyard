@@ -155,6 +155,7 @@ uv pip compile --python-version 3.12 --python-platform x86_64-unknown-linux-gnu 
 - Prettier formatting
 - Tests (`npm run test`)
 - Build verification
+- Layer rules, only when the project has `layer-check.config.json` (see [Layer Check](#layer-check-layer-checkmjs))
 
 **Fail conditions**:
 
@@ -162,6 +163,50 @@ uv pip compile --python-version 3.12 --python-platform x86_64-unknown-linux-gnu 
 - ESLint errors (warnings allowed)
 - Test failures
 - Build failures
+- A layer check that fails or cannot run
+
+---
+
+### Layer Check (`layer-check.mjs`)
+
+**For**: TypeScript and JavaScript projects with domain, application and infrastructure code. The check is **off** until the project has `layer-check.config.json`. Then `code-quality.yml` and `ci.yml` run it. Without the configuration they print one notice.
+
+**The rule**: see [`handbooks/architecture/clean-architecture-layers.md`](../../handbooks/architecture/clean-architecture-layers.md). The reasons for this form: [AgDR-0352](../../docs/agdr/AgDR-0352-layer-check.md).
+
+**To turn it on**, copy the script and the configuration from the root of your project. The script needs Node 20 or later and no package:
+
+```bash
+mkdir -p .github/scripts
+cp ~/apexyard/golden-paths/pipelines/scripts/layer-check.mjs .github/scripts/
+cp ~/apexyard/golden-paths/pipelines/scripts/layer-check.config.json .
+node .github/scripts/layer-check.mjs
+```
+
+If your workflow file is older than this check, copy `code-quality.yml` or `ci.yml` again too.
+
+**Configuration** (paths start at the folder of the configuration file):
+
+| Key | Meaning |
+|-----|---------|
+| `layers.<name>.folders` | The folders of the layer. `*` is one folder with any name. For example, `src/*/domain` finds the domain of each context. |
+| `layers.<name>.mayImport` | The other layers that this layer may import. `[]` means only its own layer. Without this key, the layer may import each file. |
+| `layers.<name>.packages` | The only packages that this layer may import, also Node modules such as `node:crypto`. Without this key, each package is allowed. |
+| `aliases` | Your import aliases, in the form of `paths` in `tsconfig.json` with one target: `"@/*": "src/*"`. |
+
+**Fail conditions**:
+
+- An import that `mayImport` or `packages` does not allow. A type import counts.
+- An import with a computed name, such as `import('./' + name)`, in a layer that has a rule
+- An import that is no path, no alias, and no package of `package.json`
+- Files that import each other in a circle when they load. An `import type` and an `import()` inside a function make no circle.
+- A configuration with a fault, a layer folder with no files, or a file that the script cannot read
+
+**Limits**:
+
+- The check does not read test files (`*.test.*`, `*.spec.*`, `__tests__/`, `__mocks__/`).
+- The check reads imports only. It does not see `fetch`, `process.env`, or a file that another tool loads.
+- Without `import type`, an import of a type counts for the circles, because the check does not know what each name is.
+- A top-level `await import()` inside a block, such as `if` or `try`, does not count for the circles.
 
 ---
 

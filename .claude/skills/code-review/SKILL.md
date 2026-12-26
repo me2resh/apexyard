@@ -221,8 +221,7 @@ A QA PASS grants no approval. Legacy QA failure stops this flow and creates no m
 
 ### Architecture
 
-- Domain layer has no external dependencies
-- Application layer doesn't import infrastructure
+- Imports, also of types, follow `handbooks/architecture/clean-architecture-layers.md`
 - Proper separation of commands vs queries
 
 ### Code Quality

@@ -22,6 +22,10 @@ domain  ←  application  ←  infrastructure
 
 Dependencies point **inward**. The outer layers know about the inner; the inner layers do not know about the outer.
 
+**A type import counts.** An import from an inner layer to an outer layer is wrong, also when it takes only a type. An import from an outer layer to an inner layer is correct, for a value and for a type.
+
+**CI enforces the rule when a project has the check.** A TypeScript project can copy the layer check from `golden-paths/pipelines/README.md` § "Layer Check". The check also refuses files that import each other in a circle when they load. Without the check, this handbook is advice for the review.
+
 | Layer | What lives there | What it CAN import | What it CANNOT import |
 |---|---|---|---|
 | `domain/` | Entities, value objects, domain events, business invariants | Other domain modules, standard library, primitive types | Anything from `application/`, `infrastructure/`, frameworks (HTTP, DB, message queues), env-var reads, network calls |
@@ -49,7 +53,7 @@ When reviewing a PR, surface a finding when:
 
 ## What's NOT a violation
 
-- Type-only imports across layers (e.g. `import type { Order } from '../domain/order'` in `infrastructure/`) are fine — they're erased at compile time and don't create runtime coupling.
+- An import from an outer layer to an inner layer, for example `import type { Order } from '../domain/order'` in `infrastructure/`. The opposite direction is a violation, also with `import type`.
 - A domain module importing a small pure-function library (e.g. `date-fns`, `zod` for validation) is fine — these aren't infrastructure, they're extended primitives.
 - An adapter under `infrastructure/` importing `application/` to fulfil a port is the *correct* direction.
 

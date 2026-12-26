@@ -155,8 +155,9 @@ Columns:
 | No bare `any` without justification comment | `.claude/rules/code-standards.md § TypeScript` | prose | no | lint / AST concern, per-project [^lint] |
 | No swallowed errors (empty `catch` blocks) | `.claude/rules/code-standards.md § TypeScript` | prose | no | lint / AST concern, per-project [^lint] |
 | Always handle errors or re-throw with context | `.claude/rules/code-standards.md § TypeScript` | prose | no | lint / AST concern, per-project [^lint] |
-| Domain layer has NO external dependencies (no frameworks, HTTP, DB) | `.claude/rules/code-standards.md § DDD`, `CLAUDE.md` | prose | no | import-graph analysis, per-project [^lint] |
-| Application layer does NOT import infrastructure | `.claude/rules/code-standards.md § DDD` | prose | no | import-graph analysis, per-project [^lint] |
+| Domain layer has NO external dependencies (no frameworks, HTTP, DB) | `.claude/rules/code-standards.md § DDD`, `handbooks/architecture/clean-architecture-layers.md` | CI, when a project copies `golden-paths/pipelines/scripts/layer-check.mjs` and its configuration; otherwise prose | yes, per project | The check reads the imports of a TypeScript project, also type imports (AgDR-0352). It does not see I/O without an import, for example `fetch` |
+| Application layer does NOT import infrastructure | `.claude/rules/code-standards.md § DDD`, `handbooks/architecture/clean-architecture-layers.md` | the same CI check; otherwise prose | yes, per project | See the row above (AgDR-0352) |
+| A design names the bounded contexts that it touches | `.claude/rules/code-standards.md § DDD`, `templates/technical-design.md` | prose + design review (Tariq) | no | A border between product areas needs judgment [^advisory] |
 | Commands vs queries separation | `.claude/rules/code-standards.md § DDD` | prose | no | architectural pattern, not a shell-observable signal [^advisory] |
 | Repository pattern for data access | `.claude/rules/code-standards.md § DDD` | prose | no | architectural pattern [^advisory] |
 | Naming conventions (examples: PascalCase components, camelCase hooks, kebab-case dirs) | `.claude/rules/code-standards.md § Naming Conventions` | prose | no | lint rule, per-project [^lint] |

@@ -8,8 +8,8 @@
     "reconciliationId": "reconciliation-plan-apexyard-harness-golden-path-20261028T092303Z",
     "repositories": {}
   },
-  "objective": "Ship a golden-path dependency-cruiser config that enforces the layer rules of handbooks/architecture/clean-architecture-layers.md. Run it in code-quality.yml only when a project has the config. Test it in a dedicated Node CI job. Make the handbook state that CI enforces it.",
-  "why": "ac5-1 to ac5-3 are not-verified. golden-paths/ holds only pipelines/, code-quality.yml has no dependency-cruiser step, and the handbook is advisory with no mention of CI. Rex reads diffs, not the import graph. The handbook bans SDK imports such as @aws-sdk in domain (line 39). It allows type-only imports across layers (line 43). The rules must match both. o6 ac6-3 needs these rules.",
+  "objective": "Ship a golden-path layer check that enforces the layer rules of handbooks/architecture/clean-architecture-layers.md. Run it in code-quality.yml only when a project has the configuration. Test it in the framework test run. Make the handbook state that CI enforces it. Ask each design for its bounded contexts.",
+  "why": "ac5-1 to ac5-3 are not-verified. golden-paths/ holds only pipelines/, code-quality.yml has no layer check, and the handbook is advisory with no mention of CI. Rex reads diffs, not the import graph. The handbook bans SDK imports such as @aws-sdk in domain. It allowed type-only imports across layers without a direction, and domain code then imported from outer layers. The rules must match the handbook. o6 ac6-3 needs these rules.",
   "contributesTo": [
     "ac5-1",
     "ac5-2",
@@ -17,16 +17,17 @@
   ],
   "scope": {
     "include": [
-      "golden-paths/typescript/.dependency-cruiser.cjs with rules for domain importing outside domain (including npm packages except an allowlist of pure libraries) and application importing infrastructure and circular dependencies",
-      "Exempt type-only imports from all three rules with dependencyTypesNot type-only",
-      "Resolve TypeScript path aliases through options.tsConfig",
-      "Match layer folders with (^|/)domain/ style paths and document how to adapt them",
-      "A step-level hashFiles condition in code-quality.yml runs dependency-cruiser when the config is present. It prints a notice when it skips. It does not treat a skipped step as a failure.",
+      "golden-paths/pipelines/scripts/layer-check.mjs with three rules. The domain imports only itself and an allowlist of pure libraries. The application does not import infrastructure. No circular imports at run time.",
+      "A type-only import from an inner layer to an outer layer is a violation. The opposite direction is correct. Only the rule for circular imports exempts type-only imports.",
+      "An AgDR that compares an own script with dependency-cruiser and ESLint plugins",
+      "Resolve TypeScript path aliases through the aliases key of the configuration. An unknown name fails.",
+      "layer-check.config.json names the layer folders and the allowed packages. A broken configuration or a layer folder with no files fails.",
+      "A condition in code-quality.yml runs the check when the configuration is present. It prints a notice when it skips. It does not treat a skipped step as a failure.",
       "The same step in golden-paths/pipelines/ci.yml",
-      "A shared skip-check script that both workflows and the test call",
-      "A fixture project with one violation per rule plus an aliased import and a type-only import and a clean case",
-      "A dedicated Ubuntu CI job with Node and a pinned tool lock that runs the fixture test",
-      "A line in clean-architecture-layers.md that keeps it advisory and states that CI enforces the layer rules when the config is present"
+      "Fixture projects with one violation per rule plus an aliased import and a type-only import and a clean case",
+      "The fixture test runs in the framework test run with Node and no package",
+      "One statement of the rule in clean-architecture-layers.md, which stays advisory and states that CI enforces the layer rules when the configuration is present. The code standards and the reviewer instructions link to it.",
+      "The bounded contexts in templates/technical-design.md and /tech-design with a one-line answer for a small change"
     ],
     "exclude": [
       "Boundary tools for other languages",

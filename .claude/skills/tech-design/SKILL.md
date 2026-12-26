@@ -210,6 +210,9 @@ Date: <YYYY-MM-DD>
 ## Context
 <acceptance criteria, constraints, related open tickets, source ledger and not checked sources>
 
+## Bounded contexts
+<"One context: <name>", or the contexts, the words with two meanings, the data that each context owns, and the public interface between them>
+
 ## Current state
 <base revision, diagrams, sources, drift>
 
@@ -239,6 +242,7 @@ Date: <YYYY-MM-DD>
 <unresolved owner decisions, missing evidence, and next owner>
 ```
 
+For Bounded contexts, one line is enough when the change touches one product area. Ask the person when the border is not clear.
 For Data and migration, cover steps, backfill, rollback, and a verification query.
 For Integrations, cover contracts, auth, failure modes, and the exit plan.
 

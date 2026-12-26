@@ -102,8 +102,8 @@ Mark each Pass / Concern / Fail with one-line rationale citing its design sectio
 ### 2. Design patterns & structure
 
 - [ ] Fit patterns to the problem without over/under-engineering.
-- [ ] Fit established layers and separation of concerns.
-- [ ] Keep domain dependencies free of infrastructure.
+- [ ] Follow the `clean-architecture-layers.md` handbook.
+- [ ] Name bounded contexts. If several, ask for words, data and interface.
 
 ### 3. Technical debt
 

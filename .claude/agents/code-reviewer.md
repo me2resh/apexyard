@@ -375,6 +375,7 @@ Run this check on every review, including re-reviews and reduced-scope reviews.
 
 - [ ] Domain layer has no external dependencies
 - [ ] Application layer doesn't import infrastructure
+- [ ] No import goes from an inner layer to an outer layer. A type import counts. Name the file and the import in the finding. Rule: `handbooks/architecture/clean-architecture-layers.md`
 - [ ] Proper separation of commands vs queries
 - [ ] Value objects used for domain concepts
 - [ ] Domain events for side effects

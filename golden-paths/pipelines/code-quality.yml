@@ -66,6 +66,20 @@ jobs:
             echo "::error::Found $ERRORS ESLint errors"
           fi
 
+      # Layer rules (AgDR-0352). Off until the project has layer-check.config.json.
+      - name: Layer Check
+        id: layers
+        run: |
+          if [ ! -f layer-check.config.json ]; then
+            echo "::notice::Layer check skipped: this project has no layer-check.config.json. To turn it on, see 'Layer Check' in golden-paths/pipelines/README.md of ApexYard."
+            echo "status=skipped" >> "$GITHUB_OUTPUT"
+          elif node .github/scripts/layer-check.mjs; then
+            echo "status=pass" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::The layer check failed. The log of this step names each fault."
+            echo "status=fail" >> "$GITHUB_OUTPUT"
+          fi
+
       # Prettier formatting check
       - name: Format Check
         id: format
@@ -112,6 +126,7 @@ jobs:
           |-------|--------|---------|
           | TypeScript | ${{ steps.typecheck.outputs.errors == '0' && '✅ Pass' || '❌ Fail' }} | ${{ steps.typecheck.outputs.errors }} errors |
           | ESLint | ${{ steps.lint.outputs.errors == '0' && '✅ Pass' || '❌ Fail' }} | ${{ steps.lint.outputs.errors }} errors, ${{ steps.lint.outputs.warnings }} warnings |
+          | Layers | ${{ steps.layers.outputs.status == 'pass' && '✅ Pass' || steps.layers.outputs.status == 'skipped' && '➖ Skipped' || '❌ Fail' }} | - |
           | Formatting | ${{ steps.format.outputs.unformatted == '0' && '✅ Pass' || '⚠️ Issues' }} | ${{ steps.format.outputs.unformatted }} files need formatting |
           | Tests | ${{ steps.tests.outputs.failed == '0' && '✅ Pass' || '❌ Fail' }} | ${{ steps.tests.outputs.failed }} failed |
           | Build | ${{ steps.build.outputs.success == 'true' && '✅ Pass' || '❌ Fail' }} | - |
@@ -129,11 +144,13 @@ jobs:
             const typeErrors = '${{ steps.typecheck.outputs.errors }}';
             const lintErrors = '${{ steps.lint.outputs.errors }}';
             const lintWarnings = '${{ steps.lint.outputs.warnings }}';
+            const layers = '${{ steps.layers.outputs.status }}';
+            const layersOk = layers === 'pass' || layers === 'skipped';
             const formatIssues = '${{ steps.format.outputs.unformatted }}';
             const testsFailed = '${{ steps.tests.outputs.failed }}';
             const buildSuccess = '${{ steps.build.outputs.success }}';
 
-            const allPassed = typeErrors === '0' && lintErrors === '0' &&
+            const allPassed = typeErrors === '0' && lintErrors === '0' && layersOk &&
                              testsFailed === '0' && buildSuccess === 'true';
 
             const status = allPassed ? '✅ All Checks Passed' : '❌ Issues Found';
@@ -146,6 +163,7 @@ jobs:
             |-------|--------|---------|
             | TypeScript | ${typeErrors === '0' ? '✅' : '❌'} | ${typeErrors} type errors |
             | ESLint | ${lintErrors === '0' ? '✅' : '❌'} | ${lintErrors} errors, ${lintWarnings} warnings |
+            | Layers | ${layers === 'skipped' ? '➖' : layersOk ? '✅' : '❌'} | ${layers === 'skipped' ? 'No configuration' : layersOk ? 'Success' : 'See the log'} |
             | Formatting | ${formatIssues === '0' ? '✅' : '⚠️'} | ${formatIssues} files need formatting |
             | Tests | ${testsFailed === '0' ? '✅' : '❌'} | ${testsFailed} tests failed |
             | Build | ${buildSuccess === 'true' ? '✅' : '❌'} | ${buildSuccess === 'true' ? 'Success' : 'Failed'} |
@@ -202,6 +220,7 @@ jobs:
         if: |
           steps.typecheck.outputs.errors != '0' ||
           steps.lint.outputs.errors != '0' ||
+          (steps.layers.outputs.status != 'pass' && steps.layers.outputs.status != 'skipped') ||
           steps.tests.outputs.failed != '0' ||
           steps.build.outputs.success != 'true'
         run: |

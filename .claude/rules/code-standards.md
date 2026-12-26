@@ -13,6 +13,8 @@ These are sensible defaults for a TypeScript-leaning team. Adjust to fit your st
 
 - Domain layer has **no external dependencies** (no frameworks, no HTTP, no DB)
 - Application layer does **not** import infrastructure
+- A type import counts. The rule and its CI check: `handbooks/architecture/clean-architecture-layers.md`
+- A design names the bounded contexts that it touches: `templates/technical-design.md`
 - Proper separation: commands vs queries
 - Value objects for domain concepts
 - Domain events for side effects
