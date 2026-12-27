@@ -599,7 +599,7 @@ Next code review, Rex globs both `handbooks/architecture/*.md` AND `<private>/cu
 ### Centralised agent routing: `agent-routing.yaml`
 
 ApexYard ships 17 Claude Code sub-agents: 10 role-derived personas and seven utility and review agents.
-The utility and review agents are Rex, Hakim, Munir, Tariq, Naqid, Sami, and Hallaq.
+The utility and review agents are Rex, Hakim, Munir, Tariq, Naqid, Sami, and Hazem.
 See [AgDR-0301](agdr/AgDR-0301-agent-roster-15.md), [AgDR-0334](agdr/AgDR-0334-bulk-reader-agent.md), and [AgDR-0353](agdr/AgDR-0353-yak-shaver-agent.md). The framework picks sensible per-agent model defaults from the tier map in [`.claude/harness-models.json`](../.claude/harness-models.json). The map started from the matrix in [AgDR-0050 § Axis 2](agdr/AgDR-0050-agent-runtime-overhaul.md). See [Agent model and effort](agents/effort.md). These use Opus for depth + reasoning, Sonnet for the majority + tool-use-heavy, Haiku for checklist-shaped repeatable work. Adopters override those defaults via a single YAML file kept in the private portfolio repo. Overrides include switching the QA Engineer to Opus for deeper AC runs or routing the Data Engineer through a local Ollama endpoint. They also include raising the Pen Tester's invocation timeout.
 
 This pattern follows **Custom templates** (path-mirroring overrides, see AgDR-0023) and **Custom skills + handbooks** above. It puts every adopter-specific routing choice in one centrally-edited surface, source-controlled in the private repo, never leaking to the public fork.

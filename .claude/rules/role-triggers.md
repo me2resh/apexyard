@@ -219,12 +219,12 @@ Naqid (The Contrarian) is a **utility agent**, not a department role. Like Rex (
 
 ### The Yak Shaver (utility agent: side jobs and the review filter)
 
-Hallaq (`yak-shaver`) is a **utility agent** with no file under `roles/`. It starts only when a person or the main thread names it. No hook detects it, and it never starts automatically after a review. It writes no marker and changes no verdict. See `.claude/agents/yak-shaver.md` and AgDR-0353.
+Hazem (`yak-shaver`) is a **utility agent** with no file under `roles/`. It starts only when a person or the main thread names it. No hook detects it, and it never starts automatically after a review. It writes no marker and changes no verdict. See `.claude/agents/yak-shaver.md` and AgDR-0353.
 
 | Signal | Activate |
 |--------|----------|
-| "use the yak shaver" for one small side job with a clear end | The Yak Shaver (Hallaq) |
-| "filter the reviews of PR `<number>`", before the builder reads them | The Yak Shaver (Hallaq) |
+| "use the yak shaver" for one small side job with a clear end | The Yak Shaver (Hazem) |
+| "filter the reviews of PR `<number>`", before the builder reads them | The Yak Shaver (Hazem) |
 
 ---
 

@@ -476,7 +476,7 @@ See [Start a skill from the terminal](getting-started.md#start-a-skill-from-the-
 
 v6.0.0 reduces the agent roster from 23 agents to 15 ([AgDR-0301](agdr/AgDR-0301-agent-roster-15.md), [#2027](https://github.com/me2resh/apexyard/issues/2027)).
 [AgDR-0334](agdr/AgDR-0334-bulk-reader-agent.md) adds Sami, the bulk reader.
-[AgDR-0353](agdr/AgDR-0353-yak-shaver-agent.md) adds Hallaq, the Yak Shaver, for a current total of 17 agents.
+[AgDR-0353](agdr/AgDR-0353-yak-shaver-agent.md) adds Hazem, the Yak Shaver, for a current total of 17 agents.
 This release does two different things to the eight removed agents:
 
 - It **removes** the eight agent files under `.claude/agents/`. There is no deprecation window for an agent file. A spawn of a removed slug fails from this release.

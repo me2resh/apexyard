@@ -199,7 +199,7 @@ Code loads it when it is at the repository root.
 
 ### The 17 sub-agents
 
-Utility and review agents: **Rex** (`code-reviewer`), **Hakim** (`security-reviewer`), **Tariq** (`solution-architect`), **Naqid** (`contrarian`), plus **Munir** (`dependency-auditor`), **Sami** (`bulk-reader`) and **Hallaq** (`yak-shaver`). The remaining 10 are the department-role agents: `tech-lead`, `backend-engineer`, `frontend-engineer`, `qa-engineer`, `platform-engineer`, `sre`, `product-manager`, `ui-designer`, `penetration-tester` and `data-engineer`. AgDR-0301 records the move from 23 agents to 15.
+Utility and review agents: **Rex** (`code-reviewer`), **Hakim** (`security-reviewer`), **Tariq** (`solution-architect`), **Naqid** (`contrarian`), plus **Munir** (`dependency-auditor`), **Sami** (`bulk-reader`) and **Hazem** (`yak-shaver`). The remaining 10 are the department-role agents: `tech-lead`, `backend-engineer`, `frontend-engineer`, `qa-engineer`, `platform-engineer`, `sre`, `product-manager`, `ui-designer`, `penetration-tester` and `data-engineer`. AgDR-0301 records the move from 23 agents to 15.
 
 ### The 76 skills
 

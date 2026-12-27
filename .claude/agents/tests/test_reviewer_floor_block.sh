@@ -1,5 +1,5 @@
 #!/bin/bash
-# Seven agents run without CLAUDE.md: Rex, Tariq, Naqid, Salim, Munir, Hamza, and Hallaq.
+# Seven agents run without CLAUDE.md: Rex, Tariq, Naqid, Salim, Munir, Hamza, and Hazem.
 # Each carries a floor block with only the rules it uses. Hakim keeps CLAUDE.md.
 # Build agents keep CLAUDE.md and the memory index because their lessons live there.
 # The #1650 and #1662 eval reports are in docs/eval-agents/reports/.
