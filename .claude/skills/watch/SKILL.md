@@ -46,7 +46,7 @@ A later look is never an answer. While a question waits for the person, start no
 2. **Nothing waits.** Say one short line, for example "Nothing waits for you." End this look.
 3. **The call fails.** Say one short line with the fault. End this look.
 4. **A request that you already started.** Do not start it again. Say in one line what it waits for.
-5. **A request.** Find its project in the project list (`apexyard.projects.yaml`). Resolve the ops folder first, then the workspace folder:
+5. **A request.** Find its project in the project list (`apexyard.projects.yaml`). Resolve the ops folder first, then the workspace folder. Run this in bash:
 
    ```bash
    ops_root=$(p="${APEXYARD_OPS_PIN_DIR:-$HOME/.claude/apexyard}/ops-root-${CLAUDE_CODE_SESSION_ID:-}"; r=""; [ -z "${APEXYARD_OPS_DISABLE_PIN:-}" ] && [ -f "$p" ] && IFS= read -r r < "$p"; [ -f "$r/.claude/hooks/_lib-ops-root.sh" ] || { r="$PWD"; while [ -n "$r" ] && [ ! -f "$r/.claude/hooks/_lib-ops-root.sh" ]; do r=${r%/*}; done; }; [ -f "$r/.claude/hooks/_lib-ops-root.sh" ] && . "$r/.claude/hooks/_lib-ops-root.sh" && resolve_ops_root) && [ -n "$ops_root" ] || { echo "No ops root. See docs/skills/shared/ops-root.md." >&2; exit 1; }

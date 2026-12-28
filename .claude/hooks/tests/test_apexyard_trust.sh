@@ -610,6 +610,15 @@ tty_at "$sb/empty" ''
 check 'Git error: starts without /watch' started ''
 check 'Git error: says why' has 'Git could not say whether it tracks'
 rm "$open/.git"
+# A repository above the folder tracks the file.
+git -C "$sb" init -q
+git -C "$sb" add -f -- open/.claude/project-config.json
+tty_at "$sb/empty" ''
+check 'tracked by a repository above: starts without /watch' started ''
+check 'tracked by a repository above: says why' has 'Git tracks .claude/project-config.json'
+rm -rf "${sb:?}/.git"
+tty_at "$sb/empty" ''
+check 'no repository at all: starts /watch' started /watch
 mv "$sb/open-git" "$open/.git"
 # The whole folder is a link.
 mv "$open/.claude" "$sb/shared-claude"
