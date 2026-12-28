@@ -659,6 +659,8 @@ starts_loop_first() {
 check 'skill: starts the loop before the first look' starts_loop_first
 check 'skill: an empty look does not stop the watch' says 'End this look.'
 check 'skill: a later look is no answer' says 'A later look is never an answer.'
+check 'skill: a relative clone path starts at the project list' says 'A relative value starts at the folder that holds the project list.'
+check 'skill: works only in one clone' says 'Work only in this clone.'
 check 'skill: an agent may start it' lacks_key disable-model-invocation
 check 'skill: grants no tool' lacks_key allowed-tools
 forget

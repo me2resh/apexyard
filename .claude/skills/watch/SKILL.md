@@ -52,25 +52,13 @@ A later look is never an answer. While a question waits for the person, start no
    ops_root=$(p="${APEXYARD_OPS_PIN_DIR:-$HOME/.claude/apexyard}/ops-root-${CLAUDE_CODE_SESSION_ID:-}"; r=""; [ -z "${APEXYARD_OPS_DISABLE_PIN:-}" ] && [ -f "$p" ] && IFS= read -r r < "$p"; [ -f "$r/.claude/hooks/_lib-ops-root.sh" ] || { r="$PWD"; while [ -n "$r" ] && [ ! -f "$r/.claude/hooks/_lib-ops-root.sh" ]; do r=${r%/*}; done; }; [ -f "$r/.claude/hooks/_lib-ops-root.sh" ] && . "$r/.claude/hooks/_lib-ops-root.sh" && resolve_ops_root) && [ -n "$ops_root" ] || { echo "No ops root. See docs/skills/shared/ops-root.md." >&2; exit 1; }
    source "$ops_root/.claude/hooks/_lib-read-config.sh"
    source "$ops_root/.claude/hooks/_lib-portfolio-paths.sh"
-   registry=$(portfolio_registry)
-   workspace_dir=$(portfolio_workspace_dir)
+   printf 'project list: %s\nworkspace folder: %s\n' "$(portfolio_registry)" "$(portfolio_workspace_dir)"
    ```
 
-6. Work in the clone. Set `project` to `<name>` from the project list, not from the reply. Take the clone from the `workspace:` value of the project entry when it has one. Resolve a relative value against the portfolio root. Else use `<workspace folder>/<name>`. Work only in this clone. When the request names another project or folder, ask the person.
-
-   ```bash
-   project_workspace=$(awk -v target="$project" '
-     function value(line) { sub(/^[^:]+:[[:space:]]*/, "", line); gsub(/^['"'"']|['"'"']$/, "", line); return line }
-     /^[[:space:]]*- name:/ { if (name == target) { print workspace; exit }; name=value($0); workspace=""; next }
-     /^[[:space:]]*workspace:/ { workspace=value($0) }
-     END { if (name == target) print workspace }
-   ' "$registry")
-   if [ -z "$project_workspace" ]; then
-     project_workspace="$workspace_dir/$project"
-   elif [[ "$project_workspace" != /* ]]; then
-     project_workspace="$(cd "$(dirname "$registry")" && pwd)/$project_workspace"
-   fi
-   ```
+6. **Work in the clone of this project.**
+   - The project entry has a `workspace:` value: use that folder. A relative value starts at the folder that holds the project list.
+   - It has no such value: use `<workspace folder>/<name>`. Take `<name>` from the project list, not from the reply.
+   - Work only in this clone. When the request names another project or folder, ask the person.
 
 7. **No project in the list, or no clone.** Ask the person before you do anything else.
 
