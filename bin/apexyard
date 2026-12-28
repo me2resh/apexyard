@@ -6,6 +6,7 @@
 #   ln -s "$(pwd)/bin/apexyard" ~/.local/bin/apexyard
 #
 # Usage:
+#   apexyard                        # in a terminal: open your agent in the ops repo
 #   apexyard status [-b|--briefing]   # 4-line "where am I" briefing
 #   apexyard doctor                 # environment report; optional dependency installs
 #   apexyard doctor --drift         # list local edits to framework-owned files
@@ -302,17 +303,69 @@ skill_field() {
 }
 
 launch_skill() {
-  local root=$1 skill=$2 prompt agent arg
+  local root=$1 skill=$2 prompt="" agent arg
   shift 2
-  prompt="/$skill"
+  # Without a skill, the agent opens with no first words.
+  [ -z "$skill" ] || prompt="/$skill"
   for arg in "$@"; do prompt="$prompt $arg"; done
   agent=${APEXYARD_AGENT_CMD:-claude}
   if ! command -v "$agent" >/dev/null 2>&1; then
-    printf 'Run this in your agent tool, from %s: %s\n' "$root" "$prompt"
+    if [ -n "$prompt" ]; then
+      printf 'Run this in your agent tool, from %s: %s\n' "$root" "$prompt"
+    else
+      printf 'The agent program %s is missing. Open your agent tool in this folder: %s\n' "$agent" "$root"
+    fi
     return 0
   fi
   cd "$root" || return 2
-  exec "$agent" "$prompt"
+  exec "$agent" ${prompt:+"$prompt"}
+}
+
+# True only when the personal settings file of the ops repo turns it on. Each
+# look uses the plan of this person, so a file that a team can share never
+# counts: not the defaults, not the portfolio, not a link, not a tracked file.
+watch_on_open() {
+  local file="$1/.claude/project-config.json" tracked=0 top
+  [ -f "$file" ] && jq -e '.watch.on_open == true' "$file" >/dev/null 2>&1 || return 1
+  if [ -L "$1/.claude" ] || [ -L "$file" ]; then
+    echo 'apexyard: watch.on_open is ignored. .claude or .claude/project-config.json is a link, so a team can share it.' >&2
+    return 1
+  fi
+  # is_ops_root does not require Git. A folder outside every repository still
+  # uses the setting. A repository above this folder can track the file too.
+  top=$(cd "$1" && pwd -P) || return 1
+  while [ -n "$top" ] && [ ! -e "$top/.git" ]; do top=${top%/*}; done
+  if [ -n "$top" ]; then
+    git -C "$1" ls-files --error-unmatch -- .claude/project-config.json >/dev/null 2>&1
+    tracked=$?
+    if [ "$tracked" -eq 0 ]; then
+      echo 'apexyard: watch.on_open is ignored. Git tracks .claude/project-config.json, so a team can share it.' >&2
+      return 1
+    fi
+    # Only exit 1 means that Git does not track the file.
+    if [ "$tracked" -ne 1 ]; then
+      echo 'apexyard: watch.on_open is ignored. Git could not say whether it tracks .claude/project-config.json.' >&2
+      return 1
+    fi
+  fi
+}
+
+# The word alone in a terminal.
+open_ops_repo() {
+  local root skill="" saved=""
+  trust_gate || return 2
+  root=$(resolve_ops_root_any skills) || {
+    [ "$?" -ne 2 ] || return 2
+    usage
+    if saved=$(saved_ops_root) && [ -n "$saved" ] && ! is_ops_root "$saved"; then
+      printf '\nThe saved ApexYard folder is not there any more: %s\nTo choose one, run: apexyard use <dir>\nTo make one, run: apexyard init\n' "$saved"
+    else
+      printf '\nNo ApexYard folder is saved. To make one, run: apexyard init\nTo choose one, run: apexyard use <dir>\n'
+    fi
+    return 0
+  }
+  if [ -f "$root/.claude/skills/watch/SKILL.md" ] && watch_on_open "$root"; then skill=watch; fi
+  launch_skill "$root" "$skill"
 }
 
 ticket_skill() {
@@ -431,12 +484,19 @@ run_named_skill() {
     return
   fi
   echo "apexyard: unknown command or skill '$cmd'. Run 'apexyard skills' to list them." >&2
+  if [ "$cmd" = watch ]; then
+    echo 'apexyard: this folder has no skill watch. Run: apexyard update' >&2
+  fi
   return 2
 }
 
 usage() {
   cat <<'EOF'
 Usage: apexyard <command> [args]
+
+With no command, in a terminal, apexyard opens your agent in your ApexYard folder.
+To also start /watch then, set watch.on_open to true in the file
+.claude/project-config.json of that folder.
 
 Commands:
   --version, version     Print the framework version.
@@ -454,6 +514,7 @@ Commands:
                          use --trust <dir> trusts it and keeps the saved one.
   skills                 List framework skills.
   <skill> [args]         Run a framework skill from the ops root.
+  watch                  Fetch the requests that wait for you, every 5 minutes.
   start [ticket|pr] <ref>  Open the worktree of a ticket or a pull request.
                          A pull request also shows its ticket, gates and next action.
     --repo <name|owner/name>  Select a registered project.
@@ -526,7 +587,16 @@ case "$cmd" in
 esac
 
 case "$cmd" in
-  ""|-h|--help|help)
+  "")
+    # A script has no terminal, so it gets the help as before.
+    if [ -t 0 ] && [ -t 1 ]; then
+      open_ops_repo
+      exit $?
+    fi
+    usage
+    exit 0
+    ;;
+  -h|--help|help)
     usage
     exit 0
     ;;

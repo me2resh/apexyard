@@ -350,6 +350,38 @@ The earlier folder loses its trust when the CLI saves another ops repo, and the 
 The list of trusted folders is `~/.config/apexyard/trusted-ops-roots`. To remove a folder, delete its line.
 If it is also the saved ops repo, select another one with `apexyard use <dir>`.
 
+### Open ApexYard with one word
+
+Type `apexyard` in a terminal, in any folder. The CLI opens your agent in your ops repo.
+The same trust check applies. Without a saved ops repo, the CLI prints the help and names `apexyard init` and `apexyard use <dir>`.
+Without a terminal, the CLI prints the help.
+
+### Fetch the requests that wait for you
+
+A connected ApexYard server can hold requests that wait for you. Such a server has an MCP tool with the name `next_work`.
+
+```bash
+apexyard watch                  # starts /watch
+```
+
+`/watch` looks at once, and then every 5 minutes. For each request, the agent works with all rules and gates of ApexYard.
+
+- Keep the window open. A look runs only while the agent is idle.
+- Each look uses a little of your plan.
+- To stop, ask the agent to stop watching, or close the window. `claude --resume` or `claude --continue` brings the loop back.
+- A repeating look ends after 30 days. See the [Claude Code documentation](https://code.claude.com/docs/en/scheduled-tasks.md).
+- To stop a permission question at each look, add the rule `mcp__<server>__next_work` yourself. Replace `<server>` with the name of your server.
+
+To start `/watch` with the word `apexyard` alone, put this setting in `.claude/project-config.json` in your ops repo:
+
+```json
+{"watch": {"on_open": true}}
+```
+
+The setting is off by default. It counts only in this personal file. See [the configuration reference](project-config.md#open-with-watch).
+
+### Start any skill
+
 Every framework skill also runs from the terminal. The CLI opens Claude Code in your ops repo with the skill already started:
 
 ```bash
