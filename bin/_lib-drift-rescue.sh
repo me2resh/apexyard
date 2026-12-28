@@ -181,7 +181,7 @@ drift_report() {
   if [ -f "$repo/.claude/project-config.json" ]; then
     command -v jq >/dev/null 2>&1 || { echo 'jq required to check config references.' >&2; return 2; }
     jq -r 'paths(strings) as $p | getpath($p) as $v |
-      select(($p[-1] | test("(_file|_path|_template)$|^(template|agent_routing|registry|onboarding)$")) and ($v != "")) |
+      select((($p[-1] | type) == "string") and ($p[-1] | test("(_file|_path|_template)$|^(template|agent_routing|registry|onboarding)$")) and ($v != "")) |
       [($p | map(tostring) | join(".")), $v] | @tsv' "$repo/.claude/project-config.json" > "$scratch/config-paths" || return 2
     while IFS=$'\t' read -r key path; do
       case "$path" in *'*'*|*'?'*) continue ;; /*) dest=$path ;; *) dest="$repo/$path" ;; esac
