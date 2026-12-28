@@ -27,7 +27,7 @@ The per-clone `claudeMdExcludes` setting in `.claude/settings.local.json` keeps 
 
 See `docs/getting-started.md` for the integration model and for how to install the `.claude/` layer.
 
-### Available skills (76)
+### Available skills (77)
 
 Each row gives one line for a skill. The full text for each skill is in `.claude/skills/<name>/SKILL.md`.
 
@@ -104,6 +104,7 @@ Each row gives one line for a skill. The full text for each skill is in `.claude
 | `/release-sync` | Framework only. Syncs `main` back to `dev` after a squash-merge release. This stops repeated merge conflicts. |
 | `/projects` | Lists all managed projects from the registry with their status. |
 | `/inbox` | Items that need your attention: PRs, issues, comments, blockers, and stale-ticket flags. |
+| `/watch` | Asks a connected ApexYard server every 5 minutes for your next request and does the work. From any folder: `apexyard watch`. |
 | `/status` | Current snapshot: git, CI, and work in progress. Use `--briefing` for the 4-line form. |
 | `/tasks` | Task list across the portfolio, with direct URLs, in priority order. |
 | `/roadmap` | Updates or creates the product roadmap. |

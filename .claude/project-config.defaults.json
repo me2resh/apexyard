@@ -4,6 +4,9 @@
 
   "bulk_read": {"enabled": false, "min_lines": 350},
 
+  "_watch_comment": "When on_open is true, the word apexyard alone also starts /watch. Only your personal .claude/project-config.json counts. See docs/project-config.md.",
+  "watch": {"on_open": false},
+
   "_override_only_keys_comment": "Supported config keys deliberately NOT declared below, because a hook reads each one only when an adopter sets it — the built-in default lives in hook code, not here. _lib-detect-deprecated-config.sh reads this list so /update stops offering to delete live configuration (me2resh/apexyard#1363). Add a key here whenever a hook starts reading a new override-only key.",
   "_override_only_keys": [
     "migration_paths",
