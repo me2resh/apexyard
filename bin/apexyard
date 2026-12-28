@@ -325,22 +325,40 @@ launch_skill() {
 # look uses the plan of this person, so a file that a team can share never
 # counts: not the defaults, not the portfolio, not a link, not a tracked file.
 watch_on_open() {
-  local file="$1/.claude/project-config.json"
+  local file="$1/.claude/project-config.json" tracked=0
   [ -f "$file" ] && jq -e '.watch.on_open == true' "$file" >/dev/null 2>&1 || return 1
-  if [ -L "$file" ] || git -C "$1" ls-files --error-unmatch -- .claude/project-config.json >/dev/null 2>&1; then
-    echo 'apexyard: watch.on_open is ignored. .claude/project-config.json is a link or Git tracks it, so a team can share it.' >&2
+  if [ -L "$1/.claude" ] || [ -L "$file" ]; then
+    echo 'apexyard: watch.on_open is ignored. .claude or .claude/project-config.json is a link, so a team can share it.' >&2
     return 1
+  fi
+  # is_ops_root does not require Git. A folder with no .git still uses the setting.
+  if [ -e "$1/.git" ]; then
+    git -C "$1" ls-files --error-unmatch -- .claude/project-config.json >/dev/null 2>&1
+    tracked=$?
+    if [ "$tracked" -eq 0 ]; then
+      echo 'apexyard: watch.on_open is ignored. Git tracks .claude/project-config.json, so a team can share it.' >&2
+      return 1
+    fi
+    # Only exit 1 means that Git does not track the file.
+    if [ "$tracked" -ne 1 ]; then
+      echo 'apexyard: watch.on_open is ignored. Git could not say whether it tracks .claude/project-config.json.' >&2
+      return 1
+    fi
   fi
 }
 
 # The word alone in a terminal.
 open_ops_repo() {
-  local root skill=""
+  local root skill="" saved=""
   trust_gate || return 2
   root=$(resolve_ops_root_any skills) || {
     [ "$?" -ne 2 ] || return 2
     usage
-    printf '\nNo ApexYard folder is saved. To make one, run: apexyard init\nTo choose one, run: apexyard use <dir>\n'
+    if saved=$(saved_ops_root) && [ -n "$saved" ] && ! is_ops_root "$saved"; then
+      printf '\nThe saved ApexYard folder is not there any more: %s\nTo choose one, run: apexyard use <dir>\nTo make one, run: apexyard init\n' "$saved"
+    else
+      printf '\nNo ApexYard folder is saved. To make one, run: apexyard init\nTo choose one, run: apexyard use <dir>\n'
+    fi
     return 0
   }
   if [ -f "$root/.claude/skills/watch/SKILL.md" ] && watch_on_open "$root"; then skill=watch; fi
@@ -463,6 +481,9 @@ run_named_skill() {
     return
   fi
   echo "apexyard: unknown command or skill '$cmd'. Run 'apexyard skills' to list them." >&2
+  if [ "$cmd" = watch ]; then
+    echo 'apexyard: this folder has no skill watch. Run: apexyard update' >&2
+  fi
   return 2
 }
 

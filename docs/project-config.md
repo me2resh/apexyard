@@ -315,6 +315,9 @@ The CLI ignores the value in each of these places:
 - `.claude/project-config.defaults.json`.
 - The file `.claude/project-config.json` in the private portfolio repo.
 - A personal file that Git tracks, or that is a symbolic link. The CLI prints a line about it.
+- A `.claude` folder that is a symbolic link. The CLI prints a line about it.
+
+Git cannot see a folder that another program shares, for example a cloud drive. Keep the personal file out of a shared folder.
 
 See [AgDR-0354](agdr/AgDR-0354-one-word-opens-apexyard.md).
 

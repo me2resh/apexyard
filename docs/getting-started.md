@@ -368,7 +368,7 @@ apexyard watch                  # starts /watch
 
 - Keep the window open. A look runs only while the agent is idle.
 - Each look uses a little of your plan.
-- To stop, ask the agent to stop watching, or close the window.
+- To stop, ask the agent to stop watching, or close the window. `claude --resume` or `claude --continue` brings the loop back.
 - A repeating look ends after 30 days. See the [Claude Code documentation](https://code.claude.com/docs/en/scheduled-tasks.md).
 - To stop a permission question at each look, add the rule `mcp__<server>__next_work` yourself. Replace `<server>` with the name of your server.
 

@@ -551,6 +551,10 @@ printf '#!/bin/bash\n/bin/bash %q > %q\n' "$CLI" "$sb/piped" > "$sb/pipe.sh"
 CLI="$sb/pipe.sh" tty_at "$sb/empty" ''
 check 'piped output: help' grep -Fq 'Usage: apexyard <command>' "$sb/piped"
 check 'piped output: starts nothing' nothing_ran
+printf '#!/bin/bash\n/bin/bash %q < /dev/null\n' "$CLI" > "$sb/no-input.sh"
+CLI="$sb/no-input.sh" tty_at "$sb/empty" ''
+check 'no terminal for the input: help' has 'Usage: apexyard <command>'
+check 'no terminal for the input: starts nothing' nothing_ran
 for word in help -h --help; do
   tty_at "$sb/empty" '' "$word"
   check "$word: help names watch" has 'Fetch the requests that wait for you'
@@ -578,7 +582,20 @@ printf '%s\n' "$on" > "$personal"
 mv "$open/.claude/skills/watch" "$sb/watch-skill"
 tty_at "$sb/empty" ''
 check 'no watch skill: starts without it' started ''
+at "$sb/empty" watch
+check 'watch in an older folder: starts nothing' nothing_ran
+check 'watch in an older folder: names update' has 'Run: apexyard update'
+at "$sb/empty" wacht
+check 'another unknown word: does not name update' lacks 'apexyard update'
 mv "$sb/watch-skill" "$open/.claude/skills/watch"
+
+# The saved folder is gone.
+mv "$open" "$sb/moved"
+tty_at "$sb/empty" ''
+check 'saved folder gone: says so with its path' has "The saved ApexYard folder is not there any more: $open"
+check 'saved folder gone: names use' has 'run: apexyard use <dir>'
+check 'saved folder gone: starts nothing' nothing_ran
+mv "$sb/moved" "$open"
 
 # Files that a team can share.
 git -C "$open" add -f -- .claude/project-config.json
@@ -586,6 +603,24 @@ tty_at "$sb/empty" ''
 check 'tracked file: starts without /watch' started ''
 check 'tracked file: says why' has 'watch.on_open is ignored'
 git -C "$open" rm -q --cached -- .claude/project-config.json
+# Git cannot answer, so the file does not count.
+mv "$open/.git" "$sb/open-git"
+printf 'gitdir: %s/nowhere\n' "$sb" > "$open/.git"
+tty_at "$sb/empty" ''
+check 'Git error: starts without /watch' started ''
+check 'Git error: says why' has 'Git could not say whether it tracks'
+rm "$open/.git"
+mv "$sb/open-git" "$open/.git"
+# The whole folder is a link.
+mv "$open/.claude" "$sb/shared-claude"
+ln -s "$sb/shared-claude" "$open/.claude"
+tty_at "$sb/empty" ''
+check 'linked .claude folder: starts without /watch' started ''
+check 'linked .claude folder: says why' has 'is a link, so a team can share it'
+rm "$open/.claude"
+mv "$sb/shared-claude" "$open/.claude"
+tty_at "$sb/empty" ''
+check 'personal file again: starts /watch' started /watch
 mkdir -p "$sb/team/.claude"
 printf '%s\n' "$on" > "$sb/team/.claude/project-config.json"
 rm "$personal"
@@ -613,6 +648,17 @@ for text in '`next_work`' '`/loop 5m /watch --look`' '`mcp__<server>__next_work`
   case "$text" in 'Say that you do not repeat') text='say that you do not repeat' ;; esac
   check "skill says: $text" says "$text"
 done
+# An empty first look must not end the watch.
+line_of() { grep -nF -- "$1" "$skill" | head -1 | cut -d: -f1; }
+starts_loop_first() {
+  local loop look
+  loop=$(line_of '**Start the loop.**')
+  look=$(line_of '**Do one look now**')
+  [ -n "$loop" ] && [ -n "$look" ] && [ "$loop" -lt "$look" ]
+}
+check 'skill: starts the loop before the first look' starts_loop_first
+check 'skill: an empty look does not stop the watch' says 'End this look.'
+check 'skill: a later look is no answer' says 'A later look is never an answer.'
 check 'skill: an agent may start it' lacks_key disable-model-invocation
 check 'skill: grants no tool' lacks_key allowed-tools
 forget

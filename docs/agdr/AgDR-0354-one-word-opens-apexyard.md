@@ -40,15 +40,21 @@ Chosen: **one word, a skill and `/loop`**, because it uses the parts that exist 
 - The new way passes the trust check of AgDR-0351.
 - The setting `watch.on_open` is off by default. Only the personal `.claude/project-config.json` of the ops repo can turn it on.
 - The CLI reads that one file directly. It does not use the merged configuration.
-- The CLI ignores the file when Git tracks it or when it is a symbolic link, because a team can share it.
+- The CLI ignores the file when Git tracks it, when it is a symbolic link, or when `.claude` is a symbolic link, because a team can share it.
+- The CLI accepts only exit code 1 of `git ls-files --error-unmatch` as "Git does not track the file". Another Git error makes the setting not count. A folder that is no Git repository still uses the setting, because the ops folder check does not require Git.
+- Git cannot see a folder that another program shares, for example a cloud drive. Keep the personal file out of a shared folder.
 - The loop text is `/watch --look`. It holds no text from a server.
+- `/watch` starts the loop first. Then it does one look, unless `/loop` already ran that look at once.
+- Closing the window does not end the loop for good. `claude --resume` or `claude --continue` brings the loop back.
 
 ## Consequences
 
 - A person who keeps the personal settings file as a symbolic link cannot use the setting.
+- A person who keeps `.claude` as a symbolic link cannot use the setting.
 - A look runs only while the window is open and idle.
 - With an agent that has no repeating command, `/watch` does one look.
 - The person adds the permission rule `mcp__<server>__next_work`. The skill adds no permission.
+- A later look is never an answer to a question that waits for the person.
 
 ## Artifacts
 
