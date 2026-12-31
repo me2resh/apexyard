@@ -2,7 +2,7 @@
 
 **Status:** T3 Code 0.1.18 can retry a thread after failed setup. The governed Codex launcher checks hook readiness at every turn. See [AgDR-0355](../agdr/AgDR-0355-t3-code-adapter.md).
 
-T3 Code (`pingdotgg/t3code`) is an orchestration control plane that runs coding harnesses (Claude Code, Codex, opencode, Cursor, and agy) inside managed threads and isolated Git worktrees. It also injects a `t3-code` MCP server (`delegate_task`, `t3_thread_*`, `t3_worktree_*`, `pull_request_*`, `schedule_task`, and session-dependent deferred-proxy `tool_call`).
+T3 Code (`pingdotgg/t3code`) is an orchestration control plane. It runs coding harnesses (Claude Code, Codex, opencode, Cursor, and agy) inside managed threads and isolated Git worktrees. It also injects a `t3-code` MCP server (`delegate_task`, `t3_thread_*`, `t3_worktree_*`, `pull_request_*`, `schedule_task`, and session-dependent deferred-proxy `tool_call`).
 
 T3 Code does **not** expose a standalone `PreToolUse` hook engine. Every mechanical gate stays in `.claude/hooks/*.sh` and runs inside the underlying provider harness that T3 Code launches ([AgDR-0086](../agdr/AgDR-0086-hooks-stay-bash-not-ported.md)).
 
@@ -25,14 +25,14 @@ Enforcement inside T3 Code depends on which underlying harness runs the thread:
 
 | Provider in T3 Code | Enforces ApexYard Bash/file gates? | T3-specific notes |
 |---------------------|------------------------------------|-------------------|
-| **Claude Code** | Yes (native `.claude/settings.json`) | Full Bash/file gate support out of the box. |
+| **Claude Code** | Yes (native `.claude/settings.json`) | Full Bash/file gate support by default. |
 | **Codex** | Yes, with enabled and trusted hooks | Select the governed launcher to require readiness on every turn. Approve new or changed hooks through `/hooks`. |
 | **opencode** | Yes (`.opencode/plugins/apexyard.ts`) | Run with `--auto` so commands reach the hooks. Reconciled via `--worktree-setup`. |
 | **pi** | Yes (`.pi/extensions/apexyard/`) | Headless runs require `-a`/`--approve`. Reconciled via `--worktree-setup`. |
 | **Cursor** | IDE only (`.cursor/hooks.json`) | `cursor-agent` CLI ignores hooks. |
 | **agy** (Antigravity CLI) | Yes (`.agents/hooks.json`) | `agy-hook.sh` intentionally denies all `mcp_*` tools, including `mcp_t3-code_*` (see [Security boundary](#security-boundary-mcp_t3-code_)). |
 
-ApexYard routes native shell and patch calls through its existing checks. When Codex or Claude Code sends a T3 MCP call to the wildcard hook, ApexYard permits named read, preview, and coordination tools and blocks direct PR mutations, tracker state changes, delegation, automation, and the deferred tool proxy. Use the established ApexYard commands for those SDLC operations. Run independent review in a separately verified checkout with trusted hooks.
+ApexYard routes native shell and patch calls through its existing checks. When Codex or Claude Code sends a T3 MCP call to the wildcard hook, ApexYard permits named read, preview, and coordination tools. It blocks direct PR mutations, tracker state changes, delegation, automation, and the deferred tool proxy. Use the established ApexYard commands for those SDLC operations. Run independent review in a separately verified checkout with trusted hooks.
 
 T3's own UI, other agents, and actions outside provider hooks operate outside that hook boundary. Enforce merge requirements at the repository host with protected branches, required CI, independent review, and limited merge permissions. PRD approval, pre-build design review, and QA sign-off still follow the ApexYard workflow and require their normal records. The existing design and architecture merge gates check reviewed PR revisions where applicable.
 
@@ -50,9 +50,9 @@ bash bin/sync-t3-adapter.sh --clean            # remove unmodified generated t3.
 
 - **`ApexYard Setup Worktree`** (`runOnWorktreeCreate: true`, `async: false`) runs `bash bin/sync-t3-adapter.sh --worktree-setup`.
 - **`ApexYard Check Providers`** runs `bash bin/sync-t3-adapter.sh --check-providers`.
-- Optional project scripts are added when present in `$ROOT`: `ApexYard Hook Tests`, `ApexYard Docs Lint`, `ApexYard Ownership Check`, and `ApexYard Status`.
+- The generator adds these optional project scripts when `$ROOT` contains them: `ApexYard Hook Tests`, `ApexYard Docs Lint`, `ApexYard Ownership Check`, and `ApexYard Status`.
 
-Root `t3.json` is classified as `owner: adopter` in `.claude/ownership-manifest.yaml`. Both sync and `--clean` refuse to overwrite or delete any `t3.json` that differs from an unmodified ApexYard-generated output (across all 16 `--with-*` flag combinations) unless `--force` is passed.
+The ownership manifest (`.claude/ownership-manifest.yaml`) classifies root `t3.json` as `owner: adopter`. Sync and `--clean` keep a `t3.json` file that differs from generated output. They compare all 16 `--with-*` flag combinations. Pass `--force` to override this check.
 
 `--worktree-setup` uses `git worktree list --porcelain -z` (with scrubbed Git env vars) to locate the primary non-bare worktree root. It reconciles adapters already installed in the current or primary checkout, plus any explicit `--with-agy`, `--with-codex`, `--with-opencode`, or `--with-pi` flags. For Codex, it runs a full install into a fresh worktree and reconciles only when a Codex install already exists. It rejects symlinks at every relevant path component and fails if any requested installer or expected output is missing.
 
@@ -71,7 +71,7 @@ Starter templates live under `harness-adapters/t3/workflows/`:
 - `apexyard-checks.ts`: records a supplied check summary and asks for operator confirmation before continuing. It does not run repository checks itself.
 - `apexyard-pr-review.ts`: records operator intent for PR review and merge handoff (`authoritativeGateVerified: false`). It does not verify Rex/CI/SHA markers or authorize merges.
 
-Workflows is a **Labs feature** in T3 Code and is **disabled by default**. Enable it in T3 Code settings before running installed workflows. Install only the two allowlisted templates opt-in:
+Workflows is a **Labs feature** in T3 Code and is **off by default**. Enable it in T3 Code settings before running installed workflows. Install only the two allowlisted templates opt-in:
 
 ```bash
 bash bin/sync-t3-adapter.sh --install-workflows
@@ -104,13 +104,13 @@ Allowlisting `mcp_t3-code_*` in `agy-hook.sh` would weaken the fail-closed trust
 
 In a disposable landing-page project, T3 Code 0.1.18 created a worktree and ran setup. Setup installed the generated hooks and T3 stopped the initial turn when readiness failed. The default Codex provider then started on retry.
 
-After selecting the governed provider, the same thread rejected an untrusted retry before the model ran. Once the fixture hooks had trust, Codex rejected a native patch before ticket declaration. The same thread declared an open ticket through the local tracker and created the landing page. It rejected a later turn after hook drift and resumed after the generated file was restored. A live call to `t3_thread_configure` also reached the ApexYard tool gate and returned a denial.
+After selecting the governed provider, the same thread rejected an untrusted retry before the model ran. Once the fixture hooks had trust, Codex rejected a native patch before ticket declaration. The same thread declared an open ticket through the local tracker and created the landing page. It rejected a later turn after hook drift and resumed after the operator restored the generated file. A live call to `t3_thread_configure` also reached the ApexYard tool gate and returned a denial.
 
 ## Local acceptance before rollout
 
 Start a fresh T3 worktree for a landing page. Record the approved PRD, design and UI review, and an open ticket with acceptance criteria and a ship plan. Confirm the imported setup action runs and passes the Codex trust check. Verify the running T3 session blocks a source edit before ticket declaration, permits the edit after `/start-ticket`, and refuses direct PR mutations through T3 MCP. Run the normal PR checks, independent review, per-PR human approval, and browser QA, and retain the gate outcomes and elapsed times.
 
-Retry the failed thread with the governed provider selected and confirm it refuses the turn before hook trust is granted. Starter Workflows record operator intent. Live Workflow loading remains a separate acceptance check.
+Retry the failed thread with the governed provider selected and confirm it refuses the turn before you trust the hooks. Starter Workflows record operator intent. Live Workflow loading remains a separate acceptance check.
 
 ## Related AgDRs
 
