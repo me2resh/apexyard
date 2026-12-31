@@ -60,7 +60,8 @@ if [ "${1:-}" = --shell-alias-only ]; then
         preview_navigate|preview_resize|preview_wait_for|preview_dialog|t3_preview_close|\
         request_secret|send_to_user)
           _dispatch_complete=1
-          exit 0
+          _rc=0
+          exit "$_rc"
           ;;
         *)
           printf '%s\n' "BLOCKED: T3 Code tool $tool_name is outside ApexYard's governed write path." \
