@@ -15,9 +15,13 @@ T3 Code does **not** expose a standalone `PreToolUse` hook engine. Every mechani
 5. Run setup in the development worktree. Open Codex from that checkout and review and trust the generated hooks through `/hooks`. Restart the agent session if Codex uses an older configuration.
 6. Check readiness with `bash bin/sync-t3-adapter.sh --check-codex-hooks`. Use the same Codex executable and configuration as the provider, including `CODEX_HOME` when configured.
 
-A synchronous setup failure stops the initial T3 turn. T3 0.1.18 lets later messages reach the provider without rerunning setup. The governed launcher checks the current Codex thread before every turn, including these retries. T3 can also skip setup for agent-initiated worktrees below Full access. [T3 action behavior](https://t3.codes/docs/t3-json)
+A synchronous setup failure stops the initial T3 turn. T3 0.1.18 lets later messages reach the provider without rerunning setup. The governed launcher checks the current Codex thread before it forwards each turn request, including these retries. T3 can also skip setup for agent-initiated worktrees below Full access. [T3 action behavior](https://t3.codes/docs/t3-json)
 
-Use the governed provider for this guarantee. For installations that require every developer to use it, lock provider selection through managed configuration. The launcher currently supports local Codex app-server sessions at the root of an ApexYard ops checkout. Follow the [workflow gates](../../.claude/rules/workflow-gates.md) for planning, design review, implementation, PR checks, merge approval, and QA.
+Codex can also start turns by itself, for example for a goal or a subagent. The launcher checks each turn that Codex reports as started. When the check fails, it interrupts the turn and pauses the goal. A tool call can run before the interrupt takes effect.
+
+The launcher forwards only the requests that T3 Code 0.1.18 sends. It refuses every other request, including direct commands, direct MCP tool calls and direct file writes. No hook sees those requests. A newer T3 Code release can need a new entry in `codex-governed`. The error message names the refused request.
+
+Use the governed provider for these checks. For installations that require every developer to use it, lock provider selection through managed configuration. The launcher currently supports local Codex app-server sessions at the root of an ApexYard ops checkout. Follow the [workflow gates](../../.claude/rules/workflow-gates.md) for planning, design review, implementation, PR checks, merge approval, and QA.
 
 ## Enforcement vs advisory today
 

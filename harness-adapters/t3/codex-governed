@@ -17,9 +17,29 @@ from codex_hook_readiness import check_generated_hooks, check_inventory
 
 # Codex runs the SDLC hooks. The launcher only withholds execution requests
 # until the same app server reports a ready thread.
-CHECKED_REQUESTS = {"turn/start", "turn/steer", "review/start"}
-DIRECT_EXECUTION = {"command/exec", "fs/writeFile", "fs/remove", "fs/copy", "fs/createDirectory"}
+CHECKED_REQUESTS = {"turn/start", "turn/steer", "review/start", "thread/goal/set"}
+# The other requests that T3 Code 0.1.18 sends. The launcher refuses every
+# method outside these two sets, because Codex runs direct commands, tool calls
+# and file writes without a hook, and a new release can add more of them.
+FORWARDED_REQUESTS = {
+    "initialize", "initialized", "logout",
+    "account/login/cancel", "account/login/start", "account/logout", "account/read",
+    "account/rateLimitResetCredit/consume", "account/rateLimits/read",
+    "config/mcpServer/reload", "config/read", "configRequirements/read", "feedback/upload",
+    "mcpServer/oauth/login", "mcpServer/resource/read", "mcpServerStatus/list",
+    "model/list", "plugin/installed", "skills/list",
+    "thread/archive", "thread/backgroundTerminals/list", "thread/backgroundTerminals/terminate",
+    "thread/compact/start", "thread/fork", "thread/goal/clear", "thread/goal/get",
+    "thread/inject_items", "thread/list", "thread/name/set", "thread/read", "thread/resume",
+    "thread/revert", "thread/sample", "thread/settings/update", "thread/start",
+    "thread/turns/list", "thread/unarchive", "thread/unsubscribe", "turn/interrupt",
+}
+CHECK_ERRORS = (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError)
 PROBE_TIMEOUT = 8
+
+
+class Rejected(ValueError):
+    """Codex answered a launcher request with an error."""
 
 
 class AppServer:
@@ -29,8 +49,8 @@ class AppServer:
         )
         self.probes = {}
         self.probe_prefix = f"apexyard-{uuid4()}-"
-        self.next_probe = 0
         self.lock = Lock()
+        self.send_lock = Lock()
         self.forwarder = Thread(target=self.forward_responses, daemon=True)
         self.forwarder.start()
 
@@ -45,7 +65,11 @@ class AppServer:
                         if probe is not None:
                             probe.put_nowait(reply)
                     continue
-            except (ValueError, TypeError, AttributeError):
+                if reply.get("method") == "turn/started":
+                    # Goals and subagents start turns without a client request.
+                    # The check needs this thread to read its replies.
+                    Thread(target=self.check_started_turn, args=(reply["params"],), daemon=True).start()
+            except (ValueError, TypeError, AttributeError, KeyError):
                 pass
             self.deliver(line)
         with self.lock:
@@ -59,12 +83,12 @@ class AppServer:
             sys.stdout.buffer.flush()
 
     def send(self, line):
-        self.process.stdin.write(line)
-        self.process.stdin.flush()
+        with self.send_lock:
+            self.process.stdin.write(line)
+            self.process.stdin.flush()
 
     def request(self, method, params):
-        self.next_probe += 1
-        request_id = f"{self.probe_prefix}{self.next_probe}"
+        request_id = f"{self.probe_prefix}{uuid4()}"
         response = queue.Queue()
         with self.lock:
             self.probes[request_id] = response
@@ -72,10 +96,10 @@ class AppServer:
             self.send(encode({"id": request_id, "method": method, "params": params}))
             reply = response.get(timeout=PROBE_TIMEOUT)
             if "error" in reply:
-                raise ValueError(f"Codex rejected the {method} readiness query.")
+                raise Rejected(f"Codex rejected the {method} request.")
             return reply["result"]
         except queue.Empty:
-            raise ValueError(f"Codex did not answer the {method} readiness query.") from None
+            raise ValueError(f"Codex did not answer the {method} request.") from None
         finally:
             with self.lock:
                 self.probes.pop(request_id, None)
@@ -106,6 +130,26 @@ class AppServer:
             raise ValueError("Codex has hooks disabled.")
         check_inventory(root, inventory)
 
+    def check_started_turn(self, params):
+        try:
+            self.verify({"threadId": params["threadId"]})
+            return
+        except CHECK_ERRORS as error:
+            print(f"ApexYard interrupted a Codex turn. {error}", file=sys.stderr, flush=True)
+        thread_id = params.get("threadId")
+        try:
+            self.request("turn/interrupt", {"threadId": thread_id, "turnId": params["turn"]["id"]})
+        except Rejected:
+            pass  # The turn already ended.
+        except CHECK_ERRORS:
+            # Stop the server when it cannot confirm the interrupt.
+            self.process.terminate()
+            return
+        try:
+            self.request("thread/goal/set", {"threadId": thread_id, "status": "paused"})
+        except CHECK_ERRORS:
+            pass  # The thread has no goal. A later goal turn gets the same check.
+
     def on_request(self, line):
         message = json.loads(line)
         method = message.get("method")
@@ -115,15 +159,20 @@ class AppServer:
                 params["capabilities"] = {}
             params["capabilities"]["experimentalApi"] = True
             line = encode(message)
-        if method in CHECKED_REQUESTS or method in DIRECT_EXECUTION:
+        params = message.get("params") or {}
+        # A pause stops goal turns, so it passes without the check.
+        pause = method == "thread/goal/set" and set(params) == {"threadId", "status"} \
+            and params["status"] == "paused"
+        # A message without a method answers a request from Codex.
+        if method is not None and method not in FORWARDED_REQUESTS and not pause:
             try:
-                if method in DIRECT_EXECUTION:
-                    raise ValueError("Direct app-server workspace writes require an ApexYard tool turn.")
-                self.verify(message.get("params") or {})
-            except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as error:
+                if method not in CHECKED_REQUESTS:
+                    raise ValueError(f"The {method} request is outside the governed T3 Code requests.")
+                self.verify(params)
+            except CHECK_ERRORS as error:
                 if "id" in message:
                     self.deliver(encode({"id": message["id"], "error": {
-                        "code": -32000, "message": f"ApexYard blocked this Codex turn. {error}",
+                        "code": -32000, "message": f"ApexYard blocked this Codex request. {error}",
                     }}))
                 return
         self.send(line)

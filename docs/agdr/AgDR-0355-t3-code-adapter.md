@@ -35,14 +35,14 @@ Use T3 project actions to install the provider adapter. Keep the SDLC gates in t
 
 - `bin/sync-t3-adapter.sh` generates the project actions and reconciles adapters in the checkout. The operator imports the actions into T3.
 - Codex setup requested with `--with-codex` requires observed hook trust. `--check-codex-hooks` checks for drift and reads the Codex app server's hook configuration and trust state. The check uses Python 3 and the local Codex executable.
-- The governed Codex launcher requires trusted, generated PreToolUse hooks before forwarding each turn to the app server. It checks the app server that will execute the turn.
+- The governed Codex launcher requires trusted, generated PreToolUse hooks before forwarding each turn to the app server. It checks the app server that will execute the turn. It also checks each turn that Codex starts by itself, and interrupts the turn when the check fails. It forwards only the requests that T3 Code 0.1.18 sends. It refuses direct commands, MCP tool calls and file writes, because no hook sees them.
 - The wildcard hook permits named T3 read, preview, and coordination calls. It blocks mutations, automation, and other calls that would operate outside the current session's gates. The agy adapter continues to deny unrouted MCP calls.
 - `limit-reviewer-writes.sh` sends a reviewer's `apply_patch` call through the patch dispatcher. A Codex reviewer can save its review body in the sanctioned folder. A patch with any other target stays blocked.
 - The starter T3 Workflows record operator intent. Review, CI, and approval decisions continue to use ApexYard's existing records.
 
 ## Consequences
 
-Operators select the governed Codex provider for development. T3 controls whether the setup action runs. The launcher checks readiness even when T3 skips the action.
+Operators select the governed Codex provider for development. T3 controls whether the setup action runs. The launcher checks readiness even when T3 skips the action. A turn that Codex starts by itself can run a tool call before the interrupt takes effect. A new T3 Code release can send a request that the launcher does not know. The launcher refuses that request until someone adds it to the list.
 
 The wildcard hook covers calls that the provider delivers. Repository-host rules protect merges from paths outside the provider. Planning and QA follow the existing SDLC approval process.
 

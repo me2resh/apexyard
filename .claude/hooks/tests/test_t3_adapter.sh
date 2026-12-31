@@ -449,7 +449,17 @@ for line in sys.stdin:
         "hooks/list": {"data": [{"cwd": str(cwd), "hooks": [] if state == "unloaded" else hooks, "errors": []}]},
         "turn/start": {"forwarded": True},
     }
-    print(json.dumps({"id": message["id"], "result": results[message["method"]]}), flush=True)
+    result = results.get(message["method"], {"forwarded": True})
+    print(json.dumps({"id": message["id"], "result": result}), flush=True)
+    # A goal lets Codex start a turn that no client request announced.
+    params = message.get("params") or {}
+    if params.get("objective") == "drift then start":
+        Path(state_file).write_text("modified")
+    if str(params.get("objective", "")).endswith("start"):
+        print(json.dumps({"method": "turn/started", "params": {
+            "threadId": "fixture", "turn": {"id": "self-started"}}}), flush=True)
+    if message["method"] in ("turn/interrupt", "thread/goal/set"):
+        print(json.dumps({"method": "test/received", "params": [message["method"], params]}), flush=True)
 EOF
 chmod +x "$CODEX_SERVER"
 
@@ -482,18 +492,31 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 
 root, launcher, state_file = map(Path, sys.argv[1:])
 state_file.write_text("unloaded")
 env = dict(os.environ, TEST_HOOK_STATE_FILE=str(state_file))
 with subprocess.Popen([str(launcher), "app-server"], cwd=root, env=env,
                       stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as server:
+    events = []
+
+    def read_until(match):
+        while True:
+            line = server.stdout.readline()
+            assert line, "the launcher closed its output"
+            message = json.loads(line)
+            if match(message):
+                return message
+            events.append(message)
+
     def call(request_id, method, params):
         server.stdin.write(json.dumps({"id": request_id, "method": method, "params": params}) + "\n")
         server.stdin.flush()
-        result = json.loads(server.stdout.readline())
-        assert result["id"] == request_id
-        return result
+        return read_until(lambda message: message.get("id") == request_id)
+
+    def received(method):
+        return lambda message: message.get("method") == "test/received" and message["params"][0] == method
 
     assert call(1, "initialize", {})["result"] == {}
     for request_id in (2, 3):
@@ -504,8 +527,38 @@ with subprocess.Popen([str(launcher), "app-server"], cwd=root, env=env,
     state_file.write_text("modified")
     blocked = call(5, "turn/start", {"threadId": "fixture"})
     assert "Required PreToolUse hooks" in blocked["error"]["message"], blocked
-    blocked = call(6, "command/exec", {})
-    assert "Direct app-server" in blocked["error"]["message"], blocked
+    # A pause stops work, so it must pass while the hooks are untrusted.
+    paused = {"threadId": "fixture", "status": "paused"}
+    assert call("pause", "thread/goal/set", paused)["result"]["forwarded"]
+    # Every other request that can start agent work needs the same check.
+    starters = ("turn/steer", "review/start", "thread/goal/set")
+    for method in starters:
+        blocked = call(method, method, {"threadId": "fixture"})
+        assert "Required PreToolUse hooks" in blocked.get("error", {}).get("message", ""), (method, blocked)
+    state_file.write_text("trusted")
+    for method in starters:
+        assert call(method, method, {"threadId": "fixture"})["result"]["forwarded"], method
+    # Direct execution reaches no hook, so trusted hooks do not permit it. A
+    # method that the launcher does not know is refused for the same reason.
+    for method in ("command/exec", "process/spawn", "thread/shellCommand", "mcpServer/tool/call",
+                   "fs/writeFile", "config/value/write", "thread/queue/add", "future/method"):
+        blocked = call(method, method, {"threadId": "fixture"})
+        assert "outside the governed" in blocked.get("error", {}).get("message", ""), (method, blocked)
+    assert call("list", "thread/list", {})["result"]["forwarded"]
+
+    # Codex starts goal turns by itself. A ready turn continues.
+    events.clear()
+    assert call("goal", "thread/goal/set", {"threadId": "fixture", "objective": "start"})["result"]["forwarded"]
+    time.sleep(2)
+    assert call("after", "thread/list", {})["result"]["forwarded"]
+    assert any(e.get("method") == "turn/started" for e in events), events
+    assert not any(received("turn/interrupt")(e) for e in events), events
+    # A turn that starts after drift is interrupted, and its goal is paused.
+    call("drift", "thread/goal/set", {"threadId": "fixture", "objective": "drift then start"})
+    interrupt = read_until(received("turn/interrupt"))
+    assert interrupt["params"][1] == {"threadId": "fixture", "turnId": "self-started"}, interrupt
+    pause = read_until(received("thread/goal/set"))
+    assert pause["params"][1] == paused, pause
     state_file.write_text("trusted")
     hook_file = root / ".codex" / "hooks.json"
     original = hook_file.read_bytes()
