@@ -24,6 +24,8 @@ Transport canonical hooks into other coding harnesses.
 - Tests cover derivation, dispatch, sessions, root resolution, and installer layout. Shared derivation has its own test file.
 - opencode uses `.opencode/plugins/apexyard.ts` as a shim. Code lives beside the discovery directory.
 - pi uses one extension directory with `index.ts`. Flat helper copies can break discovery.
+- `bin/sync-t3-adapter.sh` prepares T3 worktrees. `t3/codex_hook_readiness.py` checks native Codex hook trust. `t3/codex-governed` requires it before each turn.
+- `dispatch-bash.sh --shell-alias-only` guards structured T3 calls that the provider sends to the wildcard hook.
 - `agy/agy-hook.sh` emits ask or deny. It does not emit allow or automatic approval.
 - Read-tool mappings have runtime-specific limits. Do not invent a payload for an unverified tool.
 - The opencode README has a stale pi comparison. Current pi code and README describe settings-derived gates.

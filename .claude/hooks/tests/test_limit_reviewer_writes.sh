@@ -283,6 +283,23 @@ for agent in code-reviewer security-reviewer; do
   if [ "$blocked" -eq 1 ]; then ok "$agent: the Write-channel hooks block a settings.json write"; else bad "$agent: no Write-channel hook blocked a settings.json write"; fi
 done
 
+# Codex sends a patch envelope with no file_path (me2resh/apexyard#2343).
+review_patch() {
+  local input
+  input=$(jq -cn --arg cwd "$FULL" --arg patch "$1" \
+    '{agent_type:"code-reviewer",session_id:"s1",cwd:$cwd,tool_name:"apply_patch",tool_input:{command:$patch}}')
+  (cd "$FULL" && printf '%s' "$input" | CLAUDE_CODE_SESSION_ID=s1 /bin/bash .claude/hooks/limit-reviewer-writes.sh >/dev/null 2>&1)
+}
+review_patch "$(printf '*** Begin Patch\n*** Add File: %s\n+Review body\n*** End Patch\n' "$FULL_BODY")"
+rc=$?
+if [ "$rc" -eq 0 ]; then ok "Codex reviewer patch can add the sanctioned review body"; else bad "Codex reviewer patch could not add the review body (rc=$rc)"; fi
+review_patch "$(printf '*** Begin Patch\n*** Add File: %s\n+Review body\n*** Add File: %s\n+Outside\n*** End Patch\n' "$FULL_BODY" "$FULL/docs/escape.md")"
+rc=$?
+if [ "$rc" -eq 2 ]; then ok "Codex reviewer patch blocks a second target outside the review folder"; else bad "Codex reviewer patch accepted a second outside target (rc=$rc)"; fi
+review_patch "$(printf '*** Begin Patch\n*** Add File: %s\n+No end marker\n' "$FULL_BODY")"
+rc=$?
+if [ "$rc" -eq 2 ]; then ok "Codex reviewer patch blocks a malformed envelope"; else bad "Codex reviewer patch accepted a malformed envelope (rc=$rc)"; fi
+
 # The reviewer posts the body by path and writes its marker in Bash.
 for cmd in ". .claude/hooks/_lib-tracker.sh; tracker_review_submit me2resh/apexyard 42 comment $FULL_BODY" \
            "review_write_rex_approved $FULL_BODY 0123456789abcdef0123456789abcdef01234567 $FULL/.claude/session/reviews/me2resh__apexyard__42-rex.approved"; do

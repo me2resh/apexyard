@@ -47,6 +47,8 @@ paths:
     owner: adopter
   - glob: ".mcp.json"
     owner: adopter
+  - glob: "t3.json"
+    owner: adopter
   - glob: "projects/README.md"
     owner: framework
   - glob: "projects/**"

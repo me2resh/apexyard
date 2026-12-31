@@ -101,6 +101,15 @@ A leftover full adapter in `~/.cursor/hooks.json` can fail-closed-block every Sh
 
 The `cursor-agent` CLI ignores `hooks.json`. It is not covered by this overlay.
 
+### T3 Code overlay
+
+T3 Code uses the selected provider's ApexYard hooks. For Codex development, generate the setup action with `bash bin/sync-t3-adapter.sh --with-codex` and import it under **Settings → Projects → Actions**. Select the [governed Codex provider](docs/harnesses/t3-code.md) to enforce hook readiness on every turn.
+
+- Before editing, verify hook trust in the target checkout with `bash bin/sync-t3-adapter.sh --check-codex-hooks` using the T3 provider's Codex configuration. Run the normal [workflow gates](.claude/rules/workflow-gates.md), including `/start-ticket`.
+- Use ApexYard's ticket, review, and merge commands. When the provider sends a structured T3 MCP call to the wildcard hook, the hook blocks PR mutations, ticket state changes, delegation, and automation.
+- Keep one ticket per PR/worktree. Use an independent reviewer context with verified hooks.
+- Under `agy`, [the adapter keeps T3 MCP calls blocked](docs/agdr/AgDR-0325-agy-harness-adapter.md). See the [T3 Code guide](docs/harnesses/t3-code.md) for trust checks, setup limits, and Workflow templates.
+
 ---
 
 ## Framework repo orientation (contributing to apexyard's own source)

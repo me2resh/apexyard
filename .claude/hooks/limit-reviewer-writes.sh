@@ -127,6 +127,14 @@ lrw_roots() {
 }
 
 TOOL=$(printf '%s' "$INPUT" | jq -r '.tool_name // empty' 2>/dev/null || true)
+# Native Codex supplies a patch envelope instead of a file_path. Reuse the
+# patch dispatcher so every target runs the same Write checks (#2343).
+if [ "$TOOL" = apply_patch ]; then
+  bash "$HOOK_DIR/dispatch-apply-patch.sh" <<<"$INPUT"
+  rc=$?
+  [ "$rc" -eq 0 ] || lrw_block "apply_patch did not pass the review-body write checks."
+  exit 0
+fi
 TARGET=$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' 2>/dev/null || true)
 BODY_HINT="<ops-root>/.claude/session/reviews/bodies/"
 [ -n "$HOOK_ROOT" ] && BODY_HINT="$HOOK_ROOT/.claude/session/reviews/bodies/"
