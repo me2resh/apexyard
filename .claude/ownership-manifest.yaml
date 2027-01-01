@@ -128,6 +128,11 @@ paths:
   # gate off.
   - glob: ".claude/settings.json"
     owner: shared
+  # The quality-budgets policy and its recorded-debt baseline (AgDR-0352).
+  - glob: ".claude/quality-budgets.json"
+    owner: framework
+  - glob: ".claude/quality-budgets-baseline.json"
+    owner: framework
     security: true
   - glob: "handbooks/**"
     owner: shared

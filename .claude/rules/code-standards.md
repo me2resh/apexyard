@@ -2,6 +2,11 @@
 
 These are sensible defaults for a TypeScript-leaning team. Adjust to fit your stack. The principles transfer.
 
+> The size and shape floor of this file is mechanical: enforced by
+> `bin/quality-gate.py` and `.claude/hooks/check-quality-budgets.sh`.
+> See `.claude/rules/quality-budgets.md` for the budgets, the baseline,
+> and the escape hatch.
+
 ## TypeScript
 
 - Strict mode **must** be enabled in all projects

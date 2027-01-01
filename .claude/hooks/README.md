@@ -275,6 +275,16 @@ The hook skips **interactive commits (no `-m` / `-F`)**: accepted gap, matches s
 
 **Enforces:** `.claude/rules/git-conventions.md § "Commit Message Format"`: was prose-only.
 
+### 11. Quality budgets: `check-quality-budgets.sh`
+
+**Event:** `PostToolUse` on `Write | Edit | MultiEdit | NotebookEdit`.
+
+**What it does:** re-checks the written file against the mechanical quality budgets in `bin/quality-gate.py`. The budgets: file at most 1,000 non-blank lines, function at most 80, nesting at most 5, params at most 5. Nested ternaries, empty catches, eval and debug leftovers are errors too. The budgets and the baseline live in the repository being edited (`.claude/quality-budgets.json` and `.claude/quality-budgets-baseline.json`), resolved from the file's own git root. The same hook therefore covers the framework fork and every managed project. The baseline records existing counts per file and rule, and the hook nudges (exit 2) only when the write adds violations above the recorded count. When python3 is missing, the hook degrades open with a stderr note. Quality feedback is not governance. CI remains the hard enforcement: `.github/workflows/quality-budgets.yml` runs the gate plus the `--check-baseline` ratchet. See [AgDR-0352](../../docs/agdr/AgDR-0352-mechanical-quality-budgets.md).
+
+**Enforces:** the size and shape floor of `.claude/rules/code-standards.md`, mechanically. The rule file is `.claude/rules/quality-budgets.md`.
+
+**Unblock:** fix the violations, or add an inline `apexyard: allow <rule>` comment with a reason (counted: more than 10 per file is `allow-abuse`). Shrink the baseline only when counts fall, in the same change.
+
 ## PWD-vs-command-context distinction
 
 The harness's `$PWD` at hook-invocation time is whatever directory the parent
