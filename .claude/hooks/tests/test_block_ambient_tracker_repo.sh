@@ -146,6 +146,66 @@ case "$multi_msg" in
   *"multiple repositories"*) echo "PASS: the multiple-repository message is restored"; PASS=$((PASS + 1)) ;;
   *) echo "FAIL: the multiple-repository message is missing: $multi_msg" >&2; FAIL=$((FAIL + 1)) ;;
 esac
+# #2307: an uppercase assignment makes the scrubber return the raw text. A
+# plain `echo` or `printf` label in it is still text, not a command.
+wt=$'WT="/tmp/wt"\n'
+ok_view='gh pr view 42 --repo owner/project-a --json title'
+run_case '#2307 label before a command with a repository is allowed' 0 \
+  "${wt}echo \"== gh pr view\"; $ok_view" "$multiple"
+run_case '#2307 single-quoted label is allowed' 0 \
+  "${wt}echo '== gh pr view'; $ok_view" "$multiple"
+run_case '#2307 printf label with a format is allowed' 0 \
+  "${wt}printf '%s\\n' \"== gh pr view\"; $ok_view" "$multiple"
+run_case '#2307 labels joined with && and || are allowed' 0 \
+  "${wt}echo \"== gh pr view\" && $ok_view || echo 'gh pr view failed'" "$multiple"
+run_case '#2307 label on each line is allowed' 0 \
+  "${wt}echo \"== gh pr view\"
+$ok_view
+echo '== gh issue list'
+gh issue list -R owner/project-b" "$multiple"
+run_case '#2307 label after a closed command substitution is allowed' 0 \
+  "${wt}V=\$($ok_view); echo \"== gh pr view\"; git status" "$multiple"
+# The output of these labels can run, or the text is no label at all.
+for label_form in \
+  'echo "gh issue view 42" | bash' \
+  'echo "gh issue view 42" |& bash' \
+  'echo "== gh pr view"; gh pr view 42' \
+  'echo "== gh pr view" && gh pr view 42' \
+  'echo "$(gh pr view 42)"' \
+  'echo `gh pr view 42`' \
+  'echo == ; gh pr view 42' \
+  'echo "gh issue view 42" > /tmp/x; bash /tmp/x' \
+  'echo "gh issue view 42' \
+  'echo "; gh pr view 42; echo "' \
+  'FOO=bar echo "gh issue view 42"' \
+  'printf -v cmd "gh issue view 42"; $cmd' \
+  '{ echo a; echo "gh issue view 42"; } | bash' \
+  '(echo a; echo "gh issue view 42") | bash' \
+  'bash <(echo a; echo "gh issue view 42")' \
+  'x=$(echo a; echo "gh issue view 42"); $x' \
+  'for i in 1 2; do date; echo "gh issue view 42"; done | bash' \
+  'echo() { bash -c "$*"; }; echo "gh issue view 42"' \
+  $'env "A=\necho " gh pr view 42 "x"'; do
+  run_case "#2307 stays blocked: $label_form" 2 "${wt}$label_form" "$multiple"
+done
+label_msg=$(cd "$multiple" && printf '%s' "${wt}echo \"== gh pr view\"; gh pr view 42" \
+  | jq -Rs '{tool_input: {command: .}}' | "$HOOK" 2>&1 >/dev/null)
+case "$label_msg" in
+  *'Part without a repository: gh pr view 42') echo "PASS: #2307 the message names the part"; PASS=$((PASS + 1)) ;;
+  *) echo "FAIL: #2307 the message does not name the part: $label_msg" >&2; FAIL=$((FAIL + 1)) ;;
+esac
+label_msg=$(cd "$multiple" && printf 'gh pr list --title "\033[31m%0200d"' 0 \
+  | jq -Rs '{tool_input: {command: .}}' | "$HOOK" 2>&1 >/dev/null | tail -1)
+case "$label_msg" in
+  *[[:cntrl:]]*) echo "FAIL: #2307 the message holds a control character" >&2; FAIL=$((FAIL + 1)) ;;
+  'Part without a repository: gh pr list'*)
+    if [ "${#label_msg}" -le 107 ]; then
+      echo "PASS: #2307 the message cuts a long part"; PASS=$((PASS + 1))
+    else
+      echo "FAIL: #2307 the part is too long: ${#label_msg}" >&2; FAIL=$((FAIL + 1))
+    fi ;;
+  *) echo "FAIL: #2307 the last line does not name the part: $label_msg" >&2; FAIL=$((FAIL + 1)) ;;
+esac
 run_case 'repository flag on a continued line is explicit' 0 \
   "$(printf 'gh issue view 42 \\\n  --repo owner/project-a')" "$multiple"
 run_case 'short repository flag on a continued line is explicit' 0 \

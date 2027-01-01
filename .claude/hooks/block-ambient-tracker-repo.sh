@@ -314,23 +314,93 @@ fi
 # segment. No flag can be trusted there, so any tracker command counts as
 # unqualified (#1503, review of PR #1511). Put such a command on one line,
 # or remove the skip token, to pass with an explicit repository.
-unqualified=0
-if [ "$JOIN_UNMODELLED" -eq 1 ]; then
-  unqualified=1
-else
+
+# Print the first part of $1 that holds a tracker command and no repository.
+# Return 1 when there is no such part.
+_batr_unqualified_part() {
+  local segment options
+  # One sed and one grep pick the parts with a tracker command, so a command
+  # with thousands of parts stays fast. The byte locale keeps both tools from
+  # stopping at a byte that is not valid UTF-8.
   while IFS= read -r segment; do
-    segment="${segment%%#*}"
     # A standalone `--` ends GitHub CLI option parsing. Ignore any repo-like
     # token after it; only flags before that boundary can authorize the call.
     options="$(printf '%s' "$segment" | sed -E 's/[[:space:]]--([[:space:]].*)?$//')"
-    if printf '%s' "$segment" | LC_ALL=C grep -qE "$TRACKER_PATTERN" \
-      && ! printf '%s' "$options" | grep -qE '(^|[[:space:]])(--repo|-R)(=|[[:space:]])'; then
-      unqualified=1
-      break
+    if ! printf '%s' "$options" | grep -qE '(^|[[:space:]])(--repo|-R)(=|[[:space:]])'; then
+      printf '%s' "$segment"
+      return 0
     fi
-  done < <(printf '%s\n' "$SCAN_COMMAND" | tr ';|&()' '\n')
+  done < <(printf '%s\n' "$1" | LC_ALL=C tr ';|&()' '\n' | LC_ALL=C sed 's/#.*//' | LC_ALL=C grep -E "$TRACKER_PATTERN")
+  return 1
+}
+
+# Read a command on stdin. Print its parts, one on each line, without the
+# plain labels (#2307). A label is an `echo` or `printf` whose words are plain
+# or closed in quotes, with nothing that the shell expands. Its output goes to
+# the terminal: no pipe or redirection follows, and it is not in parentheses.
+# Return 1 when the command has a block or a loop, whose output can go to a
+# pipe, or when the quotes do not close. The caller then keeps its verdict.
+_batr_without_labels() {
+  LC_ALL=C awk '
+    BEGIN {
+      SQ = "\047"; DQ = "\""
+      word = "[A-Za-z0-9_.,:=+/@%-]"
+      dquoted = "\"[^\"$`\\\\]*\""
+      squoted = "\047[^\047]*\047"
+      label = "^[ \t]*(echo|printf)([ \t]+(" word "|" dquoted "|" squoted ")+)*[ \t]*$"
+      block = "^[ \t]*([{}]|(if|then|elif|else|fi|for|while|until|do|done|case|esac|select|function|coproc)([ \t]|$))"
+    }
+    # Carry the open quote over one part. Only quotes and backslashes count,
+    # so the rest shrinks to one letter first.
+    function read_quotes(part,    i, c, n) {
+      gsub(/[^"\047\\]+/, "x", part)
+      n = length(part)
+      for (i = 1; i <= n; i++) {
+        c = substr(part, i, 1)
+        if (quote == SQ) { if (c == SQ) quote = ""; continue }
+        if (c == "\\") { i++; continue }
+        if (c == DQ) quote = (quote == DQ) ? "" : DQ
+        else if (c == SQ && quote == "") quote = SQ
+      }
+    }
+    index($0, "\001") { bad = 1 }
+    {
+      line = $0
+      gsub(/[;|&()]/, "\001&\001", line)
+      n = split(line, part, "\001")
+      # Odd elements hold text. Even elements hold the operator after it.
+      for (i = 1; i <= n; i += 2) {
+        before = quote
+        read_quotes(part[i])
+        if (before == "" && part[i] ~ block) bad = 1
+        op = (i < n) ? part[i + 1] : ""
+        double = (op == "&" || op == "|") && part[i + 2] == "" && part[i + 3] == op
+        if (!(before == "" && quote == "" && depth == 0 \
+          && (op == "" || op == ";" || double) \
+          && part[i] ~ label && part[i] !~ /^[ \t]*printf[ \t]+-v/)) kept[++count] = part[i]
+        if (quote == "" && op == "(") depth++
+        if (quote == "" && op == ")") depth--
+        if (depth < 0) bad = 1
+      }
+    }
+    END {
+      if (bad || quote != "") exit 1
+      for (i = 1; i <= count; i++) print kept[i]
+    }
+  '
+}
+
+unqualified_part=""
+if [ "$JOIN_UNMODELLED" -eq 0 ]; then
+  unqualified_part=$(_batr_unqualified_part "$SCAN_COMMAND") || exit 0
+  case "$SCAN_COMMAND" in
+    *echo*|*printf*)
+      if unlabelled=$(printf '%s\n' "$SCAN_COMMAND" | _batr_without_labels); then
+        unqualified_part=$(_batr_unqualified_part "$unlabelled") || exit 0
+      fi
+      ;;
+  esac
 fi
-[ "$unqualified" -eq 1 ] || exit 0
 
 if [ -f "$HOOK_DIR/_lib-ops-root.sh" ]; then
   # shellcheck source=/dev/null
@@ -430,5 +500,10 @@ if [ "$COUNT" -eq 1 ]; then
   echo "BLOCKED: tracker command has no explicit repository, but the active ticket targets $TARGET while this checkout resolves to ${ORIGIN_REPO:-no origin}. Add --repo $TARGET (or -R $TARGET)." >&2
 else
   echo "BLOCKED: tracker command has no explicit repository, and active tickets target multiple repositories. Add --repo <owner/repo> (or -R <owner/repo>)." >&2
+fi
+# Name the part, so the reader can see what the gate means (#2307).
+if [ -n "$unqualified_part" ]; then
+  printf 'Part without a repository: %s\n' \
+    "$(printf '%s' "$unqualified_part" | tr '[:cntrl:]' ' ' | sed 's/^ *//' | cut -c1-80)" >&2
 fi
 exit 2
