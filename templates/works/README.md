@@ -17,8 +17,19 @@ The launcher waits for `value.ready: true` before reporting desktop readiness.
 The Dockerfile installs dependencies and builds the application.
 The launcher overrides its entrypoint with `/bin/sh`.
 It runs registry `seed`, then registry `start`, inside the image's working directory.
-For the desktop reference, set `start` to `xvfb-run -a tauri-driver --host 0.0.0.0 --port 4444`.
+For the desktop reference, use this `start`:
+
+```yaml
+start: "xvfb-run -a sh -c 'tauri-driver --port 4446 & exec socat TCP-LISTEN:4444,fork,reuseaddr TCP:127.0.0.1:4446'"
+```
+
+`tauri-driver` listens on `127.0.0.1` only and has no option for another address.
+`socat` brings the published port to it.
 The driver starts the application when Salim creates a session.
+
+The image build counts toward `run_timeout_seconds`, which defaults to 1800.
+The live run built the image in about 5 minutes.
+Set a higher limit for a larger application.
 
 ## Known network risk
 
@@ -64,27 +75,50 @@ It records method, URL, and response status for fetch and XMLHttpRequest calls.
 It retains at most 1000 records and records no request bodies.
 `requests` reads those records through another fixed script.
 Reinstall the watcher after a page reload.
+The client has no reload verb. Use `end` and a new `session` to start the application again.
 No verb accepts caller-supplied JavaScript.
-Native IPC can bypass the watcher.
+Native IPC can bypass the watcher in some shells and versions. See [Live verification](#live-verification).
 Use visible changes or saved values after reload as effect evidence for native IPC.
 
-## Live verification handoff
+## Live verification
 
-The reference images have no live verification from the slice 4 build sandbox.
-The orchestrator must run the following checks before claiming AC2 or the live-run criterion.
+Both kinds passed a live run on 1 January 2027 (me2resh/apexyard#2238).
+Salim gave the verdict `WORKS` for each run.
 
-1. Build a sandbox desktop project at the approved PR head.
+| Run | Result |
+|---|---|
+| Fork PR on a practice web project, in the container, with host Playwright on the loopback port | `WORKS` |
+| Practice Tauri app, in the container, with `bin/apexyard-wd` on the WebDriver bridge | `WORKS` |
+
+The desktop run used this recipe and these versions:
+
+| Part | Version |
+|---|---|
+| Base image `rust:bookworm` | Debian 12.15 on arm64, rustc 1.101.0 |
+| `tauri-driver` | 2.2.0 |
+| `webkit2gtk-driver` and `libwebkit2gtk-4.1` | 2.50.6 |
+| Xvfb | 21.1.7 |
+| `socat` | 1.7.4.4 |
+| Tauri and wry | 2.13.1 and 0.58.3 |
+
+The native IPC call of the app appeared in `requests`:
+
+```json
+[{"status": 200, "method": "POST", "url": "ipc://localhost/save_name"}]
+```
+
+The evidence covers this app and these versions only.
+The run did not cover an amd64 host.
+
+Repeat the desktop run after a change of the recipe or of the driver:
+
+1. Build a practice desktop project at the approved PR head.
 2. Start its Linux WebDriver bridge with the launcher.
 3. Create a session with the built application path.
 4. Capture source, text, and a screenshot through the client.
 5. Install request monitoring before operating a control that uses native IPC.
 6. Record whether that IPC call appears in `requests`.
-7. Verify its effect through a visible change or a saved value after reload.
+7. Verify its effect through a visible change or a saved value after a new session.
 8. End the session and stop the launcher.
 9. Confirm that the container and image no longer exist.
-10. Run a fork PR on a sandbox web project through the launcher.
-11. Use host Playwright on the published loopback app port.
-12. Record scenario results and the resulting `WORKS` or `FAIL` verdict at that SHA.
-
-Record shell, driver, engine, and image versions with the evidence.
-A stub test cannot resolve the WebDriver compatibility or native IPC evidence gaps.
+10. Record shell, driver, engine, and image versions with the evidence.
