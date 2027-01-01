@@ -70,5 +70,5 @@ work on a brownfield tree and the ratchet must be mechanical.
 ## Artifacts
 
 - Feature issue: me2resh/apexyard#2346
-- Pull request: the branch feature/GH-2346-quality-budgets (linked in the issue)
+- Pull request: me2resh/apexyard#2347
 - `.claude/rules/quality-budgets.md`
