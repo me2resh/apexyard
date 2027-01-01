@@ -1569,7 +1569,7 @@ assert d["unsupported_only"] is True
 assert d["ecosystems"] == []
 assert d["findings"] == []
 assert d["severity_totals"] == {"Critical": 0, "High": 0, "Medium": 0, "Low": 0, "Unknown": 0}
-assert d["helper_revision"] == "5"
+assert d["helper_revision"] == "6"
 rows = {(item["path"], item["ecosystem"]) for item in d["not_scanned"]}
 assert rows == {("App.csproj", "nuget"), ("libman.json", "libman")}, rows
 assert all(item["reason"] for item in d["not_scanned"])
@@ -1616,7 +1616,7 @@ md = open(sys.argv[3], encoding="utf-8").read()
 assert int(sys.argv[2]) == d["exit_code"] == 0
 assert d["unsupported_only"] is False
 assert d["ecosystems"] == ["npm"]
-assert d["helper_revision"] == "5"
+assert d["helper_revision"] == "6"
 assert d["findings"] == []
 npm = next(s for s in d["dependency_sets"] if s["ecosystem"] == "npm")
 assert npm["coverage"] == npm["check_status"] == "complete"
@@ -1688,7 +1688,7 @@ spec = importlib.util.spec_from_file_location("dep_audit_1744", os.environ["HELP
 mod = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = mod
 spec.loader.exec_module(mod)
-assert mod.HELPER_REVISION == "5"
+assert mod.HELPER_REVISION == "6"
 expected = (
     ("*.csproj", "nuget"),
     ("*.fsproj", "nuget"),
@@ -1719,13 +1719,15 @@ else
 fi
 
 if grep -qF 'not_scanned' "$FIXED_SKILL" \
-  && grep -qF 'The current helper revision is 5.' "$FIXED_SKILL" \
-  && grep -qF 'Helper revision 5' "$FIXED_PIPELINE" \
-  && grep -qF 'The framework helper revision is 5.' "$SRC_ROOT/golden-paths/pipelines/README.md" \
+  && grep -qF 'The current helper revision is 6.' "$FIXED_SKILL" \
+  && grep -qF 'Helper revision 6' "$FIXED_PIPELINE" \
+  && grep -qF 'The framework helper revision is 6.' "$SRC_ROOT/golden-paths/pipelines/README.md" \
+  && grep -qF 'The helper revision for this contract is 6.' "$SRC_ROOT/.claude/agents/dependency-auditor.md" \
+  && grep -qF 'The current helper revision is 6.' "$FIXED_DESIGN" \
   && grep -qF 'not_scanned' "$FIXED_DESIGN"; then
-  pass "GH1744-revision-5-pinned-in-docs"
+  pass "GH1744-revision-6-pinned-in-docs"
 else
-  fail "GH1744-revision-5-pinned-in-docs" "skill, workflow, README, or design missing revision 5"
+  fail "GH1744-revision-6-pinned-in-docs" "skill, agent, workflow, README, or design missing revision 6"
 fi
 
 if python3 - "$FIXED_PIPELINE" <<'PY'
@@ -1786,6 +1788,183 @@ then
 else
   fail "GH2086-http-package-pins-and-url-dependencies" "requirement classification changed"
 fi
+
+# GH2312: a pnpm project gets `pnpm audit`, and no gap looks clean. The stub
+# answers as pnpm 9.15 and 12.29 do. No network and no real pnpm.
+cat > "$SB/gh2312.py" <<'PYTEST'
+import importlib.util, json, os, subprocess, sys
+from pathlib import Path
+
+helper, sandbox = sys.argv[1], Path(sys.argv[2]).resolve() / "gh2312"
+for name in ("pnpm", "npm"):
+    (sandbox / name).mkdir(parents=True)
+(sandbox / "pnpm/pnpm").write_text(
+    '#!/bin/sh\n'
+    'printf "%s|%s|%s\\n" "$PWD" "$COREPACK_ENABLE_PROJECT_SPEC" "$*" >> "$STUB/calls"\n'
+    'cat "$STUB/answer"\necho "secret-in-stderr" >&2\nexit "$(cat "$STUB/code")"\n')
+(sandbox / "npm/npm").write_text(
+    '#!/bin/sh\nprintf "%s\\n" \'{"vulnerabilities":{},"metadata":{"vulnerabilities":{"total":0}}}\'\n')
+for name in ("pnpm/pnpm", "npm/npm"):
+    (sandbox / name).chmod(0o755)
+
+ZERO = {"info": 0, "low": 0, "moderate": 0, "high": 0, "critical": 0}
+ADVISORY = {"id": 1, "module_name": "minimist", "severity": "critical", "vulnerable_versions": "<1.2.6",
+            "github_advisory_id": "GHSA-xvch-5gv4-984h", "url": "https://example.com/a",
+            "findings": [{"version": "1.2.0", "paths": [".>minimist"]}]}
+CLEAN = {"advisories": {}, "metadata": {"vulnerabilities": ZERO}}
+FOUND = {"advisories": {"1": ADVISORY}, "metadata": {"vulnerabilities": {**ZERO, "critical": 1}}}
+LOCK = "lockfileVersion: '9.0'\n\nimporters:\n\n  .:\n    dependencies:\n      minimist:\n        version: 1.2.0\n"
+
+
+def run(name, files, answer=CLEAN, code=0, path=("pnpm",)):
+    """Write the project, run the helper, and return its exit code, report and pnpm calls."""
+    root = sandbox / name
+    stub = sandbox / (name + "-stub")
+    stub.mkdir()
+    (stub / "answer").write_text(answer if isinstance(answer, str) else json.dumps(answer))
+    (stub / "code").write_text(str(code))
+    for rel, text in files.items():
+        target = root / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text)
+    env = {**os.environ, "STUB": str(stub),
+           "PATH": ":".join([str(sandbox / p) for p in path] + ["/usr/bin", "/bin"])}
+    proc = subprocess.run([sys.executable, "-I", helper, str(root), "--ecosystem=npm"],
+                          capture_output=True, text=True, env=env)
+    calls = (stub / "calls").read_text().splitlines() if (stub / "calls").exists() else []
+    report = json.loads(proc.stdout)
+    sets = {s["directory"]: s for s in report["dependency_sets"]}
+    return proc.returncode, report, sets, calls, str(root)
+
+
+def case(name):
+    def wrap(check):
+        try:
+            check()
+            print(f"ok|{name}")
+        except Exception as exc:  # noqa: BLE001
+            print(f"bad|{name}|{type(exc).__name__}: {str(exc)[:200]}".replace("\n", " "))
+    return wrap
+
+
+PKG = '{"name":"demo","version":"1.0.0"}'
+
+
+@case("findings-name-pnpm")
+def _():
+    code, report, sets, calls, root = run("findings", {"package.json": PKG, "pnpm-lock.yaml": LOCK}, FOUND, 1)
+    assert code == 1 and sets["."]["runner"] == "pnpm" and sets["."]["coverage"] == "complete", sets
+    (found,) = report["findings"]
+    assert (found["package"], found["version"], found["severity"], found["advisory_id"], found["remediation"]) == (
+        "minimist", "1.2.0", "Critical", "GHSA-xvch-5gv4-984h", "pnpm update minimist"), found
+    (call,) = calls
+    where, corepack, args = call.split("|")
+    assert where == root and corepack == "0", call
+    assert args.startswith("audit --json ") and "--config.ignore-pnpmfile=true" in args, call
+
+
+@case("clean-project")
+def _():
+    code, report, sets, _calls, _root = run("clean", {"package.json": PKG, "pnpm-lock.yaml": LOCK})
+    assert code == 0 and sets["."]["coverage"] == "complete" and not sets["."]["coverage_reason"], sets
+
+
+BROKEN = {
+    "error-answer": ({"error": {"code": "ERR_PNPM_AUDIT_NO_LOCKFILE", "message": "none"}}, 1, "ERR_PNPM_AUDIT_NO_LOCKFILE"),
+    "malformed-answer": ("not json", 0, "malformed"),
+    "empty-answer": ("", 0, "missing advisories"),
+    "npm-form-answer": ({"vulnerabilities": {}, "metadata": {}}, 0, "missing advisories"),
+    "wrong-advisory-type": ({"advisories": {"1": "x"}, "metadata": {"vulnerabilities": ZERO}}, 0, "not an object"),
+    "no-totals": ({"advisories": {}, "metadata": {}}, 0, "totals"),
+    "exit-1-without-advisory": (CLEAN, 1, "exit 1"),
+    "exit-2": (CLEAN, 2, "exit 2"),
+}
+for label, (answer, status, reason) in BROKEN.items():
+    @case(label + "-fails")
+    def _():
+        code, report, sets, _calls, _root = run(label, {"package.json": PKG, "pnpm-lock.yaml": LOCK}, answer, status)
+        assert code == 3 and sets["."]["coverage"] == "failed" and reason in sets["."]["coverage_reason"], (code, sets)
+        assert "secret-in-stderr" not in json.dumps(report), report
+
+
+@case("missing-pnpm-fails")
+def _():
+    code, _report, sets, _calls, _root = run("missing", {"package.json": PKG, "pnpm-lock.yaml": LOCK}, path=())
+    assert code == 3 and sets["."]["coverage_reason"] == "pnpm not found", (code, sets)
+
+
+@case("ignored-advisories-are-counted")
+def _():
+    answer = {"advisories": {}, "metadata": {"vulnerabilities": {**ZERO, "critical": 2}}}
+    _code, report, sets, _calls, _root = run("ignored", {"package.json": PKG, "pnpm-lock.yaml": LOCK}, answer)
+    assert "ignores 2 advisories" in sets["."]["coverage_reason"], sets
+    assert any("ignores 2 advisories" in note for note in report["notes"]), report["notes"]
+
+
+WORKSPACE = {"package.json": PKG, "packages/a/package.json": PKG,
+             "pnpm-lock.yaml": LOCK + "\n  packages/a: {}\n\npackages:\n\n  examples/b: {}\n"}
+
+
+@case("workspace-runs-once")
+def _():
+    code, _report, sets, calls, root = run("workspace", WORKSPACE)
+    assert code == 0 and [c.split("|")[0] for c in calls] == [root], (code, calls)
+    assert sets["packages/a"]["coverage"] == "not_applicable" and "covers" in sets["packages/a"]["coverage_reason"], sets
+    assert set(sets["."]["manifests"]) == {"package.json", "packages/a/package.json"}, sets
+
+
+@case("package-outside-the-lock-is-a-gap")
+def _():
+    code, _report, sets, calls, root = run("outside", {**WORKSPACE, "examples/b/package.json": PKG})
+    assert code == 3 and [c.split("|")[0] for c in calls] == [root], (code, calls)
+    gap = sets["examples/b"]
+    assert gap["coverage"] == "failed" and "does not list this package" in gap["coverage_reason"], gap
+
+
+@case("both-locks-keep-npm")
+def _():
+    code, _report, sets, calls, _root = run(
+        "both", {"package.json": PKG, "package-lock.json": '{"lockfileVersion":3}', "pnpm-lock.yaml": LOCK}, path=("npm", "pnpm"))
+    assert code == 0 and not calls and sets["."]["runner"] == "npm", (code, calls, sets)
+    assert "pnpm-lock.yaml" in sets["."]["coverage_reason"], sets
+
+
+for manager, lock in (("yarn", "yarn.lock"), ("bun", "bun.lock"), ("bun", "bun.lockb")):
+    @case(lock + "-is-not-supported")
+    def _():
+        code, _report, sets, _calls, _root = run("lock-" + lock, {"package.json": PKG, lock: "x"}, path=("npm",))
+        assert code == 3 and sets["."]["coverage_reason"] == f"{manager} is not supported", (code, sets)
+
+
+@case("lock-file-package-list")
+def _():
+    spec = importlib.util.spec_from_file_location("dep_audit_2312", helper)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    root = sandbox / "list"
+    root.mkdir()
+    lock = root / "pnpm-lock.yaml"
+    for text, expected in (
+        ("importers:\n\n  .:\n    dependencies: {}\n  'packages/@x/a':\n    x: 1\n  packages/b: {}\npackages:\n  c: {}\n",
+         {".", "packages/@x/a", "packages/b"}),
+        ("importers:\r\n  .:\r\n    a: 1\r\n  packages/b:\r\n    a: 1\r\n", {".", "packages/b"}),
+        ("importers:\n  .:\n    a: 1\n---\nlockfileVersion: '9.0'\nimporters:\n  packages/b:\n    a: 1\n", {".", "packages/b"}),
+        ("lockfileVersion: 5.4\ndependencies:\n  a: 1\n", set()),
+    ):
+        lock.write_bytes(text.encode())
+        assert mod.pnpm_lock_importers(root, lock) == expected, (text, mod.pnpm_lock_importers(root, lock))
+PYTEST
+gh2312_results=$(python3 -I "$SB/gh2312.py" "$HELPER" "$SB" 2>"$SB/gh2312.err") || true
+if [ -z "$gh2312_results" ]; then
+  fail "GH2312-pnpm" "the cases did not run: $(tail -c 300 "$SB/gh2312.err")"
+fi
+while IFS='|' read -r result name message; do
+  case "$result" in
+    ok) pass "GH2312-$name" ;;
+    bad) fail "GH2312-$name" "$message" ;;
+  esac
+done <<<"$gh2312_results"
 
 echo ""
 echo "----------------------------------------"

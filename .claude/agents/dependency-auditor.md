@@ -53,7 +53,7 @@ Run an audit when:
 
 ```
 1. Identify projects with npm and/or Python manifests
-2. Run the shared helper (npm audit + pip-audit/OSV as selected)
+2. Run the shared helper (npm audit or pnpm audit + pip-audit/OSV as selected)
 3. Check for outdated packages per ecosystem
 4. Verify license compliance with the SPDX lists below
 5. Generate one consolidated report with per-ecosystem sections
@@ -71,7 +71,7 @@ The caller gives no `--ecosystem` filter.
 A Critical finding still exits 1.
 Every other case keeps the normal exit code.
 Keep the list, the Not scanned section, and the coverage note.
-The helper revision for this contract is 4.
+The helper revision for this contract is 6.
 
 ## Audit Checks
 
@@ -191,6 +191,7 @@ Check for:
 - **Affected**: {project paths}
 
 For npm packages the fix line is `npm update {package}`.
+For pnpm packages the fix line is `pnpm update {package}`.
 For Python packages recommend the project's lockfile workflow.
 Never print `npm update` for a PyPI package.
 
@@ -244,6 +245,7 @@ Affected projects:
 
 Fix:
 {for npm: npm update {package}}
+{for pnpm: pnpm update {package}}
 {for python: update via the project lockfile workflow (pip / poetry / uv / pipenv). Do not run npm update.}
 
 References:

@@ -3,6 +3,9 @@
 # Also copy golden-paths/pipelines/scripts/dependency-audit.py and
 # dependency-audit-tools.requirements.txt to .github/scripts/ (same revision).
 # Refresh when the framework helper_revision advances. See pipelines/README.md.
+# Helper revision 6 runs pnpm audit when the lock file is pnpm-lock.yaml.
+# The npm job of this workflow expects an npm lock file in the root folder.
+# Run the helper directly for a pnpm project.
 # Helper revision 5 records known unsupported manifests in not_scanned.
 # The helper exits 3 for those files only when both conditions are true.
 # No npm or Python dependency set was selected for checks.

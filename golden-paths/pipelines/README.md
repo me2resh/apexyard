@@ -102,6 +102,7 @@ cp ~/apexyard/golden-paths/pipelines/ci.yml .github/workflows/
 
 - Shared helper: `scripts/dependency-audit.py` (copy to `.github/scripts/dependency-audit.py`)
 - npm: `npm audit`, outdated checks, licence metadata from an `--ignore-scripts` install
+- pnpm: run the helper directly or use `/audit-deps`. The npm job of this workflow expects an npm lock file in the root folder.
 - Python: data-only inventory from locks / exact pins. Prefer `pip-audit==2.10.0` (`-s osv --no-deps --disable-pip`). Fall back to OSV when the trusted scanner is absent. Licence and outdated checks use version-specific PyPI metadata.
 - Severity totals include Critical, High, Medium, Low, and Unknown
 - Unknown licence metadata is pending review (not banned). It still blocks clearance.
@@ -116,7 +117,7 @@ cp golden-paths/pipelines/scripts/dependency-audit-tools.requirements.txt .githu
 # Optional metadata companion (not required by the workflow install step):
 # cp golden-paths/pipelines/scripts/dependency-audit-tools.lock.json .github/scripts/
 # Compare helper_revision in the JSON report when refreshing after a framework upgrade.
-# The framework helper revision is 5.
+# The framework helper revision is 6.
 # dependency-audit-tools.requirements.txt is a hashed lock (#1478, AgDR-0194).
 # Regenerate it after changing a pin with the command below.
 ```
