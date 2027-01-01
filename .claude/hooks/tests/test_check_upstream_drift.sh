@@ -171,6 +171,24 @@ case_squash_no_changelog() {
   rm -rf "$up" "$(dirname "$fk")"
 }
 
+# CASE 5b (#2345): the fork holds v1.1.0 without its tag, and only the
+# changelog heading shows it. Since v3.3.0 the headings have a `v`.
+# Args: label, changelog heading on the fork, expected pattern ("" = silent).
+case_changelog_heading() {
+  local label="$1" heading="$2" expected="$3"
+  local up; up=$(make_upstream)
+  local fk; fk=$(make_fork "$up")
+  (
+    cd "$fk" || exit 1
+    git checkout -q main
+    git reset -q --hard v1.0.0
+    printf '# Changelog\n\n%s\nrelease notes\n\n## [1.0.0]\nfirst release\n' "$heading" > CHANGELOG.md
+    git commit -q -am "chore: sync without the tag"
+  )
+  assert "$label" "$expected" "$(run_hook_from "$fk")"
+  rm -rf "$up" "$(dirname "$fk")"
+}
+
 # CASE 6: an installed pre-manifest Codex adapter has drifted (new framework
 # skills landed). The SessionStart hook must WARN about the drift but must
 # NEVER mutate the tree itself — reconciliation is owned exclusively by an
@@ -265,6 +283,13 @@ case_merge_commit_caught_up
 case_genuinely_behind
 case_fork_ahead
 case_squash_no_changelog
+case_changelog_heading "heading with a v → silent (#2345)" '## [v1.1.0] - 2026-04-19' ""
+case_changelog_heading "heading without a v → silent" '## [1.1.0] - 2026-04-19' ""
+case_changelog_heading "changelog without the new version → banner fires" '## [v1.0.5] - 2026-04-10' "v1.1.0 available"
+case_changelog_heading "pre-release of the new version → banner fires" '## [v1.1.0-rc1] - 2026-04-10' "v1.1.0 available"
+case_changelog_heading "longer version number → banner fires" '## [v11.1.0] - 2026-04-10' "v1.1.0 available"
+case_changelog_heading "a dot matches only a dot → banner fires" '## [1x1x0] - 2026-04-10' "v1.1.0 available"
+case_changelog_heading "version only in the text → banner fires" 'We plan [v1.1.0] next.' "v1.1.0 available"
 case_codex_bootstrap_warns_without_mutating
 case_codex_bootstrap_uninstalled_noop
 case_codex_bootstrap_failure_warns_without_blocking

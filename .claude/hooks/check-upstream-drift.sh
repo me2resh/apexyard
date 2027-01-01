@@ -102,13 +102,15 @@ fi
 # squash, so a `## [X.Y.Z]` heading on the fork's default branch is a
 # reliable secondary signal that the release was absorbed.
 #
-# Format expected (matches apexyard's CHANGELOG.md from v1.1.0 onward):
+# The heading has one of two forms. apexyard used the first form up to 3.2.0
+# and uses the second form since v3.3.0 (#2345):
 #   ## [1.1.0] — 2026-04-19
-# Tag input is `v1.1.0` — we strip the leading `v` before matching.
+#   ## [v3.3.0] — 2026-06-22
+# The tag can have a leading `v` too, so the function removes it and accepts
+# both forms. It compares the version as plain text. A dot matches only a dot,
+# and `[v1.1.0-rc1]` or `[v11.1.0]` does not count as v1.1.0.
 #
-# Tolerant of: missing CHANGELOG.md (returns 1 — proceed with banner),
-# different prefix conventions on the heading line, version-only matches
-# with surrounding `[`/`]` brackets.
+# A missing CHANGELOG.md returns 1, and the banner appears.
 #
 # See AgDR-0008 + apexyard#106.
 changelog_has_version() {
@@ -117,11 +119,11 @@ changelog_has_version() {
   # `git show <branch>:CHANGELOG.md` fetches the file at the branch tip
   # without affecting the working tree. Falls back silently if the file
   # doesn't exist on that branch.
-  if git show "${DEFAULT_BRANCH}:CHANGELOG.md" 2>/dev/null \
-       | grep -qE "^##[[:space:]]+\[${version}\]"; then
-    return 0
-  fi
-  return 1
+  git show "${DEFAULT_BRANCH}:CHANGELOG.md" 2>/dev/null \
+    | awk -v plain="[${version}]" -v prefixed="[v${version}]" '
+        /^##[ \t]/ && (index($2, plain) == 1 || index($2, prefixed) == 1) { found = 1; exit }
+        END { exit !found }
+      '
 }
 
 # ---------------------------------------------------------------------------
