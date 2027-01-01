@@ -48,7 +48,9 @@ an empty baseline:
    "exclude_globs":[]}
 
 Known gaps (documented, accepted): multi-line js signatures count only the
-closing line's params; go/sh get the shared line checks plus eval/TODO only.
+closing line's params. `.go` reuses the js scanner, so js-only patterns stay
+silent on Go syntax in practice. `.sh` gets the shared checks plus
+dangerous-eval only.
 """
 import fnmatch
 import json
@@ -513,7 +515,12 @@ def scan_targets(files, cfg, root):
 
 
 def new_violations(out, counts, baseline):
-    """Split findings into new (above baseline) and baselined. Returns details."""
+    """Split live violations into new (above baseline) and baselined.
+
+    Baselined counts min(live, allowed) per file and rule, so the printed
+    baselined + new always equals the live total. Pairs entirely inside the
+    baseline and pairs with a new share both contribute their allowed part.
+    """
     new_rules = {}
     for rel, rules in counts.items():
         allowed = baseline.get(rel, {})
@@ -527,9 +534,9 @@ def new_violations(out, counts, baseline):
         rel = text.split(":")[0]
         if rel in new_rules and rule in new_rules[rel]:
             new_details.append((no, rule, sev, text))
-    baselined = sum(live for rel, rules in counts.items()
-                    for rule, live in rules.items()
-                    if rel not in new_rules or rule not in new_rules[rel])
+    baselined = sum(min(live, baseline.get(rel, {}).get(rule, 0))
+                    for rel, rules in counts.items()
+                    for rule, live in rules.items())
     return new_rules, new_details, baselined
 
 
