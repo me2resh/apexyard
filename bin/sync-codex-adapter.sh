@@ -16,11 +16,12 @@ CHECK=0
 CLEAN=0
 RECONCILE_INSTALLED=0
 CHECK_INSTALLED=0
+CHECK_HOOKS=0
 TARGET_ROOT=""
 
 usage() {
   cat <<'USAGE'
-Usage: bin/sync-codex-adapter.sh [--check] [--clean] [--reconcile-installed] [--check-installed] [--root <path>]
+Usage: bin/sync-codex-adapter.sh [--check] [--clean] [--reconcile-installed] [--check-installed] [--check-hooks] [--root <path>]
 
 Generate Codex adapter files from .claude:
   .claude/skills   -> .agents/skills
@@ -40,6 +41,7 @@ Options:
                 adapter. Never writes; exits non-zero when the installed
                 adapter's generated files drift from what .claude would generate.
                 Silently exits 0 when no adapter is installed.
+  --check-hooks Read-only check of the generated hooks.json against .claude/settings.json.
   --root PATH   Repository root to use instead of this script's parent.
 
 Your own files stay. .codex/apexyard-adapter.json lists the generated files
@@ -56,6 +58,7 @@ while [ "$#" -gt 0 ]; do
     --clean) CLEAN=1 ;;
     --reconcile-installed) RECONCILE_INSTALLED=1 ;;
     --check-installed) CHECK_INSTALLED=1 ;;
+    --check-hooks) CHECK_HOOKS=1 ;;
     --root)
       [ "$#" -ge 2 ] || { echo "ERROR: --root requires a path" >&2; exit 2; }
       ROOT="$2"
@@ -144,6 +147,48 @@ if ! command -v jq >/dev/null 2>&1; then
   exit 1
 fi
 
+generate_hooks_json() {
+  jq '
+    def wrap_session:
+      .command = ("APEXYARD_CODEX_SESSION_HOOK=" + (.command | @sh) +
+        " bash -c " +
+        ("input=$(cat); sid=$(printf \"%s\" \"$input\" | jq -r \".session_id // empty | select(type == \\\"string\\\")\"); if [ -n \"$sid\" ]; then export APEXYARD_SESSION_ID=\"$sid\"; fi; printf \"%s\" \"$input\" | bash -c \"$APEXYARD_CODEX_SESSION_HOOK\"" | @sh));
+    def wrap_if_handler:
+      if has("if") then
+        (.if | capture("^(?<tool>[^()]+)\\((?<glob>.*)\\)$")) as $predicate
+        | .command = (
+            "APEXYARD_CODEX_HOOK_TOOL=" + ($predicate.tool | @sh) +
+            " APEXYARD_CODEX_HOOK_GLOB=" + ($predicate.glob | @sh) +
+            " APEXYARD_CODEX_ORIGINAL_HOOK=" + (.command | @sh) +
+            " bash -c " +
+            ("input=$(cat); tool=$(printf \"%s\" \"$input\" | jq -r \".tool_name // \\\"\\\"\"); cmd=$(printf \"%s\" \"$input\" | jq -r \".tool_input.command // \\\"\\\"\"); [ \"$tool\" = \"$APEXYARD_CODEX_HOOK_TOOL\" ] || exit 0; [[ \"$cmd\" == $APEXYARD_CODEX_HOOK_GLOB ]] || exit 0; printf \"%s\" \"$input\" | bash -c \"$APEXYARD_CODEX_ORIGINAL_HOOK\"" | @sh)
+          )
+        | del(.if)
+      else
+        del(.if)
+      end;
+
+    { hooks:
+      (.hooks
+       | with_entries(
+           .value |= map(
+             .hooks |= map(wrap_if_handler | wrap_session)
+           )
+         ))
+    }
+  ' "$CLAUDE_DIR/settings.json"
+}
+
+if [ "$CHECK_HOOKS" = 1 ]; then
+  expected="$(generate_hooks_json)"
+  installed="$TARGET_ROOT/.codex/hooks.json"
+  if [ ! -f "$installed" ] || ! cmp -s "$installed" - <<<"$expected"; then
+    echo "DRIFT: .codex/hooks.json is missing or differs from the generated ApexYard hooks." >&2
+    exit 1
+  fi
+  exit 0
+fi
+
 TMPDIR=$(mktemp -d "${TMPDIR:-/tmp}/codex-adapter.XXXXXX")
 trap 'rm -rf "$TMPDIR"' EXIT
 
@@ -192,38 +237,6 @@ copy_tree() {
   [ -d "$src" ] || return 0
   mkdir -p "$(dirname "$dst")"
   cp -R "$src" "$dst"
-}
-
-generate_hooks_json() {
-  jq '
-    def wrap_session:
-      .command = ("APEXYARD_CODEX_SESSION_HOOK=" + (.command | @sh) +
-        " bash -c " +
-        ("input=$(cat); sid=$(printf \"%s\" \"$input\" | jq -r \".session_id // empty | select(type == \\\"string\\\")\"); if [ -n \"$sid\" ]; then export APEXYARD_SESSION_ID=\"$sid\"; fi; printf \"%s\" \"$input\" | bash -c \"$APEXYARD_CODEX_SESSION_HOOK\"" | @sh));
-    def wrap_if_handler:
-      if has("if") then
-        (.if | capture("^(?<tool>[^()]+)\\((?<glob>.*)\\)$")) as $predicate
-        | .command = (
-            "APEXYARD_CODEX_HOOK_TOOL=" + ($predicate.tool | @sh) +
-            " APEXYARD_CODEX_HOOK_GLOB=" + ($predicate.glob | @sh) +
-            " APEXYARD_CODEX_ORIGINAL_HOOK=" + (.command | @sh) +
-            " bash -c " +
-            ("input=$(cat); tool=$(printf \"%s\" \"$input\" | jq -r \".tool_name // \\\"\\\"\"); cmd=$(printf \"%s\" \"$input\" | jq -r \".tool_input.command // \\\"\\\"\"); [ \"$tool\" = \"$APEXYARD_CODEX_HOOK_TOOL\" ] || exit 0; [[ \"$cmd\" == $APEXYARD_CODEX_HOOK_GLOB ]] || exit 0; printf \"%s\" \"$input\" | bash -c \"$APEXYARD_CODEX_ORIGINAL_HOOK\"" | @sh)
-          )
-        | del(.if)
-      else
-        del(.if)
-      end;
-
-    { hooks:
-      (.hooks
-       | with_entries(
-           .value |= map(
-             .hooks |= map(wrap_if_handler | wrap_session)
-           )
-         ))
-    }
-  ' "$CLAUDE_DIR/settings.json"
 }
 
 copy_tree "$CLAUDE_DIR/skills" "$OUT_AGENTS/skills"

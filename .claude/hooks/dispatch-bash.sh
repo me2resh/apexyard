@@ -28,7 +28,15 @@ INPUT=$(cat)
 if [ "${1:-}" = --shell-alias-only ]; then
   # shellcheck source=/dev/null
   . "$HOOK_DIR/_lib-fail-closed-json.sh" || exit 2
-  if printf '%s' "$INPUT" | jq -e '.tool_name == "apply_patch"' >/dev/null 2>&1; then
+  if ! tool_name=$(jq -r '.tool_name | strings' <<<"$INPUT" 2>/dev/null); then
+    if raw_payload_tool_matches "$INPUT" 'mcp__t3[-_]code([-_]direct)?__[^"]+'; then
+      printf '%s\n' 'BLOCKED: T3 Code tool payload could not be checked.' >&2
+      _dispatch_complete=1
+      exit 2
+    fi
+    tool_name=""
+  fi
+  if [ "$tool_name" = apply_patch ]; then
     bash "$HOOK_DIR/dispatch-apply-patch.sh" <<<"$INPUT" || _rc=$?
     if [ "$_rc" -ne 0 ] && [ "$_rc" -ne 2 ]; then
       printf 'BLOCKED: patch dispatcher exited %s instead of PASS.\n' "$_rc" >&2
@@ -37,8 +45,34 @@ if [ "${1:-}" = --shell-alias-only ]; then
     _dispatch_complete=1
     exit "$_rc"
   fi
-  if printf '%s' "$INPUT" | jq -e '.tool_name == "Bash"' >/dev/null 2>&1 \
-    || ! hook_is_shell_call "$INPUT"; then
+  # Structured T3 calls do not pass through Bash or its tracker/forge gates.
+  # Use the same policy for the regular and direct MCP routes.
+  case "$tool_name" in
+    mcp__t3-code__*|mcp__t3-code-direct__*|mcp__t3_code__*|mcp__t3_code_direct__*)
+      t3_route="${tool_name#mcp__}"
+      case "${t3_route#*__}" in
+        ci_logs|pull_request_list|pull_request_read|read_pull_request_guide|list_issues|read_issue|\
+        list_thread_issues|list_thread_pull_requests|t3_project_list|t3_project_read|\
+        t3_thread_list|t3_thread_read|t3_thread_search|t3_worktree_list|t3_worktree_status|\
+        orchestrator_capabilities|task_status|list_scheduled_tasks|\
+        link_issue|link_pull_request|link_pull_requests|watch_pull_request|unwatch_pull_request|\
+        html_preview|html_render|preview_status|preview_snapshot|preview_open|preview_act|\
+        preview_navigate|preview_resize|preview_wait_for|preview_dialog|t3_preview_close|\
+        request_secret|send_to_user)
+          _dispatch_complete=1
+          _rc=0
+          exit "$_rc"
+          ;;
+        *)
+          printf '%s\n' "BLOCKED: T3 Code tool $tool_name is outside ApexYard's governed write path." \
+            "Use the ApexYard ticket, review, or forge workflow in this checkout." >&2
+          _dispatch_complete=1
+          exit 2
+          ;;
+      esac
+      ;;
+  esac
+  if [ "$tool_name" = Bash ] || ! hook_is_shell_call "$INPUT"; then
     _dispatch_complete=1
     _rc=0
     exit "$_rc"

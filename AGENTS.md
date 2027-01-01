@@ -101,6 +101,8 @@ A leftover full adapter in `~/.cursor/hooks.json` can fail-closed-block every Sh
 
 The `cursor-agent` CLI ignores `hooks.json`. It is not covered by this overlay.
 
+T3 Code: read `docs/harnesses/t3-code.md`.
+
 ---
 
 ## Framework repo orientation (contributing to apexyard's own source)

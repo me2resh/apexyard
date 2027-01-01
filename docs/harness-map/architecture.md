@@ -1865,6 +1865,7 @@ Each label below comes from a test filename. Read the test for its exact scope.
 - status disk usage: `.claude/hooks/tests/test_status_disk_usage.sh`.
 - status worktree report: `.claude/hooks/tests/test_status_worktree_report.sh`.
 - sync codex adapter: `.claude/hooks/tests/test_sync_codex_adapter.sh`.
+- T3 worktree setup, Codex hook trust, and structured T3 calls: `.claude/hooks/tests/test_t3_adapter.sh`.
 - sync cursor adapter: `.claude/hooks/tests/test_sync_cursor_adapter.sh`.
 - sync cursor adapter hygiene: `.claude/hooks/tests/test_sync_cursor_adapter_hygiene.sh`.
 - sync opencode commands: `.claude/hooks/tests/test_sync_opencode_commands.sh`.

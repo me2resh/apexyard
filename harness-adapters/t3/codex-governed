@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Codex executable for a dedicated ApexYard provider in T3 Code."""
+
+import json
+import os
+from pathlib import Path
+import queue
+import signal
+import subprocess
+import sys
+from threading import Lock, Thread
+from uuid import uuid4
+
+sys.dont_write_bytecode = True
+from codex_hook_readiness import check_generated_hooks, check_inventory
+
+
+# Codex runs the SDLC hooks. The launcher only withholds execution requests
+# until the same app server reports a ready thread.
+CHECKED_REQUESTS = {"turn/start", "turn/steer", "review/start", "thread/goal/set"}
+# The other requests that T3 Code 0.1.18 sends. The launcher refuses every
+# method outside these two sets, because Codex runs direct commands, tool calls
+# and file writes without a hook, and a new release can add more of them.
+FORWARDED_REQUESTS = {
+    "initialize", "initialized", "logout",
+    "account/login/cancel", "account/login/start", "account/logout", "account/read",
+    "account/rateLimitResetCredit/consume", "account/rateLimits/read",
+    "config/mcpServer/reload", "config/read", "configRequirements/read", "feedback/upload",
+    "mcpServer/oauth/login", "mcpServer/resource/read", "mcpServerStatus/list",
+    "model/list", "plugin/installed", "skills/list",
+    "thread/archive", "thread/backgroundTerminals/list", "thread/backgroundTerminals/terminate",
+    "thread/compact/start", "thread/fork", "thread/goal/clear", "thread/goal/get",
+    "thread/inject_items", "thread/list", "thread/name/set", "thread/read", "thread/resume",
+    "thread/revert", "thread/sample", "thread/settings/update", "thread/start",
+    "thread/turns/list", "thread/unarchive", "thread/unsubscribe", "turn/interrupt",
+}
+CHECK_ERRORS = (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError)
+PROBE_TIMEOUT = 8
+
+
+class Rejected(ValueError):
+    """Codex answered a launcher request with an error."""
+
+
+class AppServer:
+    def __init__(self, binary, arguments):
+        self.process = subprocess.Popen(
+            [binary, *arguments], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        )
+        self.probes = {}
+        self.probe_prefix = f"apexyard-{uuid4()}-"
+        self.lock = Lock()
+        self.send_lock = Lock()
+        self.forwarder = Thread(target=self.forward_responses, daemon=True)
+        self.forwarder.start()
+
+    def forward_responses(self):
+        for line in self.process.stdout:
+            try:
+                reply = json.loads(line)
+                request_id = reply.get("id")
+                if isinstance(request_id, str) and request_id.startswith(self.probe_prefix):
+                    with self.lock:
+                        probe = self.probes.get(request_id)
+                        if probe is not None:
+                            probe.put_nowait(reply)
+                    continue
+                if reply.get("method") == "turn/started":
+                    # Goals and subagents start turns without a client request.
+                    # The check needs this thread to read its replies.
+                    Thread(target=self.check_started_turn, args=(reply["params"],), daemon=True).start()
+            except (ValueError, TypeError, AttributeError, KeyError):
+                pass
+            self.deliver(line)
+        with self.lock:
+            for probe in self.probes.values():
+                if probe.empty():
+                    probe.put_nowait({"error": {"message": "Codex app server closed."}})
+
+    def deliver(self, line):
+        with self.lock:
+            sys.stdout.buffer.write(line)
+            sys.stdout.buffer.flush()
+
+    def send(self, line):
+        with self.send_lock:
+            self.process.stdin.write(line)
+            self.process.stdin.flush()
+
+    def request(self, method, params):
+        request_id = f"{self.probe_prefix}{uuid4()}"
+        response = queue.Queue()
+        with self.lock:
+            self.probes[request_id] = response
+        try:
+            self.send(encode({"id": request_id, "method": method, "params": params}))
+            reply = response.get(timeout=PROBE_TIMEOUT)
+            if "error" in reply:
+                raise Rejected(f"Codex rejected the {method} request.")
+            return reply["result"]
+        except queue.Empty:
+            raise ValueError(f"Codex did not answer the {method} request.") from None
+        finally:
+            with self.lock:
+                self.probes.pop(request_id, None)
+
+    def verify(self, params):
+        thread_id = params.get("threadId")
+        if not isinstance(thread_id, str) or not thread_id:
+            raise ValueError("The execution request has no Codex thread ID.")
+        # Worktree selection is resolved by Codex, including on resume.
+        inventory = self.request("hooks/list", {"threadId": thread_id})
+        if len(inventory["data"]) != 1:
+            raise ValueError("Codex did not report one local workspace for this thread.")
+        workspace = Path(inventory["data"][0]["cwd"]).resolve(strict=True)
+        requested_cwd = params.get("cwd")
+        if requested_cwd is not None and Path(requested_cwd).resolve(strict=True) != workspace:
+            raise ValueError("The execution request changes the workspace checked by Codex.")
+        git = subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"], cwd=workspace, capture_output=True,
+            text=True, check=True, timeout=5,
+        )
+        root = Path(git.stdout.rstrip("\n")).resolve(strict=True)
+        if root != workspace:
+            raise ValueError("Open governed T3 threads at the ApexYard checkout root.")
+        check_generated_hooks(root)
+        config = self.request("config/read", {"cwd": str(root), "includeLayers": False})
+        features = config["config"].get("features") or {}
+        if features.get("hooks", features.get("codex_hooks")) is False:
+            raise ValueError("Codex has hooks disabled.")
+        check_inventory(root, inventory)
+
+    def check_started_turn(self, params):
+        try:
+            self.verify({"threadId": params["threadId"]})
+            return
+        except CHECK_ERRORS as error:
+            print(f"ApexYard interrupted a Codex turn. {error}", file=sys.stderr, flush=True)
+        thread_id = params.get("threadId")
+        try:
+            self.request("turn/interrupt", {"threadId": thread_id, "turnId": params["turn"]["id"]})
+        except Rejected:
+            pass  # The turn already ended.
+        except CHECK_ERRORS:
+            # Stop the server when it cannot confirm the interrupt.
+            self.process.terminate()
+            return
+        try:
+            self.request("thread/goal/set", {"threadId": thread_id, "status": "paused"})
+        except CHECK_ERRORS:
+            pass  # The thread has no goal. A later goal turn gets the same check.
+
+    def on_request(self, line):
+        message = json.loads(line)
+        method = message.get("method")
+        if method == "initialize":
+            params = message.setdefault("params", {})
+            if params.get("capabilities") is None:
+                params["capabilities"] = {}
+            params["capabilities"]["experimentalApi"] = True
+            line = encode(message)
+        params = message.get("params") or {}
+        # A pause stops goal turns, so it passes without the check.
+        pause = method == "thread/goal/set" and set(params) == {"threadId", "status"} \
+            and params["status"] == "paused"
+        # A message without a method answers a request from Codex.
+        if method is not None and method not in FORWARDED_REQUESTS and not pause:
+            try:
+                if method not in CHECKED_REQUESTS:
+                    raise ValueError(f"The {method} request is outside the governed T3 Code requests.")
+                self.verify(params)
+            except CHECK_ERRORS as error:
+                if "id" in message:
+                    self.deliver(encode({"id": message["id"], "error": {
+                        "code": -32000, "message": f"ApexYard blocked this Codex request. {error}",
+                    }}))
+                return
+        self.send(line)
+
+
+def encode(message):
+    return (json.dumps(message, separators=(",", ":")) + "\n").encode()
+
+
+def main():
+    binary = os.environ.get("APEXYARD_T3_CODEX_BIN") or "codex"
+    arguments = sys.argv[1:]
+    if "app-server" not in arguments:
+        os.execvp(binary, [binary, *arguments])
+    if "--dangerously-bypass-hook-trust" in arguments:
+        sys.exit("ApexYard requires Codex hook trust.")
+    for index, arg in enumerate(arguments):
+        if arg.startswith("--listen=") and arg != "--listen=stdio://":
+            sys.exit("ApexYard requires the Codex stdio transport.")
+        if arg == "--listen" and arguments[index + 1:index + 2] != ["stdio://"]:
+            sys.exit("ApexYard requires the Codex stdio transport.")
+    server = AppServer(binary, arguments)
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    try:
+        for line in sys.stdin.buffer:
+            server.on_request(line)
+    finally:
+        server.process.stdin.close()
+        try:
+            server.process.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            server.process.kill()
+            server.process.wait()
+        server.forwarder.join(timeout=2)
+
+
+if __name__ == "__main__":
+    main()

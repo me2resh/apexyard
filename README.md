@@ -159,6 +159,7 @@ small adapter. Dated proof and limits live in
 | Cursor | Native in the IDE | Enable third-party configs, then `bash bin/install-cursor-adapter.sh` |
 | agy (Antigravity CLI) | Live-checked by a person | `bash bin/sync-agy-adapter.sh` |
 | omp (oh my pi) | Tested with a scripted model | `bash bin/install-pi-adapter.sh --target-dir <project>/.omp/extensions` |
+| T3 Code (orchestrator) | Provider hooks, with Codex trust checks | [T3 Code setup](docs/harnesses/t3-code.md) |
 
 ## Further reading
 
