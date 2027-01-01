@@ -371,6 +371,8 @@ PNPM_LOCK_NAME = "pnpm-lock.yaml"
 YARN_LOCK_NAME = "yarn.lock"
 BUN_LOCK_NAMES = ("bun.lock", "bun.lockb")
 PNPM_IMPORTER_RE = re.compile(r"^  (?P<key>[^\s#].*?):(?:\s*\{\})?\s*$")
+# The options keep project code out, and they undo project settings that change
+# what pnpm audits: another pnpm version, or production packages only.
 PNPM_AUDIT_CMD = [
     "pnpm",
     "audit",
@@ -378,6 +380,8 @@ PNPM_AUDIT_CMD = [
     "--config.ignore-pnpmfile=true",
     "--config.manage-package-manager-versions=false",
     "--config.pm-on-fail=ignore",
+    "--config.production=false",
+    "--config.only=",
 ]
 PNPM_AUDIT_NOTE = (
     "pnpm audit runs with ignore-pnpmfile, and it does not switch the "
@@ -423,24 +427,50 @@ def pnpm_lock_importers(root: Path, lock_path: Path) -> Set[str]:
     return found
 
 
-def find_covering_pnpm_lock_dir(root: Path, directory: Path) -> Optional[Path]:
-    """Return the nearest ancestor, including directory, that holds pnpm-lock.yaml."""
+def _folders_up(root: Path, directory: Path) -> List[Path]:
+    """Return directory and each folder above it, up to root."""
+    own = directory.resolve()
     root_res = root.resolve()
-    current = directory.resolve()
-    while True:
-        try:
-            current.relative_to(root_res)
-        except ValueError:
-            return None
-        err = ensure_inside_root(root_res, current / PNPM_LOCK_NAME)
-        if err is None and _dir_has_file(current, PNPM_LOCK_NAME):
-            return current
-        if current == root_res:
-            return None
-        parent = current.parent
-        if parent == current:
-            return None
-        current = parent
+    if own != root_res and root_res not in own.parents:
+        return []
+    return [f for f in (own, *own.parents) if f == root_res or root_res in f.parents]
+
+
+def pick_js_lock(
+    root: Path, directory: Path, importers: Dict[Path, Set[str]]
+) -> Tuple[str, Optional[Path], Optional[Path]]:
+    """Return the runner and the folder of the nearest lock file that can cover a package.
+
+    npm wins when one folder has both locks. npm itself reports a package that its
+    lock file does not cover. A pnpm lock file above the package counts only when it
+    lists the package. The last value names a pnpm lock file that does not list it.
+    """
+    own = directory.resolve()
+    not_listed: Optional[Path] = None
+    for folder in _folders_up(root, directory):
+        if npm_lock_in_dir(folder):
+            return "npm", folder, None
+        lock = folder / PNPM_LOCK_NAME
+        if not _dir_has_file(folder, PNPM_LOCK_NAME) or ensure_inside_root(root, lock):
+            continue
+        if folder == own:
+            return "pnpm", folder, None
+        if lock not in importers:
+            importers[lock] = pnpm_lock_importers(root, lock)
+        if own.relative_to(folder).as_posix() in importers[lock]:
+            return "pnpm", folder, None
+        not_listed = not_listed or lock
+    return "", None, not_listed
+
+
+def unsupported_js_manager(root: Path, directory: Path) -> str:
+    """Return the manager of the nearest yarn or bun lock file, or an empty string."""
+    for folder in _folders_up(root, directory):
+        if _dir_has_file(folder, YARN_LOCK_NAME):
+            return "yarn"
+        if bun_lock_in_dir(folder):
+            return "bun"
+    return ""
 
 
 def group_dependency_sets(root: Path, manifests: Dict[str, List[Path]]) -> List[DependencySet]:
@@ -453,50 +483,37 @@ def group_dependency_sets(root: Path, manifests: Dict[str, List[Path]]) -> List[
         npm_by_dir.setdefault(path.parent, []).append(path)
 
     pnpm_members: Dict[Path, List[Path]] = {}
+    importers: Dict[Path, Set[str]] = {}
     classified: List[Tuple[Path, List[Path], str, str, str, str]] = []
     for directory, paths in sorted(npm_by_dir.items(), key=lambda x: str(x[0])):
-        runner = "npm"
         coverage = "complete"
         coverage_reason = ""
         check_status = "pending"
-        has_npm_lock = npm_lock_in_dir(directory)
-        has_pnpm_lock = _dir_has_file(directory, PNPM_LOCK_NAME)
-        covering = None if has_npm_lock else find_covering_pnpm_lock_dir(root, directory)
-        outside_lock = ""
-        if covering is not None and covering != directory.resolve():
-            member = directory.resolve().relative_to(covering).as_posix()
-            if member not in pnpm_lock_importers(root, covering / PNPM_LOCK_NAME):
-                outside_lock = _rel(root, covering / PNPM_LOCK_NAME)
-                covering = None
-        if has_npm_lock:
-            runner = "npm"
-            if has_pnpm_lock:
+        runner, lock_dir, not_listed = pick_js_lock(root, directory, importers)
+        manager = "" if runner else unsupported_js_manager(root, directory)
+        if runner == "npm":
+            if lock_dir == directory.resolve() and _dir_has_file(directory, PNPM_LOCK_NAME):
                 coverage_reason = BOTH_JS_LOCKS_NOTE
-        elif has_pnpm_lock:
+        elif runner == "pnpm":
+            if lock_dir is not None and lock_dir != directory.resolve():
+                coverage = check_status = "not_applicable"
+                coverage_reason = (
+                    f"pnpm workspace audit at {_rel(root, lock_dir)} covers this package"
+                )
+                pnpm_members.setdefault(lock_dir, []).extend(paths)
+        elif manager:
+            runner = "unsupported"
+            coverage = check_status = "failed"
+            coverage_reason = f"{manager} is not supported"
+        elif not_listed is not None:
             runner = "pnpm"
-        elif covering is not None and covering != directory.resolve():
-            runner = "pnpm"
-            coverage = "not_applicable"
-            check_status = "not_applicable"
+            coverage = check_status = "failed"
             coverage_reason = (
-                f"pnpm workspace audit at {_rel(root, covering)} covers this package"
+                f"{_rel(root, not_listed)} does not list this package, so no audit covers it"
             )
-            pnpm_members.setdefault(covering.resolve(), []).extend(paths)
-        elif _dir_has_file(directory, YARN_LOCK_NAME):
-            runner = "unsupported"
-            coverage = "failed"
-            check_status = "failed"
-            coverage_reason = "yarn is not supported"
-        elif bun_lock_in_dir(directory):
-            runner = "unsupported"
-            coverage = "failed"
-            check_status = "failed"
-            coverage_reason = "bun is not supported"
-        elif outside_lock:
-            runner = "pnpm"
-            coverage = "failed"
-            check_status = "failed"
-            coverage_reason = f"{outside_lock} does not list this package, so no audit covers it"
+        else:
+            # No lock file at all: npm reports that, as before.
+            runner = "npm"
         classified.append((directory, paths, runner, coverage, coverage_reason, check_status))
 
     classified_dirs = {directory.resolve() for directory, *_rest in classified}
@@ -1970,6 +1987,9 @@ def run_pnpm_audit(
 ) -> Tuple[List[Finding], Optional[str], int]:
     """Return the findings, an error, and the number of advisories that the project ignores."""
     cmd = list(pnpm_cmd) if pnpm_cmd else list(PNPM_AUDIT_CMD)
+    # Without this option, pnpm can read the lock file of a folder above, or the one
+    # that the project configuration names, while the report names this folder.
+    cmd.append(f"--config.lockfile-dir={directory.resolve()}")
     env = os.environ.copy()
     # When `pnpm` is a Corepack shim, it must not fetch the version that the project names.
     env["COREPACK_ENABLE_PROJECT_SPEC"] = "0"
@@ -2009,14 +2029,14 @@ def run_pnpm_audit(
     advisories = data.get("advisories")
     if not isinstance(advisories, dict) or not all(isinstance(a, dict) for a in advisories.values()):
         return [], "pnpm audit JSON advisories is not an object of objects", 0
-    if proc.returncode == 1 and not advisories:
-        return [], "pnpm audit failed: exit 1 without an advisory", 0
     metadata = data.get("metadata")
     totals = metadata.get("vulnerabilities") if isinstance(metadata, dict) else None
     if not isinstance(totals, dict) or not all(type(n) is int for n in totals.values()):
         return [], "pnpm audit JSON missing the vulnerability totals", 0
     # The totals count each advisory. The list leaves out those that the project ignores.
     hidden = max(0, sum(totals.values()) - len(advisories))
+    if proc.returncode == 1 and not advisories and not hidden:
+        return [], "pnpm audit failed: exit 1 without an advisory", 0
     findings: List[Finding] = []
     for key, adv in advisories.items():
         name = str(adv.get("module_name") or key)

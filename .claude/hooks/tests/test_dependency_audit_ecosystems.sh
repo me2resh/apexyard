@@ -1803,7 +1803,8 @@ for name in ("pnpm", "npm"):
     'printf "%s|%s|%s\\n" "$PWD" "$COREPACK_ENABLE_PROJECT_SPEC" "$*" >> "$STUB/calls"\n'
     'cat "$STUB/answer"\necho "secret-in-stderr" >&2\nexit "$(cat "$STUB/code")"\n')
 (sandbox / "npm/npm").write_text(
-    '#!/bin/sh\nprintf "%s\\n" \'{"vulnerabilities":{},"metadata":{"vulnerabilities":{"total":0}}}\'\n')
+    '#!/bin/sh\nprintf "%s\\n" "$PWD" >> "$STUB/npm"\n'
+    'printf "%s\\n" \'{"vulnerabilities":{},"metadata":{"vulnerabilities":{"total":0}}}\'\n')
 for name in ("pnpm/pnpm", "npm/npm"):
     (sandbox / name).chmod(0o755)
 
@@ -1860,7 +1861,12 @@ def _():
     (call,) = calls
     where, corepack, args = call.split("|")
     assert where == root and corepack == "0", call
-    assert args.startswith("audit --json ") and "--config.ignore-pnpmfile=true" in args, call
+    options = args.split()
+    assert options[:2] == ["audit", "--json"], call
+    for option in ("--config.ignore-pnpmfile=true", "--config.manage-package-manager-versions=false",
+                   "--config.pm-on-fail=ignore", "--config.production=false", "--config.only=",
+                   "--config.lockfile-dir=" + root):
+        assert option in options, (option, call)
 
 
 @case("clean-project")
@@ -1899,6 +1905,9 @@ def _():
     _code, report, sets, _calls, _root = run("ignored", {"package.json": PKG, "pnpm-lock.yaml": LOCK}, answer)
     assert "ignores 2 advisories" in sets["."]["coverage_reason"], sets
     assert any("ignores 2 advisories" in note for note in report["notes"]), report["notes"]
+    # pnpm 9 gives exit 1 for the same answer.
+    code, _report, sets, _calls, _root = run("ignored-9", {"package.json": PKG, "pnpm-lock.yaml": LOCK}, answer, 1)
+    assert code == 0 and "ignores 2 advisories" in sets["."]["coverage_reason"], (code, sets)
 
 
 WORKSPACE = {"package.json": PKG, "packages/a/package.json": PKG,
@@ -1927,6 +1936,51 @@ def _():
         "both", {"package.json": PKG, "package-lock.json": '{"lockfileVersion":3}', "pnpm-lock.yaml": LOCK}, path=("npm", "pnpm"))
     assert code == 0 and not calls and sets["."]["runner"] == "npm", (code, calls, sets)
     assert "pnpm-lock.yaml" in sets["."]["coverage_reason"], sets
+
+
+def npm_calls(name):
+    """Return the folders, below the project, in which the npm stub ran."""
+    root = sandbox / name
+    lines = (sandbox / (name + "-stub") / "npm").read_text().splitlines()
+    return {Path(line).relative_to(root).as_posix() for line in lines}
+
+
+@case("both-locks-do-not-cover-a-pnpm-member")
+def _():
+    _code, _report, sets, calls, _root = run(
+        "both-member", {**WORKSPACE, "package-lock.json": '{"lockfileVersion":3}'}, path=("npm", "pnpm"))
+    assert not calls and sets["packages/a"]["runner"] == "npm", (calls, sets)
+    assert npm_calls("both-member") == {".", "packages/a"}, sets
+
+
+@case("nested-lock-is-the-one-audited")
+def _():
+    _code, _report, sets, calls, root = run(
+        "nested", {**WORKSPACE, "examples/b/package.json": PKG, "examples/b/pnpm-lock.yaml": LOCK})
+    seen = {c.split("|")[0]: c.split("|")[2].split() for c in calls}
+    assert set(seen) == {root, root + "/examples/b"} and sets["examples/b"]["runner"] == "pnpm", (calls, sets)
+    for folder, options in seen.items():
+        assert "--config.lockfile-dir=" + folder in options, (folder, options)
+
+
+@case("npm-workspace-member-keeps-npm")
+def _():
+    npm_root = {"package.json": PKG, "package-lock.json": '{"lockfileVersion":3}', "packages/m/package.json": PKG}
+    code, _report, sets, _calls, _root = run("npm-yarn", {**npm_root, "packages/m/yarn.lock": "x"}, path=("npm",))
+    assert code == 0 and sets["packages/m"]["runner"] == "npm", (code, sets)
+    assert npm_calls("npm-yarn") == {".", "packages/m"}, sets
+    inner = {"apps/x/" + rel: text for rel, text in npm_root.items()}
+    code, _report, sets, calls, _root = run(
+        "npm-in-pnpm", {**inner, "package.json": PKG, "pnpm-lock.yaml": LOCK}, path=("npm", "pnpm"))
+    assert code == 0 and len(calls) == 1 and sets["apps/x/packages/m"]["runner"] == "npm", (code, calls, sets)
+    assert npm_calls("npm-in-pnpm") == {"apps/x", "apps/x/packages/m"}, sets
+
+
+@case("yarn-workspace-member-is-not-supported")
+def _():
+    code, _report, sets, _calls, _root = run(
+        "yarn-member", {"package.json": PKG, "yarn.lock": "x", "packages/m/package.json": PKG}, path=("npm",))
+    assert code == 3 and sets["packages/m"]["coverage_reason"] == "yarn is not supported", (code, sets)
 
 
 for manager, lock in (("yarn", "yarn.lock"), ("bun", "bun.lock"), ("bun", "bun.lockb")):

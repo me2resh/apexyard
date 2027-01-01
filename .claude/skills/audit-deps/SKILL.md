@@ -115,7 +115,7 @@ Use a trusted interpreter. Do not put the audited checkout on `PYTHONPATH`.
 | pnpm | `pnpm-lock.yaml` only | `pnpm audit --json` |
 | Python | See detection table | Prefer `pip-audit==2.10.0` with `-s osv --no-deps --disable-pip` on data-only exact pins. If that trusted scanner is absent, query OSV directly for the same pins. An explicit `--runner=pip-audit` reports a missing tool and exits 3. A scanner failure stays failed. Never silently fall back to a clean result. |
 
-Choose the JavaScript runner from the lock file. Keep npm when both an npm lock and `pnpm-lock.yaml` exist. Say so on that set's report line.
+Choose the JavaScript runner from the nearest lock file, in the package folder or above it. Keep npm when one folder has both an npm lock and `pnpm-lock.yaml`. Say so on that set's report line.
 Audit a pnpm workspace once at the lock-file folder. Mark a package as covered only when the lock file lists it. Report each other package below that folder as failed coverage.
 Tell the user how many advisories the project configuration hides from `pnpm audit`.
 A yarn or bun lock with no npm or pnpm lock is not supported. Report that reason. Do not treat the set as clean.

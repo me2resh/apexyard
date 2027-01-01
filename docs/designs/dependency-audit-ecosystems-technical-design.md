@@ -36,7 +36,10 @@ For npm workspaces, use the root package-lock graph for the root and its covered
 List every member manifest under that root dependency set.
 Audit a member separately only when it has an independent lock and dependency root.
 Report uncovered members as incomplete. Do not require separate locks for covered members.
+Choose npm or pnpm from the nearest lock file, in the package folder or above it.
+Keep npm when one folder has both lock files.
 For a pnpm workspace, audit once at the folder of `pnpm-lock.yaml`.
+Give pnpm that folder as the lock file folder, so it cannot read another lock file.
 Mark a package as covered only when the `importers` section of that lock file lists it.
 Report each other package below that folder as failed coverage.
 Report the number of advisories that the project configuration hides from `pnpm audit`.
