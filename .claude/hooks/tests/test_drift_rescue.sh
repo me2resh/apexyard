@@ -97,6 +97,10 @@ printf '{"portfolio":{"agent_routing":"./absent.yaml"}}\n' > "$repo/.claude/proj
 run
 check 'absent config file' '[ "$rc" -eq 1 ] && grep -q "absent file" "$tmp/out"'
 reset
+printf '{"ui_paths_exclude":["^lib/"],"portfolio":{"agent_routing":"./absent.yaml"}}\n' > "$repo/.claude/project-config.json"
+run
+check 'array config value does not break drift' '[ "$rc" -eq 1 ] && grep -q "absent file" "$tmp/out" && ! grep -q "cannot be matched" "$tmp/out"'
+reset
 printf 'your edit\n' >> "$repo/.claude/skills/example/SKILL.md"
 printf 'your hook\n' >> "$repo/.claude/hooks/gate.sh"
 before=$(find "$repo" -type f -not -path '*/.git/*' -exec cksum {} \; | LC_ALL=C sort)
