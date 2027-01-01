@@ -50,6 +50,6 @@ configuration lives at `.claude/quality-budgets.json` in the repository being
 scanned. A repository without a config gets the defaults and an empty
 baseline.
 
-Decision record: [`docs/agdr/AgDR-0352-mechanical-quality-budgets.md`](../../docs/agdr/AgDR-0352-mechanical-quality-budgets.md).
+Decision record: [`docs/agdr/AgDR-0355-mechanical-quality-budgets.md`](../../docs/agdr/AgDR-0355-mechanical-quality-budgets.md).
 Enforced by `.claude/hooks/check-quality-budgets.sh` and
 `.github/workflows/quality-budgets.yml`.

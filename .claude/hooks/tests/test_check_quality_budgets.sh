@@ -2,7 +2,7 @@
 # Tests for the mechanical quality budgets: bin/quality-gate.py (scanner,
 # baseline, ratchet) and .claude/hooks/check-quality-budgets.sh (the
 # PostToolUse nudge). See the feature issue and
-# docs/agdr/AgDR-0352-mechanical-quality-budgets.md.
+# docs/agdr/AgDR-0355-mechanical-quality-budgets.md.
 
 set -u
 

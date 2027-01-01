@@ -112,6 +112,7 @@ Read the named file when the work matches. Do not auto-import these files. Claud
 | `.claude/rules/reconcile-before-build.md` | Spawning a build agent for a ticket |
 | `.claude/rules/glossary-lookup.md` | An adopter asks what a core SDLC term means |
 | `.claude/rules/code-standards.md` | Writing application code |
+| `.claude/rules/quality-budgets.md` | Writing code that must fit the mechanical budgets |
 | `.claude/rules/build-handbook-discovery.md` | Starting Build-phase implementation |
 
 ### Always-on floor

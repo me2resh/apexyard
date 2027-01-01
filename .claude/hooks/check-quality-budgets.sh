@@ -15,7 +15,7 @@
 # gate is missing, or the gate itself crashes, this hook exits 0 with a stderr
 # note instead of blocking every write. Red CI remains the hard enforcement:
 # the quality-budgets workflow fails the pull request either way. The
-# governance-gate asymmetry is recorded in AgDR-0352.
+# governance-gate asymmetry is recorded in AgDR-0355.
 #
 # Exit codes follow the hooks README contract:
 #   0  allow (clean write, non-code write, or degraded mode)

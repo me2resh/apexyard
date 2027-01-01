@@ -5,7 +5,7 @@ Code size and shape standards lived only as prose in .claude/rules/code-standard
 This gate makes them mechanical, the same way the other hooks make the workflow
 mechanical. It catches the structural slop class that project linters miss when
 agents write fast: size budgets, nesting depth, readability traps, debug
-leftovers, unsafe builtins. See docs/agdr/AgDR-0352-mechanical-quality-budgets.md
+leftovers, unsafe builtins. See docs/agdr/AgDR-0355-mechanical-quality-budgets.md
 and the feature issue on me2resh/apexyard.
 
 Errors (fail the run):
