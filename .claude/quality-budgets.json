@@ -1,0 +1,14 @@
+{
+  "file_max_lines": 1000,
+  "function_max_lines": 80,
+  "max_nesting": 5,
+  "max_params": 5,
+  "line_max_chars": 200,
+  "max_allows_per_file": 10,
+  "todo_words": ["TODO", "FIXME", "HACK", "XXX"],
+  "exclude_rules": [],
+  "exclude_globs": [
+    "marketplace/**",
+    ".claude/skill-framework-bak/**"
+  ]
+}
