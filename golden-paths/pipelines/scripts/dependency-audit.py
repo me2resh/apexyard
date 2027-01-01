@@ -28,7 +28,7 @@ try:
 except ImportError:  # pragma: no cover — CI uses 3.12+
     tomllib = None  # type: ignore[assignment]
 
-HELPER_REVISION = "5"
+HELPER_REVISION = "6"
 HELPER_ID = "apexyard-dependency-audit"
 # Revision 4 records known unsupported manifests in not_scanned.
 # Exit 3 for those files only when both conditions are true.
@@ -36,6 +36,7 @@ HELPER_ID = "apexyard-dependency-audit"
 # No --ecosystem filter was given.
 # A Critical finding still exits 1.
 # Every other case keeps the normal exit code.
+# Revision 6 selects pnpm audit from pnpm-lock.yaml.
 
 REQUIRED_PIP_AUDIT = "2.10.0"
 REQUIRED_PACKAGING = "25.0"
@@ -226,6 +227,7 @@ class Finding:
     manifests: List[str] = field(default_factory=list)
     aliases: List[str] = field(default_factory=list)
     raw: Dict[str, Any] = field(default_factory=dict)
+    runner: str = ""
 
 
 @dataclass
@@ -364,6 +366,113 @@ def detect_unsupported_manifests(root: Path) -> List[NotScanned]:
     return found
 
 
+NPM_LOCK_NAMES = ("package-lock.json", "npm-shrinkwrap.json")
+PNPM_LOCK_NAME = "pnpm-lock.yaml"
+YARN_LOCK_NAME = "yarn.lock"
+BUN_LOCK_NAMES = ("bun.lock", "bun.lockb")
+PNPM_IMPORTER_RE = re.compile(r"^  (?P<key>[^\s#].*?):(?:\s*\{\})?\s*$")
+# The options keep project code out, and they undo project settings that change
+# what pnpm audits: another pnpm version, or production packages only.
+PNPM_AUDIT_CMD = [
+    "pnpm",
+    "audit",
+    "--json",
+    "--config.ignore-pnpmfile=true",
+    "--config.manage-package-manager-versions=false",
+    "--config.pm-on-fail=ignore",
+    "--config.production=false",
+    "--config.only=",
+]
+PNPM_AUDIT_NOTE = (
+    "pnpm audit runs with ignore-pnpmfile, and it does not switch the "
+    "package manager from packageManager."
+)
+BOTH_JS_LOCKS_NOTE = (
+    "package-lock.json or npm-shrinkwrap.json and pnpm-lock.yaml are both "
+    "present. The helper keeps npm audit for this set."
+)
+
+
+def _dir_has_file(directory: Path, name: str) -> bool:
+    path = directory / name
+    return path.is_file() or path.is_symlink()
+
+
+def npm_lock_in_dir(directory: Path) -> bool:
+    return any(_dir_has_file(directory, name) for name in NPM_LOCK_NAMES)
+
+
+def bun_lock_in_dir(directory: Path) -> bool:
+    return any(_dir_has_file(directory, name) for name in BUN_LOCK_NAMES)
+
+
+def pnpm_lock_importers(root: Path, lock_path: Path) -> Set[str]:
+    """Return the package folders that a pnpm-lock.yaml lists, as data.
+
+    The lock file holds them as keys with two spaces under `importers:`.
+    A file that the helper cannot read, or one without that section, lists none.
+    """
+    text, err = read_manifest_bytes(lock_path, root)
+    if err or text is None:
+        return set()
+    found: Set[str] = set()
+    inside = False
+    for line in text.splitlines():
+        if line and not line[0].isspace() and not line.startswith("#"):
+            inside = line.rstrip() == "importers:"
+            continue
+        match = PNPM_IMPORTER_RE.match(line) if inside else None
+        if match:
+            found.add(match.group("key").strip("'\""))
+    return found
+
+
+def _folders_up(root: Path, directory: Path) -> List[Path]:
+    """Return directory and each folder above it, up to root."""
+    own = directory.resolve()
+    root_res = root.resolve()
+    if own != root_res and root_res not in own.parents:
+        return []
+    return [f for f in (own, *own.parents) if f == root_res or root_res in f.parents]
+
+
+def pick_js_lock(
+    root: Path, directory: Path, importers: Dict[Path, Set[str]]
+) -> Tuple[str, Optional[Path], Optional[Path]]:
+    """Return the runner and the folder of the nearest lock file that can cover a package.
+
+    npm wins when one folder has both locks. npm itself reports a package that its
+    lock file does not cover. A pnpm lock file above the package counts only when it
+    lists the package. The last value names a pnpm lock file that does not list it.
+    """
+    own = directory.resolve()
+    not_listed: Optional[Path] = None
+    for folder in _folders_up(root, directory):
+        if npm_lock_in_dir(folder):
+            return "npm", folder, None
+        lock = folder / PNPM_LOCK_NAME
+        if not _dir_has_file(folder, PNPM_LOCK_NAME) or ensure_inside_root(root, lock):
+            continue
+        if folder == own:
+            return "pnpm", folder, None
+        if lock not in importers:
+            importers[lock] = pnpm_lock_importers(root, lock)
+        if own.relative_to(folder).as_posix() in importers[lock]:
+            return "pnpm", folder, None
+        not_listed = not_listed or lock
+    return "", None, not_listed
+
+
+def unsupported_js_manager(root: Path, directory: Path) -> str:
+    """Return the manager of the nearest yarn or bun lock file, or an empty string."""
+    for folder in _folders_up(root, directory):
+        if _dir_has_file(folder, YARN_LOCK_NAME):
+            return "yarn"
+        if bun_lock_in_dir(folder):
+            return "bun"
+    return ""
+
+
 def group_dependency_sets(root: Path, manifests: Dict[str, List[Path]]) -> List[DependencySet]:
     """Group related manifests by project directory per ecosystem."""
     sets: List[DependencySet] = []
@@ -372,14 +481,64 @@ def group_dependency_sets(root: Path, manifests: Dict[str, List[Path]]) -> List[
     npm_by_dir: Dict[Path, List[Path]] = {}
     for path in manifests.get("npm", []):
         npm_by_dir.setdefault(path.parent, []).append(path)
+
+    pnpm_members: Dict[Path, List[Path]] = {}
+    importers: Dict[Path, Set[str]] = {}
+    classified: List[Tuple[Path, List[Path], str, str, str, str]] = []
     for directory, paths in sorted(npm_by_dir.items(), key=lambda x: str(x[0])):
+        coverage = "complete"
+        coverage_reason = ""
+        check_status = "pending"
+        runner, lock_dir, not_listed = pick_js_lock(root, directory, importers)
+        manager = "" if runner else unsupported_js_manager(root, directory)
+        if runner == "npm":
+            if lock_dir == directory.resolve() and _dir_has_file(directory, PNPM_LOCK_NAME):
+                coverage_reason = BOTH_JS_LOCKS_NOTE
+        elif runner == "pnpm":
+            if lock_dir is not None and lock_dir != directory.resolve():
+                coverage = check_status = "not_applicable"
+                coverage_reason = (
+                    f"pnpm workspace audit at {_rel(root, lock_dir)} covers this package"
+                )
+                pnpm_members.setdefault(lock_dir, []).extend(paths)
+        elif manager:
+            runner = "unsupported"
+            coverage = check_status = "failed"
+            coverage_reason = f"{manager} is not supported"
+        elif not_listed is not None:
+            runner = "pnpm"
+            coverage = check_status = "failed"
+            coverage_reason = (
+                f"{_rel(root, not_listed)} does not list this package, so no audit covers it"
+            )
+        else:
+            # No lock file at all: npm reports that, as before.
+            runner = "npm"
+        classified.append((directory, paths, runner, coverage, coverage_reason, check_status))
+
+    classified_dirs = {directory.resolve() for directory, *_rest in classified}
+    for lock_dir, member_paths in sorted(pnpm_members.items(), key=lambda x: str(x[0])):
+        if lock_dir in classified_dirs:
+            continue
+        classified.append((lock_dir, member_paths, "pnpm", "complete", "", "pending"))
+
+    for directory, paths, runner, coverage, coverage_reason, check_status in classified:
         rel_dir = _rel(root, directory)
+        manifest_rels = [_rel(root, p) for p in paths]
+        if runner == "pnpm" and coverage != "not_applicable":
+            for member_path in pnpm_members.get(directory.resolve(), []):
+                rel_member = _rel(root, member_path)
+                if rel_member not in manifest_rels:
+                    manifest_rels.append(rel_member)
         sets.append(
             DependencySet(
                 directory=rel_dir,
                 ecosystem="npm",
-                manifests=[_rel(root, p) for p in paths],
-                runner="npm",
+                manifests=manifest_rels,
+                coverage=coverage,
+                coverage_reason=coverage_reason,
+                runner=runner,
+                check_status=check_status,
             )
         )
 
@@ -1790,12 +1949,117 @@ def run_npm_audit(
                     severity_reason=reason,
                     manifests=["package.json"],
                     raw=meta,
+                    runner="npm",
                 )
             )
     return findings, None
 
 
-def remediation_command(ecosystem: str, package: str) -> str:
+def _pnpm_advisory_id(adv: Dict[str, Any], fallback: str) -> str:
+    ghsa = adv.get("github_advisory_id")
+    if isinstance(ghsa, str) and ghsa.strip():
+        return ghsa.strip()
+    url = adv.get("url")
+    if isinstance(url, str) and url.strip():
+        return url.strip()
+    cves = adv.get("cves")
+    if isinstance(cves, list) and cves:
+        first = cves[0]
+        if first:
+            return str(first)
+    adv_id = adv.get("id")
+    if adv_id is not None and str(adv_id).strip():
+        return str(adv_id)
+    return fallback
+
+
+def _pnpm_advisory_version(adv: Dict[str, Any]) -> str:
+    findings = adv.get("findings") or []
+    if isinstance(findings, list):
+        for item in findings:
+            if isinstance(item, dict) and item.get("version"):
+                return str(item.get("version"))
+    return str(adv.get("vulnerable_versions") or "")
+
+
+def run_pnpm_audit(
+    directory: Path, deadline: Deadline, pnpm_cmd: Optional[Sequence[str]] = None
+) -> Tuple[List[Finding], Optional[str], int]:
+    """Return the findings, an error, and the number of advisories that the project ignores."""
+    cmd = list(pnpm_cmd) if pnpm_cmd else list(PNPM_AUDIT_CMD)
+    # Without this option, pnpm can read the lock file of a folder above, or the one
+    # that the project configuration names, while the report names this folder.
+    cmd.append(f"--config.lockfile-dir={directory.resolve()}")
+    env = os.environ.copy()
+    # When `pnpm` is a Corepack shim, it must not fetch the version that the project names.
+    env["COREPACK_ENABLE_PROJECT_SPEC"] = "0"
+    try:
+        proc = subprocess.run(
+            cmd,
+            cwd=str(directory),
+            capture_output=True,
+            text=True,
+            timeout=min(SUBPROCESS_TIMEOUT_SEC, max(1, int(deadline.remaining()))),
+            env=env,
+            check=False,
+        )
+    except FileNotFoundError:
+        return [], "pnpm not found", 0
+    except subprocess.TimeoutExpired:
+        return [], "pnpm audit timed out", 0
+    raw = proc.stdout or ""
+    try:
+        data = json.loads(raw) if raw.strip() else {}
+    except json.JSONDecodeError:
+        return [], "pnpm audit returned malformed JSON", 0
+    if not isinstance(data, dict):
+        return [], "pnpm audit JSON root is not an object", 0
+    if "error" in data:
+        err = data.get("error")
+        if isinstance(err, dict):
+            code = err.get("code") or "error"
+            return [], f"pnpm audit error: {code}", 0
+        return [], f"pnpm audit error: {err}", 0
+    if "advisories" not in data or "metadata" not in data:
+        if proc.returncode not in (0, 1):
+            return [], f"pnpm audit failed: exit {proc.returncode}", 0
+        return [], "pnpm audit JSON missing advisories or metadata", 0
+    if proc.returncode not in (0, 1):
+        return [], f"pnpm audit failed: exit {proc.returncode}", 0
+    advisories = data.get("advisories")
+    if not isinstance(advisories, dict) or not all(isinstance(a, dict) for a in advisories.values()):
+        return [], "pnpm audit JSON advisories is not an object of objects", 0
+    metadata = data.get("metadata")
+    totals = metadata.get("vulnerabilities") if isinstance(metadata, dict) else None
+    if not isinstance(totals, dict) or not all(type(n) is int for n in totals.values()):
+        return [], "pnpm audit JSON missing the vulnerability totals", 0
+    # The totals count each advisory. The list leaves out those that the project ignores.
+    hidden = max(0, sum(totals.values()) - len(advisories))
+    if proc.returncode == 1 and not advisories and not hidden:
+        return [], "pnpm audit failed: exit 1 without an advisory", 0
+    findings: List[Finding] = []
+    for key, adv in advisories.items():
+        name = str(adv.get("module_name") or key)
+        sev, reason = map_npm_severity(str(adv.get("severity") or ""))
+        findings.append(
+            Finding(
+                ecosystem="npm",
+                package=name,
+                version=_pnpm_advisory_version(adv),
+                advisory_id=_pnpm_advisory_id(adv, str(key)),
+                severity=sev,
+                severity_reason=reason.replace("npm:", "pnpm:", 1) if reason.startswith("npm:") else reason,
+                manifests=["package.json"],
+                raw=adv,
+                runner="pnpm",
+            )
+        )
+    return findings, None, hidden
+
+
+def remediation_command(ecosystem: str, package: str, runner: str = "") -> str:
+    if runner == "pnpm":
+        return f"pnpm update {package}"
     if ecosystem == "npm":
         return f"npm update {package}"
     if ecosystem == "python":
@@ -1966,7 +2230,7 @@ def report_to_dict(report: AuditReport) -> Dict[str, Any]:
                 "severity_reason": f.severity_reason,
                 "manifests": f.manifests,
                 "aliases": f.aliases,
-                "remediation": remediation_command(f.ecosystem, f.package),
+                "remediation": remediation_command(f.ecosystem, f.package, f.runner),
             }
             for f in report.findings
         ],
@@ -2044,7 +2308,7 @@ def render_markdown(report: AuditReport) -> str:
         for f in report.findings:
             lines.append(
                 f"- **{f.severity}** `{f.package}@{f.version}` ({f.ecosystem}) "
-                f"— {f.advisory_id}. Fix: {remediation_command(f.ecosystem, f.package)}"
+                f"— {f.advisory_id}. Fix: {remediation_command(f.ecosystem, f.package, f.runner)}"
             )
         lines.append("")
     if report.licences:
@@ -2319,6 +2583,8 @@ def run_audit(args: argparse.Namespace) -> Tuple[AuditReport, int]:
                 ds.check_status = "complete"
 
         elif ds.ecosystem == "npm":
+            if ds.check_status in ("not_applicable", "failed"):
+                continue
             if args.skip_npm_scan or args.runner in ("pip-audit", "osv"):
                 ds.check_status = "skipped"
                 ds.coverage = "incomplete"
@@ -2331,18 +2597,34 @@ def run_audit(args: argparse.Namespace) -> Tuple[AuditReport, int]:
                     ds.coverage_reason = "npm scan skipped"
                 continue
             directory = root if ds.directory == "." else root / ds.directory
-            findings, npm_err = run_npm_audit(directory, deadline)
-            if npm_err:
+            keep_reason = ds.coverage_reason
+            if ds.runner == "pnpm":
+                findings, scan_err, hidden = run_pnpm_audit(directory, deadline)
+                if hidden:
+                    keep_reason = (
+                        f"the project configuration ignores {hidden} "
+                        f"{'advisory' if hidden == 1 else 'advisories'}, and pnpm does not list "
+                        f"{'it' if hidden == 1 else 'them'}"
+                    )
+                    report.notes.append(f"{ds.directory}: {keep_reason}")
+                if PNPM_AUDIT_NOTE not in report.notes:
+                    report.notes.append(PNPM_AUDIT_NOTE)
+            else:
+                findings, scan_err = run_npm_audit(directory, deadline)
+            if scan_err:
                 ds.coverage = "failed"
-                ds.coverage_reason = npm_err
+                ds.coverage_reason = scan_err
                 ds.check_status = "failed"
-                report.notes.append(npm_err)
+                report.notes.append(scan_err)
             else:
                 for f in findings:
                     f.manifests = list(ds.manifests)
+                    if not f.runner:
+                        f.runner = ds.runner
                 report.findings.extend(findings)
                 ds.coverage = "complete"
                 ds.check_status = "complete"
+                ds.coverage_reason = keep_reason
 
     report.ecosystems = sorted({ds.ecosystem for ds in dep_sets})
     if excluded:

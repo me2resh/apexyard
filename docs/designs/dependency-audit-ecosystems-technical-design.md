@@ -26,7 +26,7 @@ A manifest declares dependencies. A lockfile records resolved versions.
 
 | Ecosystem | Detection | Vulnerabilities | Outdated packages | Licences |
 |---|---|---|---|---|
-| npm | `package.json` | `npm audit --json` | `npm outdated --json` | `license-checker --json` |
+| npm | `package.json` | `npm audit --json` or `pnpm audit --json` from the lock file | `npm outdated --json` | `license-checker --json` |
 | Python | `requirements*.txt`, `pyproject.toml`, `Pipfile`, `Pipfile.lock`, `poetry.lock`, `uv.lock` | `pip-audit`, otherwise OSV | Exact-version PyPI metadata comparison | Installed metadata or version-specific PyPI metadata |
 
 Use manifest detection, rather than source-file counts, to select runners.
@@ -36,6 +36,13 @@ For npm workspaces, use the root package-lock graph for the root and its covered
 List every member manifest under that root dependency set.
 Audit a member separately only when it has an independent lock and dependency root.
 Report uncovered members as incomplete. Do not require separate locks for covered members.
+Choose npm or pnpm from the nearest lock file, in the package folder or above it.
+Keep npm when one folder has both lock files.
+For a pnpm workspace, audit once at the folder of `pnpm-lock.yaml`.
+Give pnpm that folder as the lock file folder, so it cannot read another lock file.
+Mark a package as covered only when the `importers` section of that lock file lists it.
+Report each other package below that folder as failed coverage.
+Report the number of advisories that the project configuration hides from `pnpm audit`.
 Do not scan a manifest and its lockfile as independent dependency sets.
 List both paths under their shared result.
 
@@ -208,7 +215,7 @@ The helper keeps the coverage note.
 A tree with no dependency manifest exits 0.
 The helper adds the note `no dependency manifests found`.
 The skill and the helper use the same exit rule for this gap.
-The current helper revision is 5.
+The current helper revision is 6.
 Only a successful zero-finding check within its stated coverage can report no known findings.
 Incomplete or failed checks cannot produce a clean overall verdict.
 
@@ -330,6 +337,7 @@ Verify behavior with fixtures, rather than only matching documentation strings.
 | 2026-10-17 | Exit 3 for known unsupported manifests only when no supported npm or Python manifest exists and no `--ecosystem` filter is set. Keep `not_scanned`, the Not scanned section, and the coverage note. Helper revision stays 4. Issue #1744. | A mixed tree with a clean supported scan was failing only because an unsupported manifest was listed. The operator limited that exit to the unsupported-only case with no ecosystem filter. A Critical finding still exits 1. |
 | 2026-10-17 | Count only dependency sets that are selected for checks when deciding exit 3. A `not_applicable` set from a tooling-only `pyproject.toml` does not count. Issue #1744. | The architecture review found that a .NET tree with a tooling-only `pyproject.toml` exited 0 although no check ran. That is the false pass #1744 reports. |
 | 2026-11-21 | Helper revision 5 checks URL schemes and direct references in requirements files. Issue #2086. | Package names such as `httpx` must remain package pins. |
+| 2027-01-01 | Helper revision 6 runs `pnpm audit --json` when the lock file is `pnpm-lock.yaml`. Issue #2312. | `npm audit` returns ENOLOCK on a pnpm project and checks nothing. |
 
 ## Approvals
 

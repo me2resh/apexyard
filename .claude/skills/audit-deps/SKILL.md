@@ -16,7 +16,7 @@ The skill, Munir (`.claude/agents/dependency-auditor.md`), and `golden-paths/pip
 
 `golden-paths/pipelines/scripts/dependency-audit.py`
 
-Adopters copy that helper beside the workflow as `.github/scripts/dependency-audit.py`. Compare `helper_revision` when refreshing. The current helper revision is 5.
+Adopters copy that helper beside the workflow as `.github/scripts/dependency-audit.py`. Compare `helper_revision` when refreshing. The current helper revision is 6.
 
 Design: [AgDR-0176](../../../docs/agdr/AgDR-0176-dependency-audit-ecosystem-dispatch.md).
 
@@ -109,10 +109,18 @@ Use a trusted interpreter. Do not put the audited checkout on `PYTHONPATH`.
 
 ### 3. Vulnerability scan
 
-| Ecosystem | Runner |
-|-----------|--------|
-| npm | `npm audit --json` |
-| Python | Prefer `pip-audit==2.10.0` with `-s osv --no-deps --disable-pip` on data-only exact pins. If that trusted scanner is absent, query OSV directly for the same pins. An explicit `--runner=pip-audit` reports a missing tool and exits 3. A scanner failure stays failed. Never silently fall back to a clean result. |
+| Ecosystem | Lock file | Runner |
+|-----------|-----------|--------|
+| npm | `package-lock.json` or `npm-shrinkwrap.json` | `npm audit --json` |
+| pnpm | `pnpm-lock.yaml` only | `pnpm audit --json` |
+| Python | See detection table | Prefer `pip-audit==2.10.0` with `-s osv --no-deps --disable-pip` on data-only exact pins. If that trusted scanner is absent, query OSV directly for the same pins. An explicit `--runner=pip-audit` reports a missing tool and exits 3. A scanner failure stays failed. Never silently fall back to a clean result. |
+
+Choose the JavaScript runner from the nearest lock file, in the package folder or above it. Keep npm when one folder has both an npm lock and `pnpm-lock.yaml`. Say so on that set's report line.
+Audit a pnpm workspace once at the lock-file folder. Mark a package as covered only when the lock file lists it. Report each other package below that folder as failed coverage.
+Tell the user how many advisories the project configuration hides from `pnpm audit`.
+A yarn or bun lock with no npm or pnpm lock is not supported. Report that reason. Do not treat the set as clean.
+`pnpm audit` runs with `ignore-pnpmfile`. It does not switch pnpm from `packageManager`.
+An error answer, unknown JSON, missing `pnpm`, or a timeout is failed coverage.
 
 Python inventory is data-only. Parse lockfiles and pinned requirements as data. Never run Poetry, uv, Pipenv, build backends, or checkout plugins.
 
@@ -133,7 +141,7 @@ Unknown findings need manual triage. They stay visible in totals.
 - npm: `npm outdated --json`
 - Python: compare exact pins with version-specific public PyPI metadata via `packaging==25.0`
 
-Recommend updates through the project's package manager and lockfile workflow. Never emit `npm update` for a Python package.
+Recommend updates through the project's package manager and lockfile workflow. Never emit `npm update` for a Python package. Name `pnpm update` for a pnpm finding.
 
 ### 6. Licence compliance
 
@@ -175,6 +183,7 @@ WARN or incomplete coverage does not install tools automatically. Print per-ecos
 
 ```
 npm          : install Node.js + npm for the project
+pnpm         : install pnpm for a project whose lock file is pnpm-lock.yaml
 pip-audit    : pip install pip-audit==2.10.0 packaging==25.0
                (trusted env only; see golden-paths/pipelines/scripts/dependency-audit-tools.lock.json)
 OSV fallback : no extra install. Needs network to api.osv.dev
