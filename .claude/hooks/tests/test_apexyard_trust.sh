@@ -499,4 +499,178 @@ forget
 at "$sb/planted" --help
 check 'help works' test "$rc" = 0
 check 'help runs nothing' nothing_ran
+
+# The word alone and /watch (#2341, AgDR-0354).
+forget
+open="$sb/open"
+make_ops "$open"
+git -C "$open" init -q
+mkdir -p "$open/.claude/skills/watch"
+skill="$root/.claude/skills/watch/SKILL.md"
+cp "$skill" "$open/.claude/skills/watch/"
+personal="$open/.claude/project-config.json"
+on='{"watch":{"on_open":true}}'
+# The stub writes "<folder> <arguments>".
+started() { grep -Fxq "$open $1" "$FAKE_AGENT_LOG"; }
+
+# No saved folder.
+tty_at "$sb/empty" ''
+check 'word alone, no folder: exit code' test "$rc" = 0
+check 'word alone, no folder: help' has 'Usage: apexyard <command>'
+check 'word alone, no folder: names init' has 'To make one, run: apexyard init'
+check 'word alone, no folder: names use' has 'To choose one, run: apexyard use <dir>'
+check 'word alone, no folder: starts nothing' nothing_ran
+
+# A folder that nobody trusted.
+tty_at "$open" n
+check 'word alone, strange folder: asks' has 'Trust this folder from now on? [y/N]'
+check 'word alone, strange folder, no: code' test "$rc" = 2
+check 'word alone, strange folder, no: starts nothing' nothing_ran
+tty_at "$open" n watch
+check 'watch, strange folder: asks' has '[y/N]'
+check 'watch, strange folder: starts nothing' nothing_ran
+printf '%s\n' "$on" > "$personal"
+at "$open" watch
+check 'watch, strange folder, no terminal: code' test "$rc" = 2
+check 'watch, strange folder, no terminal: starts nothing' nothing_ran
+rm "$personal"
+
+at "$sb" use open
+tty_at "$sb/empty" ''
+check 'word alone: code' test "$rc" = 0
+check 'word alone: starts in the saved folder' started ''
+at "$sb/empty" watch
+check 'watch: starts from any folder' started /watch
+
+# Without a terminal the help stays, and so does the exit code.
+at "$sb/empty"
+check 'script: code' test "$rc" = 0
+check 'script: help' has 'Usage: apexyard <command>'
+check 'script: starts nothing' nothing_ran
+printf '#!/bin/bash\n/bin/bash %q > %q\n' "$CLI" "$sb/piped" > "$sb/pipe.sh"
+CLI="$sb/pipe.sh" tty_at "$sb/empty" ''
+check 'piped output: help' grep -Fq 'Usage: apexyard <command>' "$sb/piped"
+check 'piped output: starts nothing' nothing_ran
+printf '#!/bin/bash\n/bin/bash %q < /dev/null\n' "$CLI" > "$sb/no-input.sh"
+CLI="$sb/no-input.sh" tty_at "$sb/empty" ''
+check 'no terminal for the input: help' has 'Usage: apexyard <command>'
+check 'no terminal for the input: starts nothing' nothing_ran
+for word in help -h --help; do
+  tty_at "$sb/empty" '' "$word"
+  check "$word: help names watch" has 'Fetch the requests that wait for you'
+  check "$word: starts nothing" nothing_ran
+done
+
+# The agent program is missing.
+APEXYARD_AGENT_CMD="$sb/missing" tty_at "$sb/empty" ''
+check 'no agent: code' test "$rc" = 0
+check 'no agent: says so and names the folder' has "is missing. Open your agent tool in this folder: $open"
+
+# The setting.
+check 'default is off' test "$(jq -r .watch.on_open "$root/.claude/project-config.defaults.json")" = false
+printf '%s\n' "$on" > "$personal"
+tty_at "$sb/empty" ''
+check 'setting on: starts /watch' started /watch
+APEXYARD_AGENT_CMD="$sb/missing" tty_at "$sb/empty" ''
+check 'setting on, no agent: names the skill' has "from $open: /watch"
+for value in '{"watch":{"on_open":false}}' '{"watch":{"on_open":"true"}}' '{}' 'not json'; do
+  printf '%s\n' "$value" > "$personal"
+  tty_at "$sb/empty" ''
+  check "setting $value: starts without /watch" started ''
+done
+printf '%s\n' "$on" > "$personal"
+mv "$open/.claude/skills/watch" "$sb/watch-skill"
+tty_at "$sb/empty" ''
+check 'no watch skill: starts without it' started ''
+at "$sb/empty" watch
+check 'watch in an older folder: starts nothing' nothing_ran
+check 'watch in an older folder: names update' has 'Run: apexyard update'
+at "$sb/empty" wacht
+check 'another unknown word: does not name update' lacks 'apexyard update'
+mv "$sb/watch-skill" "$open/.claude/skills/watch"
+
+# The saved folder is gone.
+mv "$open" "$sb/moved"
+tty_at "$sb/empty" ''
+check 'saved folder gone: says so with its path' has "The saved ApexYard folder is not there any more: $open"
+check 'saved folder gone: names use' has 'run: apexyard use <dir>'
+check 'saved folder gone: starts nothing' nothing_ran
+mv "$sb/moved" "$open"
+
+# Files that a team can share.
+git -C "$open" add -f -- .claude/project-config.json
+tty_at "$sb/empty" ''
+check 'tracked file: starts without /watch' started ''
+check 'tracked file: says why' has 'watch.on_open is ignored'
+git -C "$open" rm -q --cached -- .claude/project-config.json
+# Git cannot answer, so the file does not count.
+mv "$open/.git" "$sb/open-git"
+printf 'gitdir: %s/nowhere\n' "$sb" > "$open/.git"
+tty_at "$sb/empty" ''
+check 'Git error: starts without /watch' started ''
+check 'Git error: says why' has 'Git could not say whether it tracks'
+rm "$open/.git"
+# A repository above the folder tracks the file.
+git -C "$sb" init -q
+git -C "$sb" add -f -- open/.claude/project-config.json
+tty_at "$sb/empty" ''
+check 'tracked by a repository above: starts without /watch' started ''
+check 'tracked by a repository above: says why' has 'Git tracks .claude/project-config.json'
+rm -rf "${sb:?}/.git"
+tty_at "$sb/empty" ''
+check 'no repository at all: starts /watch' started /watch
+mv "$sb/open-git" "$open/.git"
+# The whole folder is a link.
+mv "$open/.claude" "$sb/shared-claude"
+ln -s "$sb/shared-claude" "$open/.claude"
+tty_at "$sb/empty" ''
+check 'linked .claude folder: starts without /watch' started ''
+check 'linked .claude folder: says why' has 'is a link, so a team can share it'
+rm "$open/.claude"
+mv "$sb/shared-claude" "$open/.claude"
+tty_at "$sb/empty" ''
+check 'personal file again: starts /watch' started /watch
+mkdir -p "$sb/team/.claude"
+printf '%s\n' "$on" > "$sb/team/.claude/project-config.json"
+rm "$personal"
+ln -s "$sb/team/.claude/project-config.json" "$personal"
+tty_at "$sb/empty" ''
+check 'linked file: starts without /watch' started ''
+rm "$personal"
+printf '{"portfolio":{"registry":"%s/team/apexyard.projects.yaml"}}\n' "$sb" > "$personal"
+printf 'projects: []\n' > "$sb/team/apexyard.projects.yaml"
+tty_at "$sb/empty" ''
+check 'portfolio file: starts without /watch' started ''
+rm "$personal"
+printf '%s\n' "$on" > "$open/.claude/project-config.defaults.json"
+tty_at "$sb/empty" ''
+check 'defaults file: starts without /watch' started ''
+
+# The shipped skill. Text checks only: a real agent follows it.
+says() { grep -Fq -- "$1" "$skill"; }
+lacks_key() { ! grep -q "^$1:" "$skill"; }
+# The backticks are text of the skill.
+# shellcheck disable=SC2016
+for text in '`next_work`' '`/loop 5m /watch --look`' '`mcp__<server>__next_work`' 'Never approve and never merge.' \
+  'start `/watch` again' 'Ask the person which one to use.' 'Each look uses a little of your plan.' \
+  'Say that you do not repeat' 'Ask the person before you do anything else.'; do
+  case "$text" in 'Say that you do not repeat') text='say that you do not repeat' ;; esac
+  check "skill says: $text" says "$text"
+done
+# An empty first look must not end the watch.
+line_of() { grep -nF -- "$1" "$skill" | head -1 | cut -d: -f1; }
+starts_loop_first() {
+  local loop look
+  loop=$(line_of '**Start the loop.**')
+  look=$(line_of '**Do one look now**')
+  [ -n "$loop" ] && [ -n "$look" ] && [ "$loop" -lt "$look" ]
+}
+check 'skill: starts the loop before the first look' starts_loop_first
+check 'skill: an empty look does not stop the watch' says 'End this look.'
+check 'skill: a later look is no answer' says 'A later look is never an answer.'
+check 'skill: a relative clone path starts at the project list' says 'A relative value starts at the folder that holds the project list.'
+check 'skill: works only in one clone' says 'Work only in this clone.'
+check 'skill: an agent may start it' lacks_key disable-model-invocation
+check 'skill: grants no tool' lacks_key allowed-tools
+forget
 finish
