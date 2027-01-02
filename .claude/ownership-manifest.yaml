@@ -129,6 +129,13 @@ paths:
   - glob: ".claude/settings.json"
     owner: shared
     security: true
+  # The quality-budgets policy and its recorded-debt baseline (AgDR-0355).
+  - glob: ".claude/quality-budgets.json"
+    owner: framework
+  # The baseline records allowed debt. Edits could hide new violations.
+  - glob: ".claude/quality-budgets-baseline.json"
+    owner: framework
+    security: true
   - glob: "handbooks/**"
     owner: shared
   - glob: "CLAUDE.md"

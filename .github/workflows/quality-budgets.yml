@@ -1,0 +1,40 @@
+# Quality Budgets — dogfood apexyard itself
+#
+# Runs the mechanical quality-budgets gate (bin/quality-gate.py) over the
+# framework tree. The gate fails on violations above the committed baseline
+# (.claude/quality-budgets-baseline.json). --check-baseline fails when a
+# recorded count can go lower, so the baseline only shrinks. Red CI blocks
+# the merge, the same as every other check.
+#
+# No path filter on pull_request: a gate must not skip itself when an
+# unrelated path changes, because a budget violation can land in any
+# scannable file.
+
+name: Quality Budgets
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-budgets-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  quality-budgets:
+    name: quality budgets (gate + ratchet)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the quality budgets gate
+        run: |
+          python3 --version
+          python3 bin/quality-gate.py
+          python3 bin/quality-gate.py --check-baseline

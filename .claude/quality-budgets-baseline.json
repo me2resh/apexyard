@@ -1,0 +1,261 @@
+{
+  ".claude/agents/tests/layer-check.test.mjs": {
+    "nested-ternary": 1
+  },
+  ".claude/hooks/_lib-active-ticket.sh": {
+    "file-too-long": 1
+  },
+  ".claude/hooks/_lib-convoy.sh": {
+    "file-too-long": 1
+  },
+  ".claude/hooks/_lib-extract-pr.sh": {
+    "file-too-long": 1
+  },
+  ".claude/hooks/_lib-git-global.sh": {
+    "file-too-long": 1
+  },
+  ".claude/hooks/_lib-multi-repo-trace.sh": {
+    "dangerous-eval": 1
+  },
+  ".claude/hooks/_lib-portfolio-paths.sh": {
+    "dangerous-eval": 2
+  },
+  ".claude/hooks/_lib-pr-repo.sh": {
+    "dangerous-eval": 1
+  },
+  ".claude/hooks/_lib-premium-hook.sh": {
+    "dangerous-eval": 2
+  },
+  ".claude/hooks/_lib-tracker-az.sh": {
+    "dangerous-eval": 2
+  },
+  ".claude/hooks/_lib-tracker.sh": {
+    "dangerous-eval": 6,
+    "file-too-long": 1
+  },
+  ".claude/hooks/_lib-works-verdict.sh": {
+    "dangerous-eval": 1
+  },
+  ".claude/hooks/apply-agent-routing.sh": {
+    "dangerous-eval": 2
+  },
+  ".claude/hooks/tests/test_agy_adapter.sh": {
+    "file-too-long": 1
+  },
+  ".claude/hooks/tests/test_audit_history.sh": {
+    "dangerous-eval": 1
+  },
+  ".claude/hooks/tests/test_block_unreviewed_merge.sh": {
+    "file-too-long": 1
+  },
+  ".claude/hooks/tests/test_check_private_refs_push.sh": {
+    "file-too-long": 1
+  },
+  ".claude/hooks/tests/test_check_private_refs_staged.sh": {
+    "file-too-long": 1
+  },
+  ".claude/hooks/tests/test_command_scrub_must_block.sh": {
+    "dangerous-eval": 1
+  },
+  ".claude/hooks/tests/test_convoy.sh": {
+    "dangerous-eval": 1
+  },
+  ".claude/hooks/tests/test_dependency_audit_ecosystems.sh": {
+    "file-too-long": 1
+  },
+  ".claude/hooks/tests/test_detect_bash_write_prefilter.sh": {
+    "dangerous-eval": 2
+  },
+  ".claude/hooks/tests/test_disk_budget.sh": {
+    "dangerous-eval": 1
+  },
+  ".claude/hooks/tests/test_drift_rescue.sh": {
+    "dangerous-eval": 1
+  },
+  ".claude/hooks/tests/test_flag_extractor_body_file.sh": {
+    "dangerous-eval": 1
+  },
+  ".claude/hooks/tests/test_fresh_fork.sh": {
+    "dangerous-eval": 1
+  },
+  ".claude/hooks/tests/test_git_quoted_data_matrix_1958.sh": {
+    "dangerous-eval": 1
+  },
+  ".claude/hooks/tests/test_inject_project_context.sh": {
+    "file-too-long": 1
+  },
+  ".claude/hooks/tests/test_lib_merge_behind.sh": {
+    "file-too-long": 1
+  },
+  ".claude/hooks/tests/test_lib_worktree_owner.sh": {
+    "dangerous-eval": 2
+  },
+  ".claude/hooks/tests/test_link_custom_skills.sh": {
+    "dangerous-eval": 1
+  },
+  ".claude/hooks/tests/test_portfolio_agent_routing.sh": {
+    "dangerous-eval": 4
+  },
+  ".claude/hooks/tests/test_portfolio_paths.sh": {
+    "dangerous-eval": 1
+  },
+  ".claude/hooks/tests/test_portfolio_paths_windows_drive_letter.sh": {
+    "dangerous-eval": 1
+  },
+  ".claude/hooks/tests/test_release_changelog.sh": {
+    "dangerous-eval": 1
+  },
+  ".claude/hooks/tests/test_release_list_removed_lines.sh": {
+    "dangerous-eval": 1
+  },
+  ".claude/hooks/tests/test_require_migration_ticket.sh": {
+    "dangerous-eval": 5,
+    "file-too-long": 1
+  },
+  ".claude/hooks/tests/test_resolution_cache.sh": {
+    "dangerous-eval": 1
+  },
+  ".claude/hooks/tests/test_run_hook_tests_cdpath.sh": {
+    "dangerous-eval": 1
+  },
+  ".claude/hooks/tests/test_status_worktree_report.sh": {
+    "dangerous-eval": 1
+  },
+  ".claude/hooks/tests/test_ticket_template_resolution.sh": {
+    "dangerous-eval": 1
+  },
+  ".claude/hooks/tests/test_tracker_az.sh": {
+    "dangerous-eval": 1
+  },
+  ".claude/hooks/tests/test_ui_paths_exclude.sh": {
+    "dangerous-eval": 1
+  },
+  ".claude/hooks/tests/test_validate_pr_create_upstream.sh": {
+    "dangerous-eval": 1
+  },
+  ".claude/hooks/tests/test_verify_commit_refs_upstream.sh": {
+    "dangerous-eval": 1
+  },
+  ".claude/hooks/tests/test_windows_path_form.sh": {
+    "dangerous-eval": 1
+  },
+  ".claude/hooks/tests/test_write_portfolio_permissions.py": {
+    "empty-catch": 1
+  },
+  ".claude/hooks/tests/test_write_rule_excludes.py": {
+    "empty-catch": 1
+  },
+  ".claude/hooks/tests/token_cost/test_token_cost.py": {
+    "too-many-params": 1
+  },
+  ".claude/skills/_lib-diagram/mermaid.py": {
+    "nested-ternary": 1
+  },
+  ".claude/skills/_lib-diagram/model.py": {
+    "empty-catch": 1
+  },
+  ".claude/skills/_lib-diagram/tests/test_model.py": {
+    "nested-ternary": 1
+  },
+  ".claude/skills/_lib-diagram/tests/test_view_logic.js": {
+    "nested-ternary": 1
+  },
+  ".claude/skills/eval-agents/lib/review_rounds.py": {
+    "nested-ternary": 1
+  },
+  ".claude/skills/journey/tests/render_smoke.py": {
+    "function-too-long": 1,
+    "nesting-too-deep": 2
+  },
+  ".claude/skills/process/cross-repo.sh": {
+    "dangerous-eval": 1
+  },
+  ".claude/skills/process/layout-bpmn.py": {
+    "function-too-long": 1,
+    "nested-ternary": 1
+  },
+  ".claude/skills/threat-model/serialize_dragon.py": {
+    "function-too-long": 1
+  },
+  "bin/hook-timing-profile.py": {
+    "too-many-params": 1
+  },
+  "bin/token-cost.py": {
+    "file-too-long": 1,
+    "function-too-long": 2,
+    "nested-ternary": 4,
+    "nesting-too-deep": 3
+  },
+  "docs/spike-reports/GH-804-pi-gate-extension/apexyard-merge-gate.ts": {
+    "nested-ternary": 1
+  },
+  "golden-paths/pipelines/scripts/dependency-audit.py": {
+    "file-too-long": 1,
+    "function-too-long": 3,
+    "nested-ternary": 1,
+    "nesting-too-deep": 3
+  },
+  "golden-paths/pipelines/scripts/layer-check.mjs": {
+    "nested-ternary": 2
+  },
+  "harness-adapters/agy/agy-hook.sh": {
+    "file-too-long": 1
+  },
+  "harness-adapters/opencode/src/gate-dispatcher.ts": {
+    "nested-ternary": 1,
+    "too-many-params": 1
+  },
+  "harness-adapters/pi/src/gate-dispatcher.ts": {
+    "nested-ternary": 1
+  },
+  "plugins/apexyard-approve/hooks/approve.test.ts": {
+    "nested-ternary": 1
+  },
+  "plugins/apexyard-approve/hooks/approve.ts": {
+    "nested-ternary": 2
+  },
+  "plugins/apexyard-approve/hooks/register.test.tsx": {
+    "nested-ternary": 1
+  },
+  "plugins/apexyard-approve/hooks/register.tsx": {
+    "empty-catch": 3,
+    "nested-ternary": 1
+  },
+  "plugins/apexyard-bootcamp/hooks/bootcamp.ts": {
+    "nested-ternary": 1
+  },
+  "plugins/apexyard-bootcamp/hooks/register.test.tsx": {
+    "function-too-long": 1
+  },
+  "plugins/apexyard-bootcamp/hooks/register.tsx": {
+    "empty-catch": 3,
+    "nested-ternary": 2
+  },
+  "plugins/apexyard-bootcamp/types/index.d.ts": {
+    "nested-ternary": 2
+  },
+  "plugins/apexyard-explainer/hooks/explain.test.ts": {
+    "function-too-long": 1
+  },
+  "plugins/apexyard-explainer/hooks/explain.ts": {
+    "nested-ternary": 1
+  },
+  "plugins/apexyard-explainer/hooks/register.tsx": {
+    "empty-catch": 2
+  },
+  "plugins/apexyard-status/hooks/band.ts": {
+    "nested-ternary": 3
+  },
+  "plugins/apexyard-status/hooks/lookup.test.ts": {
+    "empty-catch": 2,
+    "nested-ternary": 1
+  },
+  "plugins/apexyard-status/hooks/register.tsx": {
+    "empty-catch": 12,
+    "function-too-long": 3,
+    "nested-ternary": 8
+  },
+  "plugins/apexyard-status/types/index.d.ts": {
+    "nested-ternary": 1
+  }
+}
