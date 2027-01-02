@@ -482,7 +482,11 @@ def repo_policy(root):
 def collect_files(root):
     """Tracked files under root (git ls-files), or a walk fallback without git."""
     files = []
-    if os.path.isdir(os.path.join(root, ".git")):
+    # A git worktree or submodule carries .git as a FILE, not a directory.
+    # Both shapes mean the same thing here: git owns the tree, so ls-files
+    # is the file list. Only a root without .git at all takes the walk.
+    dot_git = os.path.join(root, ".git")
+    if os.path.isdir(dot_git) or os.path.isfile(dot_git):
         files = subprocess.run(["git", "-C", root, "ls-files"],
                                capture_output=True, text=True).stdout.splitlines()
     if not files:

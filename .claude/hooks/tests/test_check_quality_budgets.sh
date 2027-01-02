@@ -259,6 +259,20 @@ rc=$?
 if [ "$rc" -eq 0 ]; then ok 'missing python3 degrades open with a note'; else fail "missing python3 degrades open (got $rc)"; fi
 if grep -q 'python3 not found' "$TMP/hook-nopy"; then ok 'the degrade note names python3'; else fail 'the degrade note names python3'; fi
 
+echo "== worktrees: tree mode uses ls-files, never the walk =="
+R9=$(new_repo wtbase)
+fx "$R9" src/ok.py <<'PYEOF'
+def ok():
+    return 1
+PYEOF
+git -C "$R9" add -A >/dev/null 2>&1
+git -C "$R9" -c user.email=t@t -c user.name=t commit -qm second >/dev/null 2>&1
+git -C "$R9" worktree add -q "$TMP/wt" >/dev/null 2>&1
+mkdir -p "$TMP/wt/dist-server"
+{ echo "function long() {"; for _ in $(seq 1 120); do echo "  x = 1;"; done; echo "}"; } > "$TMP/wt/dist-server/generated.js"
+expect_rc_in "worktree ignores untracked build output" 0 "$TMP/wt" python3 "$GATE"
+
+echo
 echo
 if [ "$FAIL" -gt 0 ]; then
   echo "test_check_quality_budgets: PASS=$PASS FAIL=$FAIL"
